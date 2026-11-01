@@ -1,0 +1,182 @@
+import AppKit
+import SwiftUI
+
+struct SidebarRow<Icon: View>: View {
+    let title: String
+    let count: Int
+    var errorCount = 0
+    var selected = false
+    var indent: CGFloat = 0
+    var fontSize: CGFloat = 13
+    var disclosure: Bool?
+    var onDisclosure: () -> Void = {}
+    @ViewBuilder var icon: Icon
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: PWSpace.s2) {
+                Group {
+                    if let disclosure {
+                        Image(systemName: disclosure ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 9, weight: .semibold))
+                            .contentShape(Rectangle())
+                            .onTapGesture(perform: onDisclosure)
+                    } else {
+                        Color.clear
+                    }
+                }
+                .frame(width: 10)
+                .foregroundStyle(selected ? PWColor.textOnAccent : PWColor.textTertiary)
+                icon
+                    .frame(width: 18)
+                    .foregroundStyle(selected ? PWColor.textOnAccent : PWColor.textSecondary)
+                Text(verbatim: title)
+                    .font(.system(size: fontSize))
+                    .foregroundStyle(selected ? PWColor.textOnAccent : (count == 0 ? PWColor.textSecondary : PWColor.textPrimary))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: PWSpace.s1)
+                if errorCount > 0 {
+                    HStack(spacing: 2) {
+                        Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 9))
+                        Text(verbatim: String(errorCount)).font(.system(size: 11).monospacedDigit())
+                    }
+                    .foregroundStyle(selected ? PWColor.textOnAccent : PWColor.error)
+                    .help(String("\(errorCount) flow lỗi"))
+                }
+                Text(verbatim: CountFormat.string(count))
+                    .font(.system(size: 11).monospacedDigit())
+                    .foregroundStyle(selected ? PWColor.textOnAccent : PWColor.textTertiary)
+            }
+            .padding(.leading, PWSpace.s1 + indent)
+            .padding(.trailing, PWSpace.s2)
+            .frame(height: 28)
+            .background {
+                RoundedRectangle(cornerRadius: PWRadius.control)
+                    .fill(selected ? PWColor.accentFill : Color.clear)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: "\(title), \(count) flow"))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+struct SourceSidebar: View {
+    @Bindable var model: WorkspaceModel
+    @State private var expandedApps: Set<String> = []
+    @State private var expandedDomains: Set<String> = []
+    @State private var domainsOpen = false
+
+    private func symbol(_ name: String, size: CGFloat = 13) -> some View {
+        Image(systemName: name).font(.system(size: size))
+    }
+
+    private func select(_ scope: SidebarScope) {
+        model.filter.scope = scope
+    }
+
+    private func header(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(PWFont.sectionHeader)
+            .foregroundStyle(PWColor.textTertiary)
+            .padding(.leading, PWSpace.s2)
+            .padding(.top, PWSpace.s3)
+            .padding(.bottom, PWSpace.s1)
+    }
+
+    @ViewBuilder
+    private func appIcon(_ path: String?) -> some View {
+        if let path, let icon = AppIconCache.icon(path: path) {
+            Image(nsImage: icon).resizable().frame(width: 16, height: 16)
+        } else {
+            symbol("app")
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 2) {
+                header("Phiên")
+                SidebarRow(title: "Tất cả", count: model.sidebarTotal, selected: model.filter.scope == .all, icon: { symbol("tray.full") }) { select(.all) }
+                header("Cần chú ý")
+                SidebarRow(title: "Lỗi", count: model.errorCount, selected: model.filter.scope == .errors, icon: { symbol("exclamationmark.triangle") }) { select(.errors) }
+                SidebarRow(title: "Tunnel", count: model.tunnelCount, selected: model.filter.scope == .tunnels, icon: { symbol("lock") }) { select(.tunnels) }
+                if !model.appGroups.isEmpty {
+                    header("Ứng dụng")
+                    ForEach(model.appGroups) { app in
+                        let open = expandedApps.contains(app.key)
+                        SidebarRow(
+                            title: app.name,
+                            count: app.count,
+                            errorCount: app.errorCount,
+                            selected: model.filter.scope == .app(app.key),
+                            disclosure: app.domains.isEmpty ? nil : open,
+                            onDisclosure: { toggle(&expandedApps, app.key) },
+                            icon: { appIcon(app.iconPath) }
+                        ) { select(.app(app.key)) }
+                        if open {
+                            ForEach(app.domains) { domain in
+                                SidebarRow(
+                                    title: domain.host,
+                                    count: domain.count,
+                                    selected: model.filter.scope == .appDomain(app.key, domain.host),
+                                    indent: 20,
+                                    fontSize: 12,
+                                    icon: { symbol("globe", size: 12).foregroundStyle(PWColor.textTertiary) }
+                                ) { select(.appDomain(app.key, domain.host)) }
+                            }
+                        }
+                    }
+                }
+                header("Domain")
+                SidebarRow(
+                    title: "Tất cả domain",
+                    count: model.domainGroups.count,
+                    disclosure: model.domainGroups.isEmpty ? nil : domainsOpen,
+                    onDisclosure: { domainsOpen.toggle() },
+                    icon: { symbol("globe") }
+                ) { domainsOpen.toggle() }
+                if domainsOpen {
+                    ForEach(model.domainGroups) { group in
+                        let open = expandedDomains.contains(group.domain)
+                        SidebarRow(
+                            title: group.domain,
+                            count: group.count,
+                            errorCount: group.errorCount,
+                            selected: model.filter.scope == .domain(group.domain),
+                            indent: 12,
+                            fontSize: 12,
+                            disclosure: group.hosts.count > 1 ? open : nil,
+                            onDisclosure: { toggle(&expandedDomains, group.domain) },
+                            icon: { symbol("globe", size: 12).foregroundStyle(PWColor.textTertiary) }
+                        ) { select(.domain(group.domain)) }
+                        if open && group.hosts.count > 1 {
+                            ForEach(group.hosts) { host in
+                                SidebarRow(
+                                    title: host.host,
+                                    count: host.count,
+                                    selected: model.filter.scope == .host(host.host),
+                                    indent: 32,
+                                    fontSize: 12,
+                                    icon: { symbol("network", size: 11).foregroundStyle(PWColor.textTertiary) }
+                                ) { select(.host(host.host)) }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, PWSpace.s2)
+            .padding(.top, PWMetrics.toolbarHeight)
+            .padding(.bottom, PWSpace.s3)
+        }
+        .ignoresSafeArea(.container, edges: .top)
+        .background(PWColor.bgSidebar)
+    }
+
+    private func toggle(_ set: inout Set<String>, _ key: String) {
+        if set.contains(key) { set.remove(key) } else { set.insert(key) }
+    }
+}

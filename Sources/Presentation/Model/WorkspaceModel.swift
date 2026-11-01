@@ -1,0 +1,391 @@
+import Domain
+import Foundation
+import Observation
+import os
+
+public enum ProxyState: Equatable, Sendable {
+    case starting
+    case running(host: String, port: Int)
+    case failed(String)
+    case stopped
+}
+
+public struct ConnectionSummary: Equatable, Sendable {
+    public let flowCount: Int
+    public let firstNumber: Int
+}
+
+public struct HostCount: Identifiable, Equatable, Sendable {
+    public var id: String { host }
+    public let host: String
+    public let count: Int
+}
+
+public struct AppGroup: Identifiable, Equatable, Sendable {
+    public var id: String { key }
+    public let key: String
+    public let name: String
+    public let iconPath: String?
+    public let count: Int
+    public let errorCount: Int
+    public let domains: [HostCount]
+}
+
+public struct DomainGroup: Identifiable, Equatable, Sendable {
+    public var id: String { domain }
+    public let domain: String
+    public let count: Int
+    public let errorCount: Int
+    public let hosts: [HostCount]
+}
+
+public typealias ProxyServerFactory = @MainActor ([String]) -> any ProxyServer
+
+public struct CertificateInfo: Equatable, Sendable {
+    public var fileURL: URL?
+    public var error: String?
+
+    public init(fileURL: URL?, error: String?) {
+        self.fileURL = fileURL
+        self.error = error
+    }
+}
+
+@Observable
+@MainActor
+public final class WorkspaceModel {
+    private static let logger = Logger(subsystem: "proxy_woman", category: "Workspace")
+
+    public private(set) var store: FlowStore
+    public private(set) var visible: [FlowRecord] = []
+    public private(set) var domainGroups: [DomainGroup] = []
+    public private(set) var appGroups: [AppGroup] = []
+    public private(set) var errorCount = 0
+    public private(set) var tunnelCount = 0
+    public private(set) var sidebarTotal = 0
+    public private(set) var isRecording = true
+    public private(set) var skippedWhilePaused = 0
+    public private(set) var newFlowCount = 0
+    public var proxyState: ProxyState = .stopped
+    public private(set) var sslPatterns: [String] = []
+    public private(set) var notice: String?
+    public var certificate: CertificateInfo?
+    public var systemProxy: SystemProxyModel?
+    @ObservationIgnored public var onPatternsChanged: (([String]) -> Void)?
+    public var selection: FlowRecord.ID?
+    public var filter = FilterState() {
+        didSet {
+            guard filter != oldValue else { return }
+            if filter.tokens == oldValue.tokens {
+                scheduleSearch()
+            } else {
+                searchTask?.cancel()
+                searchTask = nil
+                recomputeVisible()
+            }
+        }
+    }
+
+
+    @ObservationIgnored private var pending: [FlowEvent] = []
+    @ObservationIgnored private var flushTask: Task<Void, Never>?
+    @ObservationIgnored private var consumeTask: Task<Void, Never>?
+    @ObservationIgnored private let batchInterval: Duration
+    @ObservationIgnored private var proxyServer: (any ProxyServer)?
+    @ObservationIgnored private var searchTask: Task<Void, Never>?
+    @ObservationIgnored private let searchDebounce: Duration
+    @ObservationIgnored private var lastSidebarRefresh: ContinuousClock.Instant?
+    @ObservationIgnored private var sidebarTask: Task<Void, Never>?
+    @ObservationIgnored private let sidebarInterval: Duration = .milliseconds(500)
+    @ObservationIgnored private var serverFactory: ProxyServerFactory?
+    @ObservationIgnored private var listenHost = "127.0.0.1"
+    @ObservationIgnored private var listenPort = 9091
+
+    public init(store: FlowStore = FlowStore(), batchInterval: Duration = .milliseconds(150), searchDebounce: Duration = .milliseconds(150)) {
+        self.store = store
+        self.batchInterval = batchInterval
+        self.searchDebounce = searchDebounce
+    }
+
+    private func scheduleSearch() {
+        searchTask?.cancel()
+        let delay = searchDebounce
+        searchTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, !Task.isCancelled else { return }
+            self.searchTask = nil
+            self.recomputeVisible()
+        }
+    }
+
+    public var selectedRecord: FlowRecord? {
+        selection.flatMap { store.record(id: $0) }
+    }
+
+    public var totalCount: Int { store.count }
+
+    public func connectionSummary(for record: FlowRecord) -> ConnectionSummary {
+        var count = 0
+        var first = record.number
+        for candidate in store.records where candidate.flow.connectionID == record.flow.connectionID {
+            count += 1
+            first = min(first, candidate.number)
+        }
+        return ConnectionSummary(flowCount: max(count, 1), firstNumber: first)
+    }
+
+    public func start(patterns: [String], host: String, port: Int, factory: @escaping ProxyServerFactory) {
+        sslPatterns = patterns
+        serverFactory = factory
+        listenHost = host
+        listenPort = port
+        Task { await launch() }
+    }
+
+    private func launch() async {
+        guard let serverFactory else { return }
+        let server = serverFactory(sslPatterns)
+        proxyServer = server
+        proxyState = .starting
+        consume(server.events)
+        do {
+            let bound = try await server.start(host: listenHost, port: listenPort)
+            proxyState = .running(host: listenHost, port: bound)
+            Self.logger.notice("proxy listening on \(self.listenHost, privacy: .public):\(bound) patterns=\(self.sslPatterns.count)")
+        } catch {
+            proxyState = .failed("Cổng \(listenPort) đang bận hoặc không mở được")
+            Self.logger.error("proxy start failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    public func enableDecryption(for host: String) async {
+        await enableDecryption(hosts: [host], label: host.lowercased())
+    }
+
+    public func enableDecryption(forApp key: String) async {
+        let hosts = Set(store.records.filter { $0.appKey == key && $0.isTunnel }.map(\.host)).sorted()
+        let name = store.records.first { $0.appKey == key }?.appName ?? key
+        await enableDecryption(hosts: hosts, label: String(hosts.count) + " domain của " + name)
+    }
+
+    public func tunneledHostCount(forApp key: String) -> Int {
+        Set(store.records.filter { $0.appKey == key && $0.isTunnel }.map(\.host)).count
+    }
+
+    private func enableDecryption(hosts: [String], label: String) async {
+        let added = hosts.map { $0.lowercased() }.filter { !$0.isEmpty && !sslPatterns.contains($0) }
+        guard !added.isEmpty else {
+            notice = "Đã bật giải mã cho " + label + ". Áp dụng cho kết nối mới."
+            return
+        }
+        sslPatterns.append(contentsOf: added)
+        onPatternsChanged?(sslPatterns)
+        await proxyServer?.updateSSLHostPatterns(sslPatterns)
+        notice = "Đã bật giải mã cho " + label + ". Áp dụng cho kết nối mới."
+        Self.logger.notice("ssl proxying enabled for \(added.joined(separator: ","), privacy: .public)")
+    }
+
+    public func dismissNotice() {
+        notice = nil
+    }
+
+    public func stop() async {
+        consumeTask?.cancel()
+        try? await proxyServer?.stop()
+        proxyServer = nil
+        proxyState = .stopped
+    }
+
+    public func consume(_ events: AsyncStream<FlowEvent>) {
+        consumeTask?.cancel()
+        consumeTask = Task { [weak self] in
+            for await event in events {
+                guard let self else { return }
+                self.enqueue(event)
+            }
+        }
+    }
+
+    private func enqueue(_ event: FlowEvent) {
+        pending.append(event)
+        guard flushTask == nil else { return }
+        let interval = batchInterval
+        flushTask = Task { [weak self] in
+            try? await Task.sleep(for: interval)
+            guard let self else { return }
+            self.flushTask = nil
+            let batch = self.pending
+            self.pending.removeAll(keepingCapacity: true)
+            self.ingest(batch)
+        }
+    }
+
+    public func ingest(_ events: [FlowEvent]) {
+        guard !events.isEmpty else { return }
+        let changes = store.apply(batch: events, allowInsert: isRecording)
+        var newMatching = 0
+        for (event, change) in zip(events, changes) {
+            switch change {
+            case .inserted(let id):
+                if let record = store.record(id: id), filter.matches(record) { newMatching += 1 }
+                logCompleted(event)
+            case .updated:
+                logCompleted(event)
+            case .ignored:
+                if !isRecording, case .completed(let flow) = event, !store.contains(flow.id) {
+                    skippedWhilePaused += 1
+                }
+            }
+        }
+        if newMatching > 0 { newFlowCount += newMatching }
+        if let selection, !store.contains(selection) { self.selection = nil }
+        applyIncrementally(changes)
+    }
+
+    private func applyIncrementally(_ changes: [FlowStore.Change]) {
+        guard filter.isActive else {
+            visible = store.records
+            scheduleSidebarRefresh()
+            return
+        }
+        var next = visible
+        let firstNumber = store.records.first?.number ?? Int.max
+        let dropped = next.prefix { $0.number < firstNumber }.count
+        if dropped > 0 { next.removeFirst(dropped) }
+        var seen = Set<UUID>()
+        for change in changes {
+            guard case .updated(let id) = change, seen.insert(id).inserted, let record = store.record(id: id) else { continue }
+            let position = Self.insertionIndex(of: record.number, in: next)
+            let present = position < next.count && next[position].number == record.number
+            let matches = filter.matches(record)
+            if present && matches {
+                next[position] = record
+            } else if present {
+                next.remove(at: position)
+            } else if matches {
+                next.insert(record, at: position)
+            }
+        }
+        for change in changes {
+            guard case .inserted(let id) = change, let record = store.record(id: id), filter.matches(record) else { continue }
+            if let last = next.last, last.number >= record.number { continue }
+            next.append(record)
+        }
+        visible = next
+        scheduleSidebarRefresh()
+    }
+
+    static func insertionIndex(of number: Int, in records: [FlowRecord]) -> Int {
+        var low = 0
+        var high = records.count
+        while low < high {
+            let mid = (low + high) / 2
+            if records[mid].number < number { low = mid + 1 } else { high = mid }
+        }
+        return low
+    }
+
+    private func logCompleted(_ event: FlowEvent) {
+        guard case .completed(let flow) = event else { return }
+        let status = flow.response.map { String($0.statusCode) } ?? flow.reason.rawValue
+        Self.logger.notice("flow completed \(flow.request.method, privacy: .public) \(flow.request.url.host ?? "-", privacy: .public) \(status, privacy: .public) total=\(self.store.count)")
+    }
+
+    public func toggleRecording() {
+        isRecording.toggle()
+        if isRecording { skippedWhilePaused = 0 }
+    }
+
+    public func clearSession() {
+        store.removeAll()
+        selection = nil
+        newFlowCount = 0
+        skippedWhilePaused = 0
+        recomputeVisible()
+    }
+
+    public func acknowledgeNewFlows() {
+        if newFlowCount != 0 { newFlowCount = 0 }
+    }
+
+    public func recomputeVisible() {
+        let records = store.records
+        visible = filter.isActive ? records.filter(filter.matches) : records
+        if let selection, !isVisible(selection) { self.selection = nil }
+        scheduleSidebarRefresh()
+    }
+
+    public func isVisible(_ id: FlowRecord.ID) -> Bool {
+        guard let record = store.record(id: id) else { return false }
+        let index = Self.insertionIndex(of: record.number, in: visible)
+        return index < visible.count && visible[index].id == id
+    }
+
+    private func scheduleSidebarRefresh() {
+        let now = ContinuousClock.now
+        if let last = lastSidebarRefresh, now - last < sidebarInterval {
+            guard sidebarTask == nil else { return }
+            sidebarTask = Task { [weak self] in
+                guard let self else { return }
+                try? await Task.sleep(until: last + self.sidebarInterval, clock: .continuous)
+                self.sidebarTask = nil
+                self.refreshSidebar()
+            }
+            return
+        }
+        refreshSidebar()
+    }
+
+    public func refreshSidebar() {
+        lastSidebarRefresh = .now
+        let records = store.records
+        var domains: [String: (count: Int, errors: Int, hosts: [String: Int])] = [:]
+        var apps: [String: (name: String, icon: String?, count: Int, errors: Int, domains: [String: Int])] = [:]
+        var errors = 0
+        var tunnels = 0
+        for record in records {
+            let failing = record.isError || record.statusClass == .serverError
+            if failing { errors += 1 }
+            if record.isTunnel { tunnels += 1 }
+            var entry = domains[record.rootDomain] ?? (0, 0, [:])
+            entry.count += 1
+            if failing { entry.errors += 1 }
+            entry.hosts[record.host, default: 0] += 1
+            domains[record.rootDomain] = entry
+            if let key = record.appKey, let client = record.flow.client {
+                var app = apps[key] ?? (record.appName ?? key, ClientDisplay.iconPath(client), 0, 0, [:])
+                app.count += 1
+                if failing { app.errors += 1 }
+                app.domains[record.rootDomain, default: 0] += 1
+                apps[key] = app
+            }
+        }
+        let appList = apps
+            .map { key, entry in
+                AppGroup(
+                    key: key,
+                    name: entry.name,
+                    iconPath: entry.icon,
+                    count: entry.count,
+                    errorCount: entry.errors,
+                    domains: entry.domains.map { HostCount(host: $0.key, count: $0.value) }.sorted { $0.count != $1.count ? $0.count > $1.count : $0.host < $1.host }
+                )
+            }
+            .sorted { $0.count != $1.count ? $0.count > $1.count : $0.name < $1.name }
+        if appList != appGroups { appGroups = appList }
+        if errorCount != errors { errorCount = errors }
+        if tunnelCount != tunnels { tunnelCount = tunnels }
+        if sidebarTotal != records.count { sidebarTotal = records.count }
+        let groups = domains
+            .map { domain, entry in
+                DomainGroup(
+                    domain: domain,
+                    count: entry.count,
+                    errorCount: entry.errors,
+                    hosts: entry.hosts.map { HostCount(host: $0.key, count: $0.value) }.sorted { $0.count != $1.count ? $0.count > $1.count : $0.host < $1.host }
+                )
+            }
+            .sorted { $0.count != $1.count ? $0.count > $1.count : $0.domain < $1.domain }
+        if groups != domainGroups { domainGroups = groups }
+    }
+}

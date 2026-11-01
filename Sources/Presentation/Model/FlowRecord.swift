@@ -1,0 +1,231 @@
+import Domain
+import Foundation
+
+public enum FlowScheme: String, Sendable, CaseIterable {
+    case http
+    case https
+}
+
+public enum ContentKind: String, Sendable, CaseIterable {
+    case json
+    case form
+    case image
+    case other
+}
+
+public enum StatusClass: String, Sendable, CaseIterable {
+    case informational
+    case success
+    case redirect
+    case clientError
+    case serverError
+}
+
+public struct FlowRecord: Identifiable, Sendable, Equatable {
+    public let id: UUID
+    public let number: Int
+    public private(set) var flow: Flow
+    public private(set) var isCompleted: Bool
+    public private(set) var revision = 0
+
+    public private(set) var host: String
+    public private(set) var port: Int?
+    public private(set) var displayURL: String
+    public private(set) var isConnect: Bool
+    public private(set) var appKey: String?
+    public private(set) var appName: String?
+    public private(set) var rootDomain: String
+    public private(set) var pathAndQuery: String
+    public private(set) var searchText: String
+    public private(set) var methodLower: String
+    public private(set) var statusText: String
+    public private(set) var scheme: FlowScheme
+    public private(set) var contentKind: ContentKind
+    public private(set) var statusClass: StatusClass?
+    public private(set) var isTunnel: Bool
+    public private(set) var isDecrypted: Bool
+    public private(set) var isError: Bool
+    public private(set) var storedBodyBytes: Int
+
+    public init(number: Int, flow: Flow, isCompleted: Bool) {
+        self.id = flow.id
+        self.number = number
+        self.flow = flow
+        self.isCompleted = isCompleted
+        host = ""
+        port = nil
+        displayURL = ""
+        isConnect = false
+        appKey = nil
+        appName = nil
+        rootDomain = ""
+        pathAndQuery = ""
+        searchText = ""
+        methodLower = ""
+        statusText = ""
+        scheme = .http
+        contentKind = .other
+        statusClass = nil
+        isTunnel = false
+        isDecrypted = false
+        isError = false
+        storedBodyBytes = 0
+        refresh()
+    }
+
+    mutating func update(flow: Flow, completed: Bool) {
+        self.flow = flow
+        self.isCompleted = isCompleted || completed
+        revision += 1
+        refresh()
+    }
+
+    public static func == (lhs: FlowRecord, rhs: FlowRecord) -> Bool {
+        lhs.id == rhs.id && lhs.revision == rhs.revision && lhs.number == rhs.number
+    }
+
+    private mutating func refresh() {
+        let request = flow.request
+        let method = request.method.uppercased()
+        let parts = RawURLParts(request: request)
+        isConnect = method == "CONNECT"
+        appKey = flow.client.map(ClientDisplay.key)
+        appName = flow.client.map(ClientDisplay.name)
+        host = parts.host.lowercased()
+        port = parts.port
+        displayURL = parts.display
+        rootDomain = Self.rootDomain(of: host)
+        pathAndQuery = isConnect ? "" : parts.pathAndQuery
+        scheme = (isConnect || parts.scheme == "https" || flow.reason == .decrypted) ? .https : .http
+        isTunnel = flow.reason == .tunneledNotInSSLList
+        isDecrypted = flow.reason == .decrypted
+        isError = flow.failureCode != Self.proxyStoppedCode && (flow.failure != nil || Self.errorReasons.contains(flow.reason))
+        statusClass = isConnect ? nil : flow.response.map { Self.statusClass(for: $0.statusCode) }
+        contentKind = Self.contentKind(request: request.headers, response: flow.response?.headers ?? [])
+        storedBodyBytes = flow.requestBody.count + flow.responseBody.count
+        let status = flow.response.map { String($0.statusCode) } ?? ""
+        methodLower = method.lowercased()
+        statusText = status
+        searchText = "\(method) \(displayURL.lowercased()) \(request.url.absoluteString.lowercased()) \(status)"
+    }
+
+    static let proxyStoppedCode = "proxy_stopped"
+
+    static let errorReasons: Set<FlowReason> = [
+        .clientRejectedCertificate, .upstreamTLSFailed, .upstreamUnreachable,
+        .upstreamTimeout, .clientCancelled, .badRequest,
+    ]
+
+    static func statusClass(for code: Int) -> StatusClass {
+        switch code {
+        case ..<200: .informational
+        case 200..<300: .success
+        case 300..<400: .redirect
+        case 400..<500: .clientError
+        default: .serverError
+        }
+    }
+
+    static func rootDomain(of host: String) -> String {
+        if host.isEmpty || host.allSatisfy({ $0.isNumber || $0 == "." || $0 == ":" }) { return host }
+        let labels = host.split(separator: ".")
+        guard labels.count > 2 else { return host }
+        return labels.suffix(2).joined(separator: ".")
+    }
+
+    static func contentKind(request: [HTTPHeader], response: [HTTPHeader]) -> ContentKind {
+        let responseType = HeaderLookup.value("Content-Type", in: response)?.lowercased() ?? ""
+        let requestType = HeaderLookup.value("Content-Type", in: request)?.lowercased() ?? ""
+        if responseType.contains("json") { return .json }
+        if responseType.hasPrefix("image/") { return .image }
+        if requestType.contains("x-www-form-urlencoded") || requestType.contains("multipart/form-data") { return .form }
+        if requestType.contains("json") { return .json }
+        return .other
+    }
+}
+
+enum HeaderLookup {
+    static func value(_ name: String, in headers: [HTTPHeader]) -> String? {
+        headers.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.value
+    }
+
+    static func values(_ name: String, in headers: [HTTPHeader]) -> [String] {
+        headers.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame }.map(\.value)
+    }
+}
+
+public struct RawURLParts: Equatable, Sendable {
+    public var scheme: String?
+    public var host: String
+    public var port: Int?
+    public var pathAndQuery: String
+    public var display: String
+
+    public init(request: HTTPRequestHead) {
+        let url = request.url
+        let fallbackHost = url.host ?? ""
+        guard let raw = request.rawURL, !raw.isEmpty else {
+            let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            let path = components?.percentEncodedPath ?? url.path
+            let query = components?.percentEncodedQuery.map { "?\($0)" } ?? ""
+            scheme = url.scheme?.lowercased()
+            host = fallbackHost.isEmpty ? url.absoluteString : fallbackHost
+            port = url.port
+            pathAndQuery = (path.isEmpty ? "/" : path) + query
+            display = url.absoluteString
+            return
+        }
+        if raw.hasPrefix("/") {
+            scheme = url.scheme?.lowercased()
+            host = fallbackHost
+            port = url.port
+            pathAndQuery = raw
+            let authority = fallbackHost + (url.port.map { ":\($0)" } ?? "")
+            display = (scheme.map { "\($0)://" } ?? "") + authority + raw
+            return
+        }
+        var rest = Substring(raw)
+        if let schemeEnd = rest.range(of: "://") {
+            scheme = rest[..<schemeEnd.lowerBound].lowercased()
+            rest = rest[schemeEnd.upperBound...]
+        } else {
+            scheme = nil
+        }
+        let authorityEnd = rest.firstIndex { $0 == "/" || $0 == "?" || $0 == "#" } ?? rest.endIndex
+        let authority = rest[..<authorityEnd]
+        let path = rest[authorityEnd...]
+        let (parsedHost, parsedPort) = Self.split(authority: authority)
+        host = parsedHost.isEmpty ? fallbackHost : parsedHost
+        port = parsedPort
+        pathAndQuery = path.isEmpty ? (scheme == nil ? "" : "/") : String(path)
+        display = raw
+    }
+
+    static func split(authority: Substring) -> (String, Int?) {
+        if authority.hasPrefix("["), let close = authority.firstIndex(of: "]") {
+            let host = String(authority[authority.index(after: authority.startIndex)..<close])
+            let after = authority[authority.index(after: close)...]
+            return (host, after.hasPrefix(":") ? Int(after.dropFirst()) : nil)
+        }
+        if let colon = authority.lastIndex(of: ":"), let port = Int(authority[authority.index(after: colon)...]) {
+            return (String(authority[..<colon]), port)
+        }
+        return (String(authority), nil)
+    }
+}
+
+public enum ClientDisplay {
+    public static func key(_ client: ClientApp) -> String {
+        client.bundleIdentifier ?? client.name
+    }
+
+    public static func name(_ client: ClientApp) -> String {
+        guard let path = client.bundlePath else { return client.name }
+        let last = URL(fileURLWithPath: path).lastPathComponent
+        return last.hasSuffix(".app") ? String(last.dropLast(4)) : last
+    }
+
+    public static func iconPath(_ client: ClientApp) -> String? {
+        client.bundlePath ?? client.executablePath
+    }
+}

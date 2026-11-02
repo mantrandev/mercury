@@ -177,7 +177,7 @@ public struct RulesWindow: View {
         }
         .frame(minWidth: 640, minHeight: 480)
         .sheet(item: $rules.editingScript) { draft in
-            ScriptRuleEditor(draft: draft) { rule in
+            ScriptRuleEditor(draft: draft, runner: rules.scriptDryRunner) { rule in
                 rules.saveScript(rule)
                 rules.editingScript = nil
             } onCancel: {

@@ -1,6 +1,7 @@
 import Domain
 import Foundation
 import JavaScriptCore
+import os
 
 public struct ScriptMessage: Sendable, Equatable {
     public var method: String?
@@ -64,24 +65,53 @@ public final class ScriptHost: @unchecked Sendable {
         }
     }
 
-    private struct Entry {
+    private final class Worker: @unchecked Sendable {
         let source: String
-        let context: JSContext
-        let sink: LogSink
+        let queue: DispatchQueue
+        var context: JSContext?
+        let sink = LogSink()
+
+        init(source: String, label: String) {
+            self.source = source
+            queue = DispatchQueue(label: label)
+        }
     }
 
-    private let queue = DispatchQueue(label: "proxy_woman.scripting")
     private let timeout: TimeInterval
-    private var entries: [UUID: Entry] = [:]
+    private let workers = OSAllocatedUnfairLock(initialState: [UUID: Worker]())
+    private let limiter: DispatchSemaphore
 
-    public init(timeout: TimeInterval = 1) {
+    public init(timeout: TimeInterval = 1, maxConcurrentScripts: Int = ProcessInfo.processInfo.activeProcessorCount) {
         self.timeout = timeout
+        limiter = DispatchSemaphore(value: max(2, maxConcurrentScripts))
+    }
+
+    private func worker(for rule: ScriptRule) -> Worker {
+        workers.withLock { workers in
+            if let existing = workers[rule.id], existing.source == rule.source {
+                return existing
+            }
+            let created = Worker(source: rule.source, label: "proxy_woman.scripting.\(rule.id.uuidString)")
+            workers[rule.id] = created
+            return created
+        }
+    }
+
+    private func submit(_ rule: ScriptRule, _ work: @escaping @Sendable (Worker) -> ScriptRunResult, completion: @escaping @Sendable (ScriptRunResult) -> Void) {
+        let worker = worker(for: rule)
+        let limiter = limiter
+        worker.queue.async {
+            limiter.wait()
+            let result = work(worker)
+            limiter.signal()
+            completion(result)
+        }
     }
 
     public func onRequest(_ rule: ScriptRule, request: ScriptMessage, completion: @escaping @Sendable (ScriptRunResult) -> Void) {
-        queue.async {
-            completion(self.run(rule, function: "onRequest", messages: [request], editable: 0, isResponse: false))
-        }
+        submit(rule, { worker in
+            self.run(rule, worker: worker, function: "onRequest", messages: [request], editable: 0, isResponse: false)
+        }, completion: completion)
     }
 
     public func onResponse(
@@ -90,21 +120,21 @@ public final class ScriptHost: @unchecked Sendable {
         response: ScriptMessage,
         completion: @escaping @Sendable (ScriptRunResult) -> Void
     ) {
-        queue.async {
-            completion(self.run(rule, function: "onResponse", messages: [request, response], editable: 1, isResponse: true))
-        }
+        submit(rule, { worker in
+            self.run(rule, worker: worker, function: "onResponse", messages: [request, response], editable: 1, isResponse: true)
+        }, completion: completion)
     }
 
-    private func run(_ rule: ScriptRule, function name: String, messages: [ScriptMessage], editable: Int, isResponse: Bool) -> ScriptRunResult {
-        let entry: Entry
+    private func run(_ rule: ScriptRule, worker: Worker, function name: String, messages: [ScriptMessage], editable: Int, isResponse: Bool) -> ScriptRunResult {
+        let context: JSContext
+        worker.sink.lines.removeAll()
         do {
-            entry = try prepare(rule)
+            context = try prepare(rule, worker: worker)
         } catch {
-            entries[rule.id] = nil
-            return ScriptRunResult(logs: [], error: "\(error)", ran: true)
+            worker.context = nil
+            return ScriptRunResult(logs: worker.sink.lines, error: "\(error)", ran: true)
         }
-        entry.sink.lines.removeAll()
-        let context = entry.context
+        let entry = worker
         let hasOnResponse = Self.isFunction("onResponse", in: context)
         guard Self.isFunction(name, in: context), let function = context.objectForKeyedSubscript(name) else {
             return ScriptRunResult(logs: entry.sink.lines, hasOnResponse: hasOnResponse)
@@ -124,7 +154,7 @@ public final class ScriptHost: @unchecked Sendable {
                 ? "script chạy quá \(Self.describe(timeout)), đã bị dừng"
                 : Self.describe(exception: exception)
             if elapsed >= timeout {
-                entries[rule.id] = nil
+                worker.context = nil
             }
             return ScriptRunResult(logs: entry.sink.lines, error: message, ran: true, hasOnResponse: hasOnResponse)
         }
@@ -138,13 +168,13 @@ public final class ScriptHost: @unchecked Sendable {
         let description: String
     }
 
-    private func prepare(_ rule: ScriptRule) throws -> Entry {
-        if let entry = entries[rule.id], entry.source == rule.source {
-            return entry
+    private func prepare(_ rule: ScriptRule, worker: Worker) throws -> JSContext {
+        if let context = worker.context {
+            return context
         }
         guard let context = JSContext() else { throw ScriptFailure(description: "không tạo được JSContext") }
         setExecutionTimeLimit(JSContextGetGroup(context.jsGlobalContextRef), timeout, { _, _ in true }, nil)
-        let sink = LogSink()
+        let sink = worker.sink
         let console = JSValue(newObjectIn: context)
         for level in ["log", "info", "warn", "error", "debug"] {
             let logger: @convention(block) () -> Void = {
@@ -167,9 +197,8 @@ public final class ScriptHost: @unchecked Sendable {
                 : Self.describe(exception: exception)
             throw ScriptFailure(description: message)
         }
-        let entry = Entry(source: rule.source, context: context, sink: sink)
-        entries[rule.id] = entry
-        return entry
+        worker.context = context
+        return context
     }
 
     private func makeObject(_ message: ScriptMessage, in context: JSContext, isResponse: Bool) -> JSValue {
@@ -181,12 +210,11 @@ public final class ScriptHost: @unchecked Sendable {
             object.setObject(message.url ?? "", forKeyedSubscript: "url")
         }
         let headers = JSValue(newObjectIn: context)!
-        for header in message.headers {
-            let existing = headers.objectForKeyedSubscript(header.name)
-            if let existing, existing.isString, let text = existing.toString() {
-                headers.setObject(text + ", " + header.value, forKeyedSubscript: header.name as NSString)
+        for (name, values) in Self.grouped(message.headers) {
+            if values.count == 1 {
+                headers.setObject(values[0], forKeyedSubscript: name as NSString)
             } else {
-                headers.setObject(header.value, forKeyedSubscript: header.name as NSString)
+                headers.setObject(values, forKeyedSubscript: name as NSString)
             }
         }
         object.setObject(headers, forKeyedSubscript: "headers")
@@ -223,11 +251,18 @@ public final class ScriptHost: @unchecked Sendable {
         }
         if let headers = object.objectForKeyedSubscript("headers"), headers.isObject,
            let keys = context.objectForKeyedSubscript("Object")?.invokeMethod("keys", withArguments: [headers])?.toArray() as? [String] {
-            let list = keys.compactMap { key -> HTTPHeader? in
+            let edited: [(name: String, values: [String])] = keys.compactMap { key in
                 guard let value = headers.objectForKeyedSubscript(key), !value.isUndefined, !value.isNull else { return nil }
-                return HTTPHeader(name: key, value: value.toString() ?? "")
+                if value.isArray {
+                    let items = (value.toArray() ?? []).compactMap { item -> String? in
+                        item is NSNull ? nil : "\(item)"
+                    }
+                    return items.isEmpty ? nil : (key, items)
+                }
+                return (key, [value.toString() ?? ""])
             }
-            if !Self.sameHeaders(list, original.headers) {
+            let list = Self.rebuild(original: original.headers, edited: edited)
+            if list != original.headers {
                 updated.headers = list
                 changed.append("header")
             }
@@ -252,16 +287,36 @@ public final class ScriptHost: @unchecked Sendable {
         return (updated, changed)
     }
 
-    private static func sameHeaders(_ lhs: [HTTPHeader], _ rhs: [HTTPHeader]) -> Bool {
-        var merged: [(String, String)] = []
-        for header in rhs {
-            if let index = merged.firstIndex(where: { $0.0 == header.name }) {
-                merged[index].1 += ", " + header.value
+    static func grouped(_ headers: [HTTPHeader]) -> [(name: String, values: [String])] {
+        var result: [(name: String, values: [String])] = []
+        for header in headers {
+            if let index = result.firstIndex(where: { $0.name == header.name }) {
+                result[index].values.append(header.value)
             } else {
-                merged.append((header.name, header.value))
+                result.append((header.name, [header.value]))
             }
         }
-        return lhs.count == merged.count && zip(lhs, merged).allSatisfy { $0.name == $1.0 && $0.value == $1.1 }
+        return result
+    }
+
+    static func rebuild(original: [HTTPHeader], edited: [(name: String, values: [String])]) -> [HTTPHeader] {
+        let originalGroups = grouped(original)
+        var emitted: Set<String> = []
+        var result: [HTTPHeader] = []
+        for header in original {
+            guard let entry = edited.first(where: { $0.name == header.name }) else { continue }
+            let unchanged = originalGroups.first { $0.name == header.name }?.values == entry.values
+            if unchanged {
+                result.append(header)
+            } else if emitted.insert(header.name).inserted {
+                result += entry.values.map { HTTPHeader(name: header.name, value: $0) }
+            }
+        }
+        let originalNames = Set(original.map(\.name))
+        for entry in edited where !originalNames.contains(entry.name) {
+            result += entry.values.map { HTTPHeader(name: entry.name, value: $0) }
+        }
+        return result
     }
 
     private static func isFunction(_ name: String, in context: JSContext) -> Bool {

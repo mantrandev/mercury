@@ -177,7 +177,13 @@ struct SnapshotTests {
     func scriptEditorAndRemoteAccess() async throws {
         let directory = try #require(Self.outputDirectory)
         let draft = ScriptDraft(rule: ScriptRule(name: "Gắn X-Debug", matcher: RuleMatcher(pattern: "*://api.acme.dev/*"), source: ScriptDraft.template), testURL: "https://api.acme.dev/v1/orders")
-        try write(renderView(ScriptRuleEditor(draft: draft, onSave: { _ in }, onCancel: {}), size: NSSize(width: 720, height: 680), appearance: .darkAqua, title: "Script"), name: "script-editor-dark.png", directory: directory)
+        try write(renderView(ScriptRuleEditor(draft: draft, onSave: { _ in }, onCancel: {}), size: NSSize(width: 760, height: 760), appearance: .darkAqua, title: "Script"), name: "script-editor-dark.png", directory: directory)
+        let original = SampleFlows.events().compactMap { if case .completed(let flow) = $0, flow.request.method == "POST", flow.response != nil { flow } else { nil } }.first!
+        var edited = original.request
+        edited.headers.append(HTTPHeader(name: "X-Debug", value: "1"))
+        let dry = ScriptDryRunResult(request: edited, requestBody: Data(#"{"items":[{"sku":"A-17","qty":2}],"coupon":"FALL26","source":"script"}"#.utf8), response: original.response, responseBody: Data(#"{"id":2340,"status":"paid"}"#.utf8), requestChanges: ["header X-Debug", "body"], responseChanges: ["body"], logs: ["onRequest POST https://api.acme.dev/v1/orders?source=web", "warn: total không đổi"])
+        let panel = ScriptDryRunPanel(target: ScriptDryRunTarget(label: "#13 POST https://api.acme.dev/v1/orders?source=web", flow: original), report: ScriptDryRunReport(original: original, result: dry), running: false, available: true, run: {})
+        try write(renderView(panel.frame(width: 760).background(PWColor.bgSurface), size: NSSize(width: 760, height: 330), appearance: .darkAqua, title: "Chạy thử"), name: "script-dryrun-dark.png", directory: directory)
         let devices = DevicesModel(actions: DeviceActions(listSimulators: { [] }, installCertificate: { _, _ in }, lanAddress: { "192.168.1.23" }))
         devices.proxyPort = { 9091 }
         let remote = RemoteAccessModel(settings: RemoteAccessSettings(isEnabled: true, allowedClients: ["192.168.1.40", "10.0.0.0/24"]), actions: RemoteAccessActions(persist: { _ in }, apply: { _ in }, approve: { _ in }, deny: { _ in }))

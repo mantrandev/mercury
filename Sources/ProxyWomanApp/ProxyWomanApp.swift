@@ -75,6 +75,7 @@ struct ProxyWomanApp: App {
         )
         model.rulesModel = rules
         rules.selectedURL = { [weak model] in model?.selectedTestURL }
+        rules.scriptDryRunner = model.scriptDryRunner
         Task { await model.updateRules(initialRules) }
         let networkStore = NetworkSettingsStore(url: NetworkSettingsStore.defaultURL)
         let keychain = KeychainPasswordStore.externalProxy

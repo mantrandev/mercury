@@ -121,8 +121,11 @@ enum ScriptSummary {
 
 struct ScriptRuleEditor: View {
     @State var draft: ScriptDraft
+    var runner: ScriptDryRunner?
     let onSave: (ScriptRule) -> Void
     let onCancel: () -> Void
+    @State private var report: ScriptDryRunReport?
+    @State private var running = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -163,8 +166,10 @@ struct ScriptRuleEditor: View {
             .padding(.horizontal, PWSpace.s4)
             .padding(.vertical, PWSpace.s2)
             CodeEditor(text: $draft.source)
-                .frame(minHeight: 280)
+                .frame(minHeight: 240)
                 .overlay(alignment: .top) { Divider() }
+            Divider()
+            ScriptDryRunPanel(target: runner?.target(), report: report, running: running, available: runner != nil, run: dryRun)
             Divider()
             HStack {
                 if let error = draft.validationError {
@@ -180,7 +185,94 @@ struct ScriptRuleEditor: View {
             }
             .padding(PWSpace.s3)
         }
-        .frame(width: 720, height: 680)
+        .frame(width: 760, height: report == nil ? 760 : 900)
+    }
+
+    private func dryRun() {
+        guard let runner, let target = runner.target() else { return }
+        let rule = draft.rule
+        running = true
+        Task {
+            let result = await runner.run(rule, target.flow)
+            report = ScriptDryRunReport(original: target.flow, result: result)
+            running = false
+        }
+    }
+}
+
+struct ScriptDryRunPanel: View {
+    let target: ScriptDryRunTarget?
+    let report: ScriptDryRunReport?
+    let running: Bool
+    let available: Bool
+    let run: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PWSpace.s2) {
+            HStack(spacing: PWSpace.s2) {
+                Button(action: run) {
+                    Label("Chạy thử", systemImage: "play.fill")
+                }
+                .disabled(target == nil || running || !available)
+                if running { ProgressView().controlSize(.small) }
+                Text(verbatim: target.map { "trên " + $0.label } ?? (available ? "Chọn một flow trong bảng chính để chạy thử script trên nó." : "Proxy chưa sẵn sàng để chạy thử."))
+                    .font(.system(size: 11))
+                    .foregroundStyle(target == nil ? PWColor.textTertiary : PWColor.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer()
+            }
+            if let report {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: PWSpace.s2) {
+                        if let error = report.error {
+                            Label(error, systemImage: "exclamationmark.triangle.fill")
+                                .font(.system(size: 12))
+                                .foregroundStyle(PWColor.warning)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if !report.changes.isEmpty {
+                            Text(verbatim: report.changes.joined(separator: "  ·  "))
+                                .font(.system(size: 11))
+                                .foregroundStyle(PWColor.textSecondary)
+                        }
+                        if !report.hasChanges && report.error == nil {
+                            Text("Script chạy xong, không đổi gì trên flow này.").font(.system(size: 12)).foregroundStyle(PWColor.textTertiary)
+                        }
+                        ForEach(report.sections) { section in
+                            VStack(alignment: .leading, spacing: 0) {
+                                HStack(spacing: 0) {
+                                    Text(verbatim: section.title + " · trước").frame(maxWidth: .infinity, alignment: .leading)
+                                    Text("sau").frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .font(PWFont.sectionHeader)
+                                .foregroundStyle(PWColor.textSecondary)
+                                .padding(.horizontal, PWSpace.s2)
+                                .padding(.vertical, 4)
+                                .background(PWColor.bgSurfaceAlt)
+                                ForEach(section.rows) { row in
+                                    CompareRowView(row: row, monospaced: true)
+                                }
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: PWRadius.control))
+                            .overlay(RoundedRectangle(cornerRadius: PWRadius.control).strokeBorder(PWColor.borderSubtle))
+                        }
+                        if !report.logs.isEmpty {
+                            SectionLabel(text: "Log")
+                            ForEach(Array(report.logs.enumerated()), id: \.offset) { _, line in
+                                Text(verbatim: line)
+                                    .font(PWFont.body)
+                                    .foregroundStyle(ScriptLogView.isProblem(line) ? PWColor.warning : PWColor.textPrimary)
+                                    .textSelection(.enabled)
+                            }
+                        }
+                    }
+                }
+                .frame(maxHeight: 240)
+            }
+        }
+        .padding(.horizontal, PWSpace.s4)
+        .padding(.vertical, PWSpace.s2)
     }
 }
 

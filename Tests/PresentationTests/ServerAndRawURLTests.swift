@@ -65,6 +65,26 @@ actor FakeProxyServer: ProxyServer {
         deniedIPs.append(ip)
     }
 
+    private(set) var scriptRuns: [(ScriptRule, Flow)] = []
+
+    func runScript(_ rule: ScriptRule, on flow: Flow) async -> ScriptDryRunResult {
+        scriptRuns.append((rule, flow))
+        var request = flow.request
+        request.headers.append(HTTPHeader(name: "X-Debug", value: "1"))
+        var response = flow.response
+        response?.statusCode = 299
+        return ScriptDryRunResult(
+            request: request,
+            requestBody: Data(#"{"coupon":"FALL26"}"#.utf8),
+            response: response,
+            responseBody: nil,
+            requestChanges: ["headers", "body"],
+            responseChanges: ["status"],
+            logs: ["onRequest " + flow.request.method, "error: sample"],
+            error: rule.source.contains("throw") ? "Error: boom, dòng 1" : nil
+        )
+    }
+
     func updateNetworkSettings(_ settings: NetworkSettings) async {
         networkUpdates.append(settings)
     }

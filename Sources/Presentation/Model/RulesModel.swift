@@ -43,6 +43,7 @@ public final class RulesModel {
     public var editingBreakpoint: BreakpointDraft?
     public var editingScript: ScriptDraft?
     @ObservationIgnored public var selectedURL: () -> String? = { nil }
+    @ObservationIgnored public var scriptDryRunner: ScriptDryRunner?
 
     @ObservationIgnored private let persist: (RuleSet) throws -> Void
     @ObservationIgnored private let apply: (RuleSet) async -> Void

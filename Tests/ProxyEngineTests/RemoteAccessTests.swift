@@ -14,7 +14,7 @@ struct RemoteAccessTests {
 
     @Test func cidrAndExactEntriesMatch() throws {
         let gate = RemoteAccessGate(RemoteAccessSettings(isEnabled: true, allowedClients: ["192.168.1.0/24", "10.0.0.7", "fd00::/8", "bad"]))
-        gate.setLocalCheck { _ in false }
+        gate.treatAllAsRemote(true)
         #expect(gate.verdict(for: try address("192.168.1.42"))?.allowed == true)
         #expect(gate.verdict(for: try address("192.168.2.1"))?.allowed == false)
         #expect(gate.verdict(for: try address("10.0.0.7"))?.allowed == true)
@@ -31,7 +31,7 @@ struct RemoteAccessTests {
 
     @Test func requestIsEmittedOnceAndDecisionsStick() async throws {
         let gate = RemoteAccessGate(RemoteAccessSettings(isEnabled: true))
-        gate.setLocalCheck { _ in false }
+        gate.treatAllAsRemote(true)
         var iterator = gate.requests.makeAsyncIterator()
         #expect(gate.verdict(for: try address("192.168.1.50"))?.allowed == false)
         #expect(gate.verdict(for: try address("192.168.1.50"))?.allowed == false)
@@ -48,12 +48,50 @@ struct RemoteAccessTests {
         #expect(gate.verdict(for: try address("192.168.1.53"))?.allowed == true)
     }
 
+    @Test func verdictStaysFlatAcrossManyConnections() throws {
+        let gate = RemoteAccessGate(RemoteAccessSettings(isEnabled: false))
+        let loopback = try address("127.0.0.1")
+        var gated = 0
+        for _ in 0..<200_000 where gate.verdict(for: loopback) != nil {
+            gated += 1
+        }
+        #expect(gated == 0)
+        gate.update(RemoteAccessSettings(isEnabled: true, allowedClients: ["10.1.0.0/16"]))
+        gate.treatAllAsRemote(true)
+        let remote = try address("10.1.2.3")
+        var allowed = 0
+        for _ in 0..<200_000 where gate.verdict(for: remote)?.allowed == true {
+            allowed += 1
+        }
+        #expect(allowed == 200_000)
+    }
+
+    @Test func twentyThousandSequentialConnectionsDoNotCrash() async throws {
+        let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
+        let upstream = try await startUpstream(group: group)
+        let port = try #require(upstream.localAddress?.port)
+        let proxy = NIOProxyServer()
+        let proxyPort = try await proxy.start(host: "127.0.0.1", port: 0)
+        let bootstrap = ClientBootstrap(group: group)
+        for _ in 0..<20_000 {
+            let channel = try await bootstrap.connect(host: "127.0.0.1", port: proxyPort).get()
+            let options = try #require(channel as? SocketOptionProvider)
+            try await options.setSoLinger(linger(l_onoff: 1, l_linger: 0)).get()
+            try await channel.close()
+        }
+        let raw = try await sendRaw("GET http://127.0.0.1:\(port)/alive HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
+        #expect(raw.hasPrefix("HTTP/1.1 201 Created\r\n"))
+        try await proxy.stop()
+        try await upstream.close()
+        try await group.shutdownGracefully()
+    }
+
     @Test func notAllowedDeviceIsRejectedThenApproved() async throws {
         let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
         let upstream = try await startUpstream(group: group)
         let port = try #require(upstream.localAddress?.port)
         let proxy = NIOProxyServer(remoteAccess: RemoteAccessSettings(isEnabled: true))
-        proxy.remoteGate.setLocalCheck { _ in false }
+        proxy.remoteGate.treatAllAsRemote(true)
         let proxyPort = try await proxy.start(host: "127.0.0.1", port: 0)
         #expect(await proxy.remoteAccessListening)
         var requests = proxy.remoteAccessRequests.makeAsyncIterator()

@@ -16,12 +16,16 @@ final class RemoteAccessGate: Sendable {
         var approved: Set<String> = []
         var denied: Set<String> = []
         var pending: Set<String> = []
+        var treatAllAsRemote = false
+        var localAddresses: Set<String> = []
+        var localAddressesRefreshed = Date.distantPast
     }
+
+    static let localAddressRefreshInterval: TimeInterval = 10
 
     let requests: AsyncStream<RemoteAccessRequest>
     private let continuation: AsyncStream<RemoteAccessRequest>.Continuation
     private let state: OSAllocatedUnfairLock<State>
-    private let localCheck = OSAllocatedUnfairLock<@Sendable (String) -> Bool>(initialState: RemoteAccessGate.isLocal)
 
     init(_ settings: RemoteAccessSettings) {
         (requests, continuation) = AsyncStream.makeStream(of: RemoteAccessRequest.self, bufferingPolicy: .bufferingNewest(64))
@@ -57,14 +61,33 @@ final class RemoteAccessGate: Sendable {
         }
     }
 
-    func setLocalCheck(_ check: @escaping @Sendable (String) -> Bool) {
-        localCheck.withLock { $0 = check }
+    func treatAllAsRemote(_ value: Bool) {
+        state.withLock { $0.treatAllAsRemote = value }
     }
 
     func verdict(for address: SocketAddress?) -> Verdict? {
         guard let raw = address?.ipAddress else { return nil }
         let ip = Self.normalize(raw)
-        guard !localCheck.withLock({ $0 })(ip) else { return nil }
+        let (testing, cached, refreshed) = state.withLock { ($0.treatAllAsRemote, $0.localAddresses, $0.localAddressesRefreshed) }
+        if !testing {
+            if Self.isLoopback(ip) {
+                return nil
+            }
+            let locals: Set<String>
+            if Date().timeIntervalSince(refreshed) > Self.localAddressRefreshInterval {
+                let fresh = Self.localAddresses()
+                state.withLock {
+                    $0.localAddresses = fresh
+                    $0.localAddressesRefreshed = Date()
+                }
+                locals = fresh
+            } else {
+                locals = cached
+            }
+            if locals.contains(ip) {
+                return nil
+            }
+        }
         let (allowed, ask) = state.withLock { state -> (Bool, Bool) in
             if state.approved.contains(ip) || state.ranges.contains(where: { $0.contains(ip) }) {
                 return (true, false)
@@ -87,8 +110,12 @@ final class RemoteAccessGate: Sendable {
         return lowered
     }
 
+    static func isLoopback(_ ip: String) -> Bool {
+        ip.hasPrefix("127.") || ip == "::1"
+    }
+
     static func isLocal(_ ip: String) -> Bool {
-        if ip.hasPrefix("127.") || ip == "::1" {
+        if isLoopback(ip) {
             return true
         }
         return localAddresses().contains(ip)

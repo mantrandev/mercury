@@ -33,7 +33,7 @@ struct RegressionTests {
         #expect(raw.contains("method=GET uri=\(expectedOriginForm) host="))
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -56,7 +56,7 @@ struct RegressionTests {
         #expect(raw.hasSuffix("uri=/hostcheck host=\(authority) body="))
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -96,7 +96,7 @@ struct RegressionTests {
         }
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -115,14 +115,14 @@ struct RegressionTests {
             group: group
         )
         try await value(of: received.futureResult, within: .seconds(5))
-        try await client.close()
+        try await client.close().checkedGet()
 
         await #expect(throws: Never.self) {
             try await value(of: closed.futureResult, within: .seconds(3))
         }
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -140,7 +140,7 @@ struct RegressionTests {
             toPort: proxyPort,
             group: group
         )
-        try await client.close()
+        try await client.close().checkedGet()
 
         let pair = await nextFlow(of: proxy.events)
         received.succeed()
@@ -151,7 +151,7 @@ struct RegressionTests {
         #expect(flow.reason == .clientCancelled)
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -176,7 +176,7 @@ struct RegressionTests {
         #expect(flow.failure == "proxy đã dừng (proxy_stopped)", "got \(String(describing: flow.failure)) reason \(flow.reason)")
         try await value(of: closed.futureResult, within: .seconds(5))
 
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -199,7 +199,7 @@ struct RegressionTests {
         #expect(!flow.request.url.absoluteString.contains("pw@"))
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -247,7 +247,7 @@ struct RegressionTests {
         #expect(entries.contains { $0.level == .notice && $0.composedMessage.contains("201") })
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
     @Test func upstreamReadTimeoutReturns504AndEmitsFailure() async throws {
@@ -277,7 +277,7 @@ struct RegressionTests {
         }
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -307,7 +307,7 @@ struct RegressionTests {
         case .unreachable:
             let dead = try await startUpstream(group: group)
             let deadPort = try #require(dead.localAddress?.port)
-            try await dead.close()
+            try await dead.close().checkedGet()
             request = "GET http://127.0.0.1:\(deadPort)/ HTTP/1.1\r\nHost: 127.0.0.1:\(deadPort)\r\n\r\n"
             expectedStatus = 502
             expectedReason = .upstreamUnreachable

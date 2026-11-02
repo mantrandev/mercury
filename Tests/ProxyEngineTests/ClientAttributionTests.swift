@@ -30,7 +30,7 @@ struct ClientAttributionTests {
         #expect(Int(accept.dropFirst("127.0.0.1:".count)) != nil)
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -57,7 +57,7 @@ struct ClientAttributionTests {
         #expect(flow.client?.bundlePath == nil)
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -80,29 +80,31 @@ struct ClientAttributionTests {
         #expect(info.bundlePath == outer.path)
     }
 
-    @Test func cachedLookupIsUnderFiveMilliseconds() async throws {
+    @Test func cachedLookupsAvoidRescanningProcesses() async throws {
         let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
         let server = try await startUpstream(group: group)
         let serverPort = try #require(server.localAddress?.port)
         let resolver = ClientAppResolver()
 
-        let first = try await ClientBootstrap(group: group).connect(host: "127.0.0.1", port: serverPort).get()
+        let first = try await ClientBootstrap(group: group).connect(host: "127.0.0.1", port: serverPort).checkedGet()
         let firstPort = UInt16(try #require(first.localAddress?.port))
-        let clock = ContinuousClock()
-        let cold = clock.measure { #expect(resolver.lookup(clientPort: firstPort, proxyPort: UInt16(serverPort))?.pid == getpid()) }
-        let cached = clock.measure { #expect(resolver.lookup(clientPort: firstPort, proxyPort: UInt16(serverPort))?.pid == getpid()) }
+        #expect(resolver.lookup(clientPort: firstPort, proxyPort: UInt16(serverPort))?.pid == getpid())
+        let afterCold = resolver.scanStats
+        #expect(afterCold.fullScans == 1)
 
-        let second = try await ClientBootstrap(group: group).connect(host: "127.0.0.1", port: serverPort).get()
+        #expect(resolver.lookup(clientPort: firstPort, proxyPort: UInt16(serverPort))?.pid == getpid())
+        #expect(resolver.scanStats == afterCold)
+
+        let second = try await ClientBootstrap(group: group).connect(host: "127.0.0.1", port: serverPort).checkedGet()
         let secondPort = UInt16(try #require(second.localAddress?.port))
-        let recentPid = clock.measure { #expect(resolver.lookup(clientPort: secondPort, proxyPort: UInt16(serverPort))?.pid == getpid()) }
+        #expect(resolver.lookup(clientPort: secondPort, proxyPort: UInt16(serverPort))?.pid == getpid())
+        let afterRecent = resolver.scanStats
+        #expect(afterRecent.fullScans == 1)
+        #expect(afterRecent.processInspections == afterCold.processInspections + 1)
 
-        #expect(cached < .milliseconds(5), "cached \(cached)")
-        #expect(recentPid < .milliseconds(5), "recent pid \(recentPid)")
-        #expect(cold < .seconds(1), "cold \(cold)")
-
-        try await first.close()
-        try await second.close()
-        try await server.close()
+        try await first.close().checkedGet()
+        try await second.close().checkedGet()
+        try await server.close().checkedGet()
         try await group.shutdownGracefully()
     }
 }

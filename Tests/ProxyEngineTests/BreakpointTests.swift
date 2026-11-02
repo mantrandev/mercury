@@ -114,7 +114,7 @@ struct BreakpointTests {
         #expect(flow.failure == nil)
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -125,7 +125,7 @@ struct BreakpointTests {
 
         let (client, _) = try await openRaw("GET \(url) HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n", toPort: plain.proxyPort, group: plain.group)
         let hit = try #require(await nextHit(of: plain.proxy.breakpointHits))
-        try await client.close()
+        try await client.close().checkedGet()
 
         let flow = try #require(await nextFlow(of: plain.proxy.events).completed)
         #expect(flow.reason == .clientCancelled)
@@ -173,7 +173,7 @@ struct BreakpointTests {
         #expect(flow.reason == .decrypted)
         #expect(flow.appliedRules.first?.kind == .breakpoint)
 
-        try? await tunnel.channel.close()
+        try? await tunnel.channel.close().checkedGet()
         try await fixture.shutdown()
     }
 }

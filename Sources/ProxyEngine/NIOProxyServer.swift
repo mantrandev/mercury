@@ -151,7 +151,7 @@ public actor NIOProxyServer: ProxyServer {
         self.factory = factory
         let bootstrap = Self.httpBootstrap(group: group, factory: factory, reverse: nil)
         do {
-            let channel = try await bootstrap.bind(host: host, port: port).get()
+            let channel = try await bootstrap.bind(host: host, port: port).checkedValue()
             self.group = group
             self.channel = channel
             let boundPort = channel.localAddress?.port ?? port
@@ -279,12 +279,12 @@ public actor NIOProxyServer: ProxyServer {
         guard let group, let factory, let proxyPort else { return }
         let wantsWildcard = remoteGate.settings.isEnabled && bindHost != "0.0.0.0" && bindHost != "::"
         if !wantsWildcard, let wildcardChannel {
-            try? await wildcardChannel.close()
+            try? await wildcardChannel.close().checkedValue()
             self.wildcardChannel = nil
         }
         if wantsWildcard, wildcardChannel == nil {
             do {
-                wildcardChannel = try await Self.httpBootstrap(group: group, factory: factory, reverse: nil).bind(host: "0.0.0.0", port: proxyPort).get()
+                wildcardChannel = try await Self.httpBootstrap(group: group, factory: factory, reverse: nil).bind(host: "0.0.0.0", port: proxyPort).checkedValue()
                 Self.logger.notice("remote access listening on 0.0.0.0:\(proxyPort)")
             } catch {
                 Self.logger.error("remote access listener failed on 0.0.0.0:\(proxyPort): \(String(describing: error), privacy: .public)")
@@ -293,7 +293,7 @@ public actor NIOProxyServer: ProxyServer {
         let settings = networkPolicy.settings
         let wantedSocksPort = settings.socks.isEnabled ? (settings.socks.port ?? proxyPort + 1) : nil
         if let socksChannel, wantedSocksPort == nil || (settings.socks.port.map { $0 != 0 } == true && socksChannel.localAddress?.port != wantedSocksPort) {
-            try? await socksChannel.close()
+            try? await socksChannel.close().checkedValue()
             self.socksChannel = nil
         }
         if let wantedSocksPort, socksChannel == nil {
@@ -309,7 +309,7 @@ public actor NIOProxyServer: ProxyServer {
                         }
                     }
                     .bind(host: bindHost, port: wantedSocksPort)
-                    .get()
+                    .checkedValue()
                 Self.logger.notice("SOCKS5 listening on \(self.bindHost, privacy: .public):\(wantedSocksPort)")
             } catch {
                 Self.logger.error("SOCKS5 listener failed on \(wantedSocksPort): \(String(describing: error), privacy: .public)")
@@ -317,7 +317,7 @@ public actor NIOProxyServer: ProxyServer {
         }
         let wanted = Dictionary(settings.reverseProxies.filter(\.isEnabled).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for (id, entry) in reverseChannels where wanted[id] != entry.rule {
-            try? await entry.channel.close()
+            try? await entry.channel.close().checkedValue()
             reverseChannels[id] = nil
         }
         for (id, rule) in wanted where reverseChannels[id] == nil {
@@ -326,7 +326,7 @@ public actor NIOProxyServer: ProxyServer {
                 continue
             }
             do {
-                let channel = try await Self.httpBootstrap(group: group, factory: factory, reverse: target).bind(host: bindHost, port: rule.listenPort).get()
+                let channel = try await Self.httpBootstrap(group: group, factory: factory, reverse: target).bind(host: bindHost, port: rule.listenPort).checkedValue()
                 reverseChannels[id] = (rule, channel)
                 Self.logger.notice("reverse proxy \(rule.listenPort) → \(rule.target, privacy: .public)")
             } catch {
@@ -356,12 +356,12 @@ public actor NIOProxyServer: ProxyServer {
 
     public func stop() async throws {
         lifecycle.markStopping()
-        try? await wildcardChannel?.close()
+        try? await wildcardChannel?.close().checkedValue()
         wildcardChannel = nil
-        try? await socksChannel?.close()
+        try? await socksChannel?.close().checkedValue()
         socksChannel = nil
         for entry in reverseChannels.values {
-            try? await entry.channel.close()
+            try? await entry.channel.close().checkedValue()
         }
         reverseChannels.removeAll()
         breakpointCenter.cancelAll()
@@ -369,7 +369,7 @@ public actor NIOProxyServer: ProxyServer {
         let group = group
         self.channel = nil
         self.group = nil
-        try? await channel?.close()
+        try? await channel?.close().checkedValue()
         try await group?.shutdownGracefully()
         continuation.finish()
         webSocketContinuation.finish()

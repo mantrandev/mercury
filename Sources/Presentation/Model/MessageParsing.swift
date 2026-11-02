@@ -143,8 +143,36 @@ public struct JSONNode: Identifiable, Sendable {
     public let id: String
     public let key: String
     public let summary: String
-    public let children: [JSONNode]?
     public let isString: Bool
+    private let storage: Storage
+
+    enum Storage: Sendable {
+        case eager([JSONNode]?)
+        case lazy(LazyJSONChildren)
+    }
+
+    public init(id: String, key: String, summary: String, children: [JSONNode]?, isString: Bool) {
+        self.id = id
+        self.key = key
+        self.summary = summary
+        self.isString = isString
+        storage = .eager(children)
+    }
+
+    init(id: String, key: String, summary: String, lazy: LazyJSONChildren) {
+        self.id = id
+        self.key = key
+        self.summary = summary
+        isString = false
+        storage = .lazy(lazy)
+    }
+
+    public var children: [JSONNode]? {
+        switch storage {
+        case .eager(let children): children
+        case .lazy(let lazy): lazy.children
+        }
+    }
 
     public static func parse(_ data: Data) -> JSONNode? {
         guard let object = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else { return nil }
@@ -152,16 +180,14 @@ public struct JSONNode: Identifiable, Sendable {
     }
 
     static func make(key: String, value: Any, path: String) -> JSONNode {
-        if let dictionary = value as? [String: Any] {
-            let children = dictionary.keys.sorted().map { make(key: $0, value: dictionary[$0]!, path: "\(path).\($0)") }
-            return JSONNode(id: path, key: key, summary: "{ \(children.count) }", children: children, isString: false)
+        if let dictionary = value as? NSDictionary {
+            return JSONNode(id: path, key: key, summary: "{ " + String(dictionary.count) + " }", lazy: LazyJSONChildren(value: dictionary, path: path))
         }
-        if let array = value as? [Any] {
-            let children = array.enumerated().map { make(key: "[\($0.offset)]", value: $0.element, path: "\(path)[\($0.offset)]") }
-            return JSONNode(id: path, key: key, summary: "[ \(children.count) ]", children: children, isString: false)
+        if let array = value as? NSArray {
+            return JSONNode(id: path, key: key, summary: "[ " + String(array.count) + " ]", lazy: LazyJSONChildren(value: array, path: path))
         }
-        if let string = value as? String {
-            return JSONNode(id: path, key: key, summary: "\"\(string)\"", children: nil, isString: true)
+        if let string = value as? NSString {
+            return JSONNode(id: path, key: key, summary: "\"" + (string as String) + "\"", children: nil, isString: true)
         }
         if value is NSNull {
             return JSONNode(id: path, key: key, summary: "null", children: nil, isString: false)
@@ -170,7 +196,7 @@ public struct JSONNode: Identifiable, Sendable {
             let text = CFGetTypeID(number) == CFBooleanGetTypeID() ? (number.boolValue ? "true" : "false") : number.stringValue
             return JSONNode(id: path, key: key, summary: text, children: nil, isString: false)
         }
-        return JSONNode(id: path, key: key, summary: "\(value)", children: nil, isString: false)
+        return JSONNode(id: path, key: key, summary: String(describing: value), children: nil, isString: false)
     }
 }
 
@@ -188,5 +214,36 @@ enum HTTPStatusText {
 
     static func phrase(for code: Int) -> String {
         phrases[code] ?? HTTPURLResponse.localizedString(forStatusCode: code).capitalized
+    }
+}
+
+final class LazyJSONChildren: @unchecked Sendable {
+    private let value: AnyObject
+    private let path: String
+    private let lock = NSLock()
+    private var cached: [JSONNode]?
+
+    init(value: AnyObject, path: String) {
+        self.value = value
+        self.path = path
+    }
+
+    var children: [JSONNode] {
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached { return cached }
+        let built: [JSONNode]
+        if let dictionary = value as? [String: Any] {
+            built = dictionary.keys.sorted().map { JSONNode.make(key: $0, value: dictionary[$0]!, path: path + "." + $0) }
+        } else if let array = value as? [Any] {
+            built = array.enumerated().map { index, element in
+                let label = "[" + String(index) + "]"
+                return JSONNode.make(key: label, value: element, path: path + label)
+            }
+        } else {
+            built = []
+        }
+        cached = built
+        return built
     }
 }

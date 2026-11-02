@@ -103,7 +103,7 @@ func startTLSUpstream(
             }
         }
         .bind(host: "127.0.0.1", port: 0)
-        .get()
+        .checkedGet()
 }
 
 final class HalfCloseEchoHandler: ChannelInboundHandler {
@@ -136,7 +136,7 @@ func startHalfCloseUpstream(group: EventLoopGroup) async throws -> Channel {
             }
         }
         .bind(host: "127.0.0.1", port: 0)
-        .get()
+        .checkedGet()
 }
 
 final class ConnectReplyHandler: ChannelInboundHandler, RemovableChannelHandler {
@@ -209,8 +209,8 @@ func openConnectTunnel(proxyPort: Int, target: String, group: EventLoopGroup) as
             }
         }
         .connect(host: "127.0.0.1", port: proxyPort)
-        .get()
-    try await channel.writeAndFlush(ByteBuffer(string: "CONNECT \(target) HTTP/1.1\r\nHost: \(target)\r\n\r\n"))
+        .checkedGet()
+    try await channel.writeAndFlush(ByteBuffer(string: "CONNECT \(target) HTTP/1.1\r\nHost: \(target)\r\n\r\n")).checkedGet()
     let reply = try await value(of: replyPromise.futureResult, within: .seconds(5))
     return ConnectedTunnel(channel: channel, reply: reply)
 }
@@ -228,7 +228,7 @@ func sendHTTPSRequests(
         try pipeline.addHTTPClientHandlers()
         try pipeline.addHandler(NIOHTTPClientResponseAggregator(maxContentLength: 1 << 20))
         try pipeline.addHandler(ResponseCaptureHandler(expected: paths.count, promise: promise))
-    }.get()
+    }.checkedGet()
     for path in paths {
         let head = NIOHTTP1.HTTPRequestHead(
             version: .http1_1,
@@ -237,7 +237,7 @@ func sendHTTPSRequests(
             headers: HTTPHeaders([("host", serverName)])
         )
         channel.write(HTTPClientRequestPart.head(head), promise: nil)
-        try await channel.writeAndFlush(HTTPClientRequestPart.end(nil))
+        try await channel.writeAndFlush(HTTPClientRequestPart.end(nil)).checkedGet()
     }
     return try await value(of: promise.futureResult, within: .seconds(5))
 }

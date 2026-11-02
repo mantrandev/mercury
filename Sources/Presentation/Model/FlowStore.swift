@@ -3,7 +3,7 @@ import Foundation
 
 public struct FlowStore: Sendable {
     public static let defaultMaxFlows = 10_000
-    public static let defaultMaxBodyBytes = 512 * 1024 * 1024
+    public static let defaultMaxBytes = 512 * 1024 * 1024
 
     public enum Change: Equatable, Sendable {
         case inserted(UUID)
@@ -12,16 +12,18 @@ public struct FlowStore: Sendable {
     }
 
     public let maxFlows: Int
-    public let maxBodyBytes: Int
+    public let maxBytes: Int
     public private(set) var records: [FlowRecord] = []
-    public private(set) var totalBodyBytes = 0
+    public private(set) var totalBytes = 0
     public private(set) var evictedCount = 0
+    public private(set) var lastEvictedBytes = 0
+    public private(set) var lastEvictedCount = 0
     private var numbers: [UUID: Int] = [:]
     private var nextNumber = 1
 
-    public init(maxFlows: Int = defaultMaxFlows, maxBodyBytes: Int = defaultMaxBodyBytes) {
+    public init(maxFlows: Int = defaultMaxFlows, maxBytes: Int = defaultMaxBytes) {
         self.maxFlows = maxFlows
-        self.maxBodyBytes = maxBodyBytes
+        self.maxBytes = maxBytes
     }
 
     public var count: Int { records.count }
@@ -57,9 +59,9 @@ public struct FlowStore: Sendable {
         }
         if let index = index(of: flow.id) {
             if records[index].isCompleted && !completed { return .ignored }
-            totalBodyBytes -= records[index].storedBodyBytes
+            totalBytes -= records[index].estimatedBytes
             records[index].update(flow: flow, completed: completed)
-            totalBodyBytes += records[index].storedBodyBytes
+            totalBytes += records[index].estimatedBytes
             return .updated(flow.id)
         }
         guard allowInsert else { return .ignored }
@@ -67,7 +69,7 @@ public struct FlowStore: Sendable {
         nextNumber += 1
         records.append(record)
         numbers[flow.id] = record.number
-        totalBodyBytes += record.storedBodyBytes
+        totalBytes += record.estimatedBytes
         return .inserted(flow.id)
     }
 
@@ -86,7 +88,7 @@ public struct FlowStore: Sendable {
     public mutating func removeAll() {
         records.removeAll()
         numbers.removeAll()
-        totalBodyBytes = 0
+        totalBytes = 0
         evictedCount = 0
     }
 
@@ -96,19 +98,42 @@ public struct FlowStore: Sendable {
         return records.indices.contains(index) ? index : nil
     }
 
-    private mutating func evictIfNeeded() {
+    @discardableResult
+    public mutating func trim(freeing target: Int) -> Int {
+        guard target > 0 else { return 0 }
         var dropCount = 0
-        var bytes = totalBodyBytes
-        while dropCount < records.count && (records.count - dropCount > maxFlows || bytes > maxBodyBytes) {
-            bytes -= records[dropCount].storedBodyBytes
+        var freed = 0
+        while dropCount < records.count - 1 && freed < target {
+            freed += records[dropCount].estimatedBytes
             dropCount += 1
         }
+        guard dropCount > 0 else { return 0 }
+        for record in records.prefix(dropCount) {
+            numbers[record.id] = nil
+        }
+        records.removeFirst(dropCount)
+        totalBytes -= freed
+        evictedCount += dropCount
+        lastEvictedCount = dropCount
+        lastEvictedBytes = freed
+        return dropCount
+    }
+
+    private mutating func evictIfNeeded() {
+        var dropCount = 0
+        var bytes = totalBytes
+        while dropCount < records.count && (records.count - dropCount > maxFlows || bytes > maxBytes) {
+            bytes -= records[dropCount].estimatedBytes
+            dropCount += 1
+        }
+        lastEvictedCount = dropCount
+        lastEvictedBytes = totalBytes - bytes
         guard dropCount > 0 else { return }
         for record in records.prefix(dropCount) {
             numbers[record.id] = nil
         }
         records.removeFirst(dropCount)
-        totalBodyBytes = bytes
+        totalBytes = bytes
         evictedCount += dropCount
     }
 }

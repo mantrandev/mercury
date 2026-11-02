@@ -24,6 +24,12 @@ final class ClientAppResolver: Sendable {
         var ports: [PortKey: (pid: pid_t, seen: Date)] = [:]
         var recentPids: [pid_t] = []
         var bundles = LRUCache<String, BundleInfo>(capacity: 256)
+        var fullScans = 0
+        var processInspections = 0
+    }
+
+    var scanStats: (fullScans: Int, processInspections: Int) {
+        state.withLock { ($0.fullScans, $0.processInspections) }
     }
 
     private static let logger = Logger(subsystem: "proxy_woman", category: "ClientAppResolver")
@@ -57,6 +63,7 @@ final class ClientAppResolver: Sendable {
             return pid
         }
         var found: pid_t?
+        state.withLock { $0.fullScans += 1 }
         for pid in Self.allPids() where record(pid: pid, proxyPort: key.proxy, now: now).contains(key.client) {
             found = pid
         }
@@ -67,6 +74,7 @@ final class ClientAppResolver: Sendable {
     }
 
     private func record(pid: pid_t, proxyPort: UInt16, now: Date) -> [UInt16] {
+        state.withLock { $0.processInspections += 1 }
         let ports = Self.clientPorts(of: pid, connectedTo: proxyPort)
         guard !ports.isEmpty else { return [] }
         state.withLock { state in

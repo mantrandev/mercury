@@ -48,7 +48,7 @@ struct NIOProxyServerTests {
         #expect(flow.durationMilliseconds >= 0)
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -56,7 +56,7 @@ struct NIOProxyServerTests {
         let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
         let closed = try await startUpstream(group: group)
         let deadPort = try #require(closed.localAddress?.port)
-        try await closed.close()
+        try await closed.close().checkedGet()
         let proxy = NIOProxyServer()
         let proxyPort = try await proxy.start(host: "127.0.0.1", port: 0)
 

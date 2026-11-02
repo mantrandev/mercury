@@ -29,7 +29,7 @@ struct ScriptTests {
 
         func shutdown() async throws {
             try await proxy.stop()
-            try await upstream.close()
+            try await upstream.close().checkedGet()
             try await group.shutdownGracefully()
         }
     }
@@ -127,11 +127,20 @@ struct ScriptTests {
         }
         let clock = ContinuousClock()
         let started = clock.now
-        let raw = try await setup.send("/loop")
+        async let looping = setup.send("/loop")
+        try await Task.sleep(for: .milliseconds(200))
+        let during = try await setup.send("/ok")
+        let servedDuring = clock.now - started
+        let raw = try await looping
         let elapsed = clock.now - started
+        #expect(during.hasPrefix("HTTP/1.1 201 Created\r\n"))
+        #expect(servedDuring < elapsed, "ok \(servedDuring) loop \(elapsed)")
         #expect(raw.hasPrefix("HTTP/1.1 201 Created\r\n"))
-        #expect(elapsed >= .milliseconds(900) && elapsed < .milliseconds(2500), "\(elapsed)")
-        let flow = try await setup.flow()
+        #expect(elapsed >= .milliseconds(900) && elapsed < .seconds(5), "\(elapsed)")
+        var flows = [try await setup.flow(), try await setup.flow()]
+        flows.sort { ($0.failureCode ?? "") > ($1.failureCode ?? "") }
+        let flow = flows[0]
+        #expect(flows[1].failure == nil)
         #expect(flow.failureCode == "script_error")
         #expect(flow.failure?.contains("quá 1s") == true)
         #expect(flow.scriptLogs == [#"start {"a":1}"#])

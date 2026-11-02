@@ -1,3 +1,4 @@
+import Darwin
 import Domain
 import Foundation
 
@@ -97,7 +98,7 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
     public private(set) var remoteIP: String?
     public private(set) var isRemoteNotAllowed = false
     public private(set) var isScriptError = false
-    public private(set) var storedBodyBytes: Int
+    public private(set) var estimatedBytes: Int
 
     public init(number: Int, flow: Flow, isCompleted: Bool) {
         self.id = flow.id
@@ -121,7 +122,7 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
         isTunnel = false
         isDecrypted = false
         isError = false
-        storedBodyBytes = 0
+        estimatedBytes = 0
         refresh()
     }
 
@@ -178,7 +179,6 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
         isError = flow.failureCode != Self.proxyStoppedCode && !isBlocked && !isRemoteNotAllowed && !isScriptError && (flow.failure != nil || Self.errorReasons.contains(flow.reason))
         statusClass = isConnect ? nil : flow.response.map { Self.statusClass(for: $0.statusCode) }
         contentKind = Self.contentKind(request: request.headers, response: flow.response?.headers ?? [])
-        storedBodyBytes = flow.requestBody.count + flow.responseBody.count
         let status = flow.response.map { String($0.statusCode) } ?? ""
         methodLower = method.lowercased()
         statusText = status
@@ -188,6 +188,23 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
         let requestText = Self.searchableBody(flow.requestBody, headers: request.headers)
         let responseText = Self.searchableBody(flow.responseBody, headers: responseHeaders)
         bodyText = requestText.isEmpty ? responseText : (responseText.isEmpty ? requestText : requestText + "\n" + responseText)
+        estimatedBytes = Self.estimate(flow: flow, record: self)
+    }
+
+    public static let recordOverhead = 1024
+
+    static func allocated(_ bytes: Int) -> Int {
+        bytes == 0 ? 0 : malloc_good_size(bytes)
+    }
+
+    static func estimate(flow: Flow, record: FlowRecord) -> Int {
+        func headers(_ list: [HTTPHeader]) -> Int { list.reduce(0) { $0 + $1.name.utf8.count + $1.value.utf8.count + 64 } }
+        let bodies = allocated(flow.requestBody.count) + allocated(flow.responseBody.count)
+        let strings = allocated(record.bodyText.utf8.count) + record.searchText.utf8.count + record.displayURL.utf8.count * 2 + record.headerLines.reduce(0) { $0 + $1.utf8.count + 32 }
+        let heads = headers(flow.request.headers) + headers(flow.response?.headers ?? []) + (flow.request.rawURL?.utf8.count ?? 0) + flow.request.url.absoluteString.utf8.count
+        let stages = flow.stages.reduce(0) { $0 + ($1.detail?.utf8.count ?? 0) + 96 }
+        let extras = flow.scriptLogs.reduce(0) { $0 + $1.utf8.count + 32 } + flow.webSocketMessages.reduce(0) { $0 + $1.payload.count + 96 } + flow.appliedRules.count * 256 + (flow.failure?.utf8.count ?? 0)
+        return bodies + strings + heads + stages + extras + recordOverhead
     }
 
     public static let bodySearchLimit = 16 * 1024
@@ -204,7 +221,19 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
             guard data.count <= bodySearchDecodeLimit, let decoded = try? BodyDecoder.decode(data, headers: headers) else { return "" }
             bytes = decoded
         }
-        return String(decoding: bytes.prefix(bodySearchLimit), as: UTF8.self).lowercased()
+        let prefix = bytes.prefix(bodySearchLimit)
+        if prefix.prefix(512).contains(where: { $0 < 0x09 || ($0 > 0x0D && $0 < 0x20) }) { return "" }
+        if !prefix.contains(where: { $0 >= 0x80 }) {
+            return String(unsafeUninitializedCapacity: prefix.count) { buffer in
+                var index = 0
+                for byte in prefix {
+                    buffer[index] = (byte >= 0x41 && byte <= 0x5A) ? byte + 0x20 : byte
+                    index += 1
+                }
+                return index
+            }
+        }
+        return String(decoding: prefix, as: UTF8.self).lowercased()
     }
 
     static let proxyStoppedCode = "proxy_stopped"

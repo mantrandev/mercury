@@ -39,7 +39,7 @@ struct ConnectGuardTests {
 
         let tunnel = try await openConnectTunnel(proxyPort: proxyPort, target: "\(host):\(upstreamPort)", group: group)
         #expect(tunnel.reply.hasPrefix("HTTP/1.1 200 "))
-        try await tunnel.channel.close()
+        try await tunnel.channel.close().checkedGet()
 
         let flow = try #require(await nextFlow(of: proxy.events, within: .seconds(3)).completed)
         #expect(flow.reason == .clientCancelled)
@@ -49,7 +49,7 @@ struct ConnectGuardTests {
         try await value(of: upstreamClosed.futureResult, within: .seconds(3))
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -62,7 +62,7 @@ struct ConnectGuardTests {
         let (proxy, proxyPort) = try await makeProxy(patterns: ["*"], upstreamTrust: [])
 
         let tunnel = try await openConnectTunnel(proxyPort: proxyPort, target: "localhost:\(upstreamPort)", group: group)
-        try await tunnel.channel.close(mode: .output)
+        try await tunnel.channel.close(mode: .output).checkedGet()
         try await waitForClose(tunnel.channel)
 
         let flow = try #require(await nextFlow(of: proxy.events, within: .seconds(3)).completed)
@@ -70,7 +70,7 @@ struct ConnectGuardTests {
         try await value(of: upstreamClosed.futureResult, within: .seconds(3))
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -90,7 +90,7 @@ struct ConnectGuardTests {
         try await value(of: upstreamClosed.futureResult, within: .seconds(3))
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -98,7 +98,7 @@ struct ConnectGuardTests {
         let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
         let dead = try await startUpstream(group: group)
         let deadPort = try #require(dead.localAddress?.port)
-        try await dead.close()
+        try await dead.close().checkedGet()
         let (proxy, proxyPort) = try await makeProxy(patterns: ["*"], upstreamTrust: [])
 
         let tunnel = try await openConnectTunnel(proxyPort: proxyPort, target: "127.0.0.1:\(deadPort)", group: group)
@@ -113,7 +113,7 @@ struct ConnectGuardTests {
         try await group.shutdownGracefully()
     }
 
-    @Test func plainHTTPInsideInterceptedConnectIsBadRequest() async throws {
+    @Test func plainHTTPInsideInterceptedConnectIsTunneled() async throws {
         let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
         let pki = try TestPKI()
         let upstream = try await startTLSUpstream(group: group, context: try pki.serverContext(host: "localhost"))
@@ -121,15 +121,15 @@ struct ConnectGuardTests {
         let (proxy, proxyPort) = try await makeProxy(patterns: ["*"], upstreamTrust: [try pki.caDER])
 
         let tunnel = try await openConnectTunnel(proxyPort: proxyPort, target: "localhost:\(upstreamPort)", group: group)
-        try await tunnel.channel.writeAndFlush(ByteBuffer(string: "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n"))
+        try await tunnel.channel.writeAndFlush(ByteBuffer(string: "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")).checkedGet()
 
         let flow = try #require(await nextFlow(of: proxy.events, within: .seconds(3)).completed)
-        #expect(flow.reason == .badRequest)
-        #expect(flow.failure?.hasPrefix("client không nói TLS (") == true)
+        #expect(flow.reason == .tunneledNotInSSLList)
+        #expect(flow.stages.contains { $0.detail == "client gửi HTTP thường qua CONNECT, không phải TLS, chuyển sang tunnel" })
 
-        try? await tunnel.channel.close()
+        try? await tunnel.channel.close().checkedGet()
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -142,7 +142,7 @@ struct ConnectGuardTests {
 
         let tunnel = try await openConnectTunnel(proxyPort: proxyPort, target: "127.0.0.1:\(upstreamPort)", group: group)
         #expect(tunnel.reply.hasPrefix("HTTP/1.1 200 Connection Established\r\n"))
-        try await tunnel.channel.writeAndFlush(ByteBuffer(string: "data"))
+        try await tunnel.channel.writeAndFlush(ByteBuffer(string: "data")).checkedGet()
         try await Task.sleep(for: .milliseconds(100))
         try await proxy.stop()
 
@@ -150,8 +150,8 @@ struct ConnectGuardTests {
         #expect(flow.reason == .tunneledNotInSSLList)
         #expect(flow.failure == "proxy đã dừng (proxy_stopped)")
 
-        try? await tunnel.channel.close()
-        try await upstream.close()
+        try? await tunnel.channel.close().checkedGet()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 }
@@ -182,7 +182,7 @@ struct ConnectRoutingTests {
         #expect(flow.stages.map(\.kind) == [.accept, .detectProtocol, .connect, .sslDecision, .tunnel, .record])
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -205,14 +205,14 @@ struct ConnectRoutingTests {
             tls: try clientContext(trusting: [try pki.caNIOCertificate])
         )
         #expect(response.head.status.code == 201)
-        try await tunnel.channel.close()
+        try await tunnel.channel.close().checkedGet()
 
         let flow = try #require(await nextFlow(of: proxy.events).completed)
         #expect(flow.reason == .tunneledNotInSSLList)
         #expect(flow.stages.map(\.kind) == [.accept, .detectProtocol, .connect, .sslDecision, .tunnel, .record])
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 }
@@ -276,7 +276,7 @@ func startBannerUpstream(group: EventLoopGroup) async throws -> Channel {
             }
         }
         .bind(host: "127.0.0.1", port: 0)
-        .get()
+        .checkedGet()
 }
 
 final class AcceptTrackingHandler: ChannelInboundHandler {
@@ -322,5 +322,5 @@ func startHalfCloseUpstreamTracking(
             }
         }
         .bind(host: "127.0.0.1", port: 0)
-        .get()
+        .checkedGet()
 }

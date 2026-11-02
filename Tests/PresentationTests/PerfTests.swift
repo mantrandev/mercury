@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Domain
 import Foundation
 @testable import Presentation
@@ -134,14 +135,15 @@ struct PerfTests {
                     window.displayIfNeeded()
                 }.milliseconds)
                 var modelPart = 0.0
+                var layoutPart = 0.0
                 let elapsed = clock.measure {
                     modelPart = clock.measure { model.recomputeVisible() }.milliseconds
-                    hosting.layoutSubtreeIfNeeded()
+                    layoutPart = clock.measure { hosting.layoutSubtreeIfNeeded() }.milliseconds
                     window.displayIfNeeded()
                 }
                 searchModelTimes.append(modelPart)
                 searchTimes.append(elapsed.milliseconds)
-                print(String(format: "PERFCASE search %@ visible=%d %.2fms model=%.2fms", text, model.visible.count, elapsed.milliseconds, modelPart))
+                print(String(format: "PERFCASE search %@ visible=%d %.2fms model=%.2fms layout=%.2fms", text, model.visible.count, elapsed.milliseconds, modelPart, layoutPart))
             }
         }
         var presetFieldTimes: [Double] = []
@@ -165,8 +167,112 @@ struct PerfTests {
         report("search model only", searchModelTimes)
         report("search+table", searchTimes)
         report("all filters+table", filterTimes + searchTimes)
+
+        let bigID = UUID()
+        let bigJSON = Self.bigJSON(bytes: 1024 * 1024)
+        model.ingest([.completed(makeFlow(id: bigID, url: "https://api.acme.dev/v1/big", responseHeaders: [HTTPHeader(name: "Content-Type", value: "application/json")], responseBody: bigJSON, reason: .decrypted))])
+        hosting.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        var selectTimes: [Double] = []
+        let others = model.visible.suffix(30).map(\.id)
+        for index in 0..<20 {
+            let id = index % 2 == 0 ? bigID : others[index]
+            selectTimes.append(clock.measure {
+                model.selection = id
+                hosting.layoutSubtreeIfNeeded()
+                window.displayIfNeeded()
+            }.milliseconds)
+        }
+        report("select row + detail (1 MB JSON flow)", selectTimes)
+        var bodyTimes: [Double] = []
+        var decodeTimes: [Double] = []
+        for _ in 0..<10 {
+            var decoded: DecodedBody?
+            decodeTimes.append(clock.measure { decoded = DecodedBody.make(data: bigJSON, headers: [HTTPHeader(name: "Content-Type", value: "application/json")]) }.milliseconds)
+            guard case .tree(let root)? = decoded?.preferredStructure else { continue }
+            let bodyHost = NSHostingView(rootView: JSONTreeView(root: root).frame(width: 700, height: 500))
+            let bodyWindow = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 700, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+            bodyWindow.isReleasedWhenClosed = false
+            bodyWindow.contentView = bodyHost
+            bodyWindow.orderFrontRegardless()
+            bodyTimes.append(clock.measure {
+                bodyHost.layoutSubtreeIfNeeded()
+                bodyWindow.displayIfNeeded()
+            }.milliseconds)
+            bodyWindow.close()
+        }
+        report("decode 1 MB JSON (background)", decodeTimes)
+        let headers = [HTTPHeader(name: "Content-Type", value: "application/json")]
+        report("  parse only", (0..<5).map { _ in clock.measure { _ = try? JSONSerialization.jsonObject(with: bigJSON) }.milliseconds })
+        report("  JSONNode.parse", (0..<5).map { _ in clock.measure { _ = JSONNode.parse(bigJSON) }.milliseconds })
+        report("  preferred viewer", (0..<5).map { _ in clock.measure { _ = BodyViewer.preferred(contentType: "application/json", data: bigJSON, kind: .json) }.milliseconds })
+        report("  kind", (0..<5).map { _ in clock.measure { _ = BodyInspector.kind(of: bigJSON, contentType: "application/json") }.milliseconds })
+        _ = headers
+        report("render JSON tree", bodyTimes)
+        report("open body tab total", zip(decodeTimes, bodyTimes).map { $0 + $1 })
         #expect(model.totalCount == 10_000)
         window.close()
+    }
+
+    static func bigJSON(bytes: Int) -> Data {
+        var items: [String] = []
+        var size = 2
+        var index = 0
+        while size < bytes {
+            let item = "{\"id\":\(index),\"name\":\"Sản phẩm \(index)\",\"price\":\(index * 1000),\"tags\":[\"a\",\"b\"],\"active\":\(index % 2 == 0)}"
+            items.append(item)
+            size += item.utf8.count + 1
+            index += 1
+        }
+        return Data(("{\"items\":[" + items.joined(separator: ",") + "],\"total\":\(index)}").utf8)
+    }
+
+    static func footprint() -> Int {
+        var usage = rusage_info_v4()
+        let result = withUnsafeMutablePointer(to: &usage) { pointer in
+            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0) }
+        }
+        return result == 0 ? Int(usage.ri_phys_footprint) : 0
+    }
+
+    @Test(.enabled(if: enabled))
+    func memoryStaysWithinBudgetWithLargeBodies() {
+        let model = WorkspaceModel()
+        let before = Self.footprint()
+        let template = Array(Self.bigJSON(bytes: 100 * 1024))
+        var peak = before
+        for batchIndex in 0..<100 {
+            let events: [FlowEvent] = (0..<100).map { offset in
+                var bytes = template
+                let n = batchIndex * 100 + offset
+                let stamp = Array(String(format: "%08d", n).utf8)
+                bytes.replaceSubrange(20..<28, with: stamp)
+                return .completed(makeFlow(url: "https://api.acme.dev/v1/items/\(n)", responseHeaders: [HTTPHeader(name: "Content-Type", value: "application/json")], responseBody: Data(bytes), reason: .decrypted))
+            }
+            model.ingest(events)
+            if batchIndex % 10 == 9 { peak = max(peak, Self.footprint()) }
+        }
+        let beforeRelief = Self.footprint()
+        let released = malloc_zone_pressure_relief(nil, 0)
+        let after = Self.footprint()
+        print("PERF memory released=\(released / 1048576)MB")
+        let mb = { (value: Int) in Double(value) / 1024 / 1024 }
+        print(String(format: "PERF memory beforeRelief=%.1fMB", mb(beforeRelief)))
+        print(String(format: "PERF memory flows=%d evicted=%d storeBytes=%.1fMB footprintBefore=%.1fMB after=%.1fMB peak=%.1fMB growth=%.1fMB", model.store.count, model.store.evictedCount, mb(model.store.totalBytes), mb(before), mb(after), mb(peak), mb(after - before)))
+        if ProcessInfo.processInfo.environment["PW_VMMAP"] != nil {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/vmmap")
+            process.arguments = ["--summary", String(getpid())]
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = pipe
+            try? process.run()
+            let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            process.waitUntilExit()
+            print("VMMAP\n" + output)
+        }
+        #expect(model.store.totalBytes <= FlowStore.defaultMaxBytes)
+        #expect(after - before < 900 * 1024 * 1024)
     }
 }
 

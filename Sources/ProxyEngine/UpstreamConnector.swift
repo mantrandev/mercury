@@ -9,6 +9,22 @@ enum UpstreamConnector {
         var halfClosure = false
         var autoRead = true
         var profile: NetworkProfile?
+        var forwardPlainHTTP = false
+    }
+
+    struct PlainHTTPProxyRoute {
+        let absolutePrefix: String
+        let authorization: String?
+    }
+
+    static func plainHTTPProxyRoute(host: String, port: Int, policy: NetworkPolicy.Snapshot) -> PlainHTTPProxyRoute? {
+        guard let proxy = policy.externalProxy(for: host), proxy.kind == .http else { return nil }
+        let target = policy.address(for: host) ?? host
+        let hostForURL = target.contains(":") ? "[\(target)]" : target
+        let authorization = proxy.username.map { username in
+            "Basic " + Data("\(username):\(proxy.password ?? "")".utf8).base64EncodedString()
+        }
+        return PlainHTTPProxyRoute(absolutePrefix: "http://\(hostForURL):\(port)", authorization: authorization)
     }
 
     static func connect(host: String, port: Int, policy: NetworkPolicy.Snapshot, options: Options, on eventLoop: EventLoop) -> EventLoopFuture<Channel> {
@@ -35,7 +51,7 @@ enum UpstreamConnector {
                 throw ExternalProxyError(kind: .unreachable, detail: "\(proxy.host):\(proxy.port) \(reason)")
             }
             .flatMap { channel in
-                guard let proxy else {
+                guard let proxy, !(proxy.kind == .http && options.forwardPlainHTTP) else {
                     return channel.eventLoop.makeSucceededFuture(channel)
                 }
                 let ready = channel.eventLoop.makePromise(of: Void.self)

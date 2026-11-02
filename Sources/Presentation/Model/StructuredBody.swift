@@ -56,7 +56,7 @@ public enum GraphQLDocument {
             let text = String(decoding: data, as: UTF8.self)
             return looksLikeQuery(text) ? [GraphQLOperation(operationName: nil, query: format(text), variables: nil)] : nil
         }
-        guard BodyInspector.looksLikeJSON(data), let object = try? JSONSerialization.jsonObject(with: data) else { return nil }
+        guard data.range(of: Data("\"query\"".utf8)) != nil, BodyInspector.looksLikeJSON(data), let object = try? JSONSerialization.jsonObject(with: data) else { return nil }
         let items: [Any] = (object as? [Any]) ?? [object]
         let operations = items.compactMap { item -> GraphQLOperation? in
             guard let dictionary = item as? [String: Any], let query = dictionary["query"] as? String, looksLikeQuery(query) else { return nil }

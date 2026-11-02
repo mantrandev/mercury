@@ -106,7 +106,7 @@ func startUpstream(group: EventLoopGroup, host: String = "127.0.0.1") async thro
             }
         }
         .bind(host: host, port: 0)
-        .get()
+        .checkedGet()
 }
 
 func startHangingUpstream(group: EventLoopGroup, received: EventLoopPromise<Void>, closed: EventLoopPromise<Void>) async throws -> Channel {
@@ -118,7 +118,7 @@ func startHangingUpstream(group: EventLoopGroup, received: EventLoopPromise<Void
             }
         }
         .bind(host: "127.0.0.1", port: 0)
-        .get()
+        .checkedGet()
 }
 
 func openRaw(_ request: String, toPort port: Int, group: EventLoopGroup) async throws -> (Channel, EventLoopFuture<String>) {
@@ -130,8 +130,8 @@ func openRaw(_ request: String, toPort port: Int, group: EventLoopGroup) async t
             }
         }
         .connect(host: "127.0.0.1", port: port)
-        .get()
-    try await channel.writeAndFlush(ByteBuffer(string: request))
+        .checkedGet()
+    try await channel.writeAndFlush(ByteBuffer(string: request)).checkedGet()
     return (channel, promise.futureResult)
 }
 
@@ -145,7 +145,7 @@ func value<T: Sendable>(of future: EventLoopFuture<T>, within timeout: TimeAmoun
     future.cascade(to: promise)
     let timer = future.eventLoop.scheduleTask(in: timeout) { promise.fail(TestTimeout()) }
     defer { timer.cancel() }
-    return try await promise.futureResult.get()
+    return try await promise.futureResult.checkedGet()
 }
 
 struct FlowPair: Sendable {
@@ -190,4 +190,12 @@ func checkFailureCode(_ flow: Flow) {
     #expect(flow.failureCode != nil, "missing failureCode for \(failure)")
     #expect(flow.failureCode == FailureMessage.code(from: failure), "\(failure)")
     #expect(flow.failureCode.map { FailureMessage.allCodes.contains($0) } == true, "unknown code in \(failure)")
+}
+
+extension EventLoopFuture where Value: Sendable {
+    func checkedGet() async throws -> Value {
+        try await withCheckedThrowingContinuation { continuation in
+            whenComplete { continuation.resume(with: $0) }
+        }
+    }
 }

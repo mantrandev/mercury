@@ -73,7 +73,7 @@ struct UpstreamReuseTests {
                     try channel.pipeline.syncOperations.addHandler(CloseAfterFirstHandler(mode: mode))
                 }
             }
-            .bind(host: "127.0.0.1", port: 0).get()
+            .bind(host: "127.0.0.1", port: 0).checkedGet()
         let port = try #require(upstream.localAddress?.port)
         let proxy = NIOProxyServer(sslProxying: SSLProxyingConfiguration(
             hostPatterns: ["localhost"], certificates: authority, upstreamTrustRootsDER: [try pki.caDER]
@@ -88,15 +88,15 @@ struct UpstreamReuseTests {
             try pipeline.addHTTPClientHandlers()
             try pipeline.addHandler(NIOHTTPClientResponseAggregator(maxContentLength: 1 << 20))
             try pipeline.addHandler(capture)
-        }.get()
+        }.checkedGet()
         var codes: [UInt] = []
         for (index, path) in ["/one", "/two"].enumerated() {
             if index == 1 { try await Task.sleep(for: gap) }
             let promise = tunnel.channel.eventLoop.makePromise(of: UInt.self)
-            try await tunnel.channel.eventLoop.submit { capture.next = promise }.get()
+            try await tunnel.channel.eventLoop.submit { capture.next = promise }.checkedGet()
             let head = HTTPRequestHead(version: .http1_1, method: .GET, uri: path, headers: HTTPHeaders([("host", "localhost")]))
             tunnel.channel.write(HTTPClientRequestPart.head(head), promise: nil)
-            try await tunnel.channel.writeAndFlush(HTTPClientRequestPart.end(nil))
+            try await tunnel.channel.writeAndFlush(HTTPClientRequestPart.end(nil)).checkedGet()
             codes.append((try? await value(of: promise.futureResult, within: .seconds(5))) ?? 0)
         }
         var flows: [Flow] = []
@@ -107,9 +107,9 @@ struct UpstreamReuseTests {
                 flows.append(flow)
             }
         }
-        try? await tunnel.channel.close()
+        try? await tunnel.channel.close().checkedGet()
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
         return (codes, accepted.value, flows)
     }

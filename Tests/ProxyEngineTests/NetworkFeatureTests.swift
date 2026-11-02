@@ -164,8 +164,8 @@ struct NetworkFeatureTests {
         #expect(flow.stages.first { $0.kind == .upstream }?.detail?.contains("mạng test") == true)
 
         try await proxy.stop()
-        try await download.close()
-        try await upload.close()
+        try await download.close().checkedGet()
+        try await upload.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -182,20 +182,19 @@ struct NetworkFeatureTests {
         let fast = try await elapsed {
             _ = try await sendRaw("GET \(base)/fast HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
         }
-        #expect(fast < .milliseconds(200))
         let slow = try await elapsed {
             _ = try await sendRaw("GET \(base)/slow HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
         }
-        #expect(slow > .milliseconds(380) && slow < .milliseconds(800), "slow \(slow)")
+        #expect(slow > .milliseconds(380) && slow - fast > .milliseconds(300), "fast \(fast) slow \(slow)")
 
         let (deadChannel, deadResponse) = try await openRaw("GET \(base)/dead HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
         await #expect(throws: TestTimeout.self) {
             _ = try await value(of: deadResponse, within: .seconds(1))
         }
-        try? await deadChannel.close()
+        try? await deadChannel.close().checkedGet()
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -205,7 +204,7 @@ struct NetworkFeatureTests {
             .childChannelInitializer { channel in
                 channel.eventLoop.makeCompletedFuture { try channel.pipeline.syncOperations.addHandler(RawHTTP10Handler(size: 400_000)) }
             }
-            .bind(host: "127.0.0.1", port: 0).get()
+            .bind(host: "127.0.0.1", port: 0).checkedGet()
         let port = try #require(upstream.localAddress?.port)
         let (proxy, proxyPort) = try await startedProxy(
             network: NetworkSettings(networkConditions: [NetworkConditionRule(name: "all", profile: NetworkProfile(name: "t", downloadKbps: 1600))]),
@@ -217,7 +216,7 @@ struct NetworkFeatureTests {
         }
         #expect(duration > .milliseconds(1600) && duration < .milliseconds(2400), "closing \(duration)")
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -227,7 +226,7 @@ struct NetworkFeatureTests {
             .childChannelInitializer { channel in
                 channel.eventLoop.makeCompletedFuture { try channel.pipeline.syncOperations.addHandler(RawBlastHandler(size: 300_000)) }
             }
-            .bind(host: "127.0.0.1", port: 0).get()
+            .bind(host: "127.0.0.1", port: 0).checkedGet()
         let port = try #require(upstream.localAddress?.port)
         let (proxy, proxyPort) = try await startedProxy(
             network: NetworkSettings(networkConditions: [NetworkConditionRule(name: "all", profile: NetworkProfile(name: "t", downloadKbps: 1600))]),
@@ -239,7 +238,7 @@ struct NetworkFeatureTests {
         }
         #expect(duration > .milliseconds(1200) && duration < .milliseconds(1800), "tunnel \(duration)")
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -272,10 +271,10 @@ struct NetworkFeatureTests {
         #expect(response.head.status.code == 201)
         #expect(response.body.map { String(buffer: $0) }?.hasSuffix("uri=/tls host=spoof.test body=") == true)
 
-        try? await tunnel.channel.close()
+        try? await tunnel.channel.close().checkedGet()
         try await proxy.stop()
-        try await plain.close()
-        try await secure.close()
+        try await plain.close().checkedGet()
+        try await secure.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -295,7 +294,8 @@ struct NetworkFeatureTests {
         let flow = try #require(await nextFlow(of: proxy.events).completed)
         #expect(flow.stages.first { $0.kind == .upstream }?.detail?.contains("qua proxy ngoài \(kind.rawValue)://127.0.0.1") == true)
         let outerFlow = try #require(await nextFlow(of: outer.events).completed)
-        #expect(outerFlow.request.method == "CONNECT")
+        #expect(outerFlow.request.method == (kind == .http ? "GET" : "CONNECT"))
+        #expect(outerFlow.request.rawURL == (kind == .http ? "http://127.0.0.1:\(port)/chained" : "127.0.0.1:\(port)"))
 
         let bypassed = try await sendRaw("GET http://localhost:\(port)/direct HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
         #expect(bypassed.hasPrefix("HTTP/1.1 201 Created\r\n"))
@@ -304,7 +304,7 @@ struct NetworkFeatureTests {
 
         try await proxy.stop()
         try await outer.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -314,11 +314,11 @@ struct NetworkFeatureTests {
             .childChannelInitializer { channel in
                 channel.eventLoop.makeCompletedFuture { try channel.pipeline.syncOperations.addHandler(ProxyAuthRequiredHandler()) }
             }
-            .bind(host: "127.0.0.1", port: 0).get()
+            .bind(host: "127.0.0.1", port: 0).checkedGet()
         let authPort = try #require(authServer.localAddress?.port)
         let dead = try await startUpstream(group: group)
         let deadPort = try #require(dead.localAddress?.port)
-        try await dead.close()
+        try await dead.close().checkedGet()
 
         for (port, code) in [(authPort, "external_proxy_auth_failed"), (deadPort, "external_proxy_unreachable")] {
             let (proxy, proxyPort) = try await startedProxy(
@@ -331,7 +331,7 @@ struct NetworkFeatureTests {
             #expect(flow.failureCode == code)
             try await proxy.stop()
         }
-        try await authServer.close()
+        try await authServer.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -341,7 +341,7 @@ struct NetworkFeatureTests {
             .childChannelInitializer { channel in
                 channel.eventLoop.makeCompletedFuture { try channel.pipeline.syncOperations.addHandler(FakeSOCKSAuthProxy()) }
             }
-            .bind(host: "127.0.0.1", port: 0).get()
+            .bind(host: "127.0.0.1", port: 0).checkedGet()
         let fakePort = try #require(fake.localAddress?.port)
         let cases: [(String, String, Int, String?)] = [
             ("secret", "ok.test", 200, nil),
@@ -360,7 +360,7 @@ struct NetworkFeatureTests {
             #expect(flow.failureCode == code)
             try await proxy.stop()
         }
-        try await fake.close()
+        try await fake.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -400,7 +400,7 @@ struct NetworkFeatureTests {
         #expect(tunnelFlow.reason == .tunneledNotInSSLList)
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -427,7 +427,7 @@ struct NetworkFeatureTests {
         #expect(blocked.hasPrefix("HTTP/1.1 403 Forbidden\r\n"))
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 }

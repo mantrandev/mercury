@@ -74,15 +74,15 @@ struct RemoteAccessTests {
         let proxyPort = try await proxy.start(host: "127.0.0.1", port: 0)
         let bootstrap = ClientBootstrap(group: group)
         for _ in 0..<20_000 {
-            let channel = try await bootstrap.connect(host: "127.0.0.1", port: proxyPort).get()
+            let channel = try await bootstrap.connect(host: "127.0.0.1", port: proxyPort).checkedGet()
             let options = try #require(channel as? SocketOptionProvider)
-            try await options.setSoLinger(linger(l_onoff: 1, l_linger: 0)).get()
-            try await channel.close()
+            try await options.setSoLinger(linger(l_onoff: 1, l_linger: 0)).checkedGet()
+            try await channel.close().checkedGet()
         }
         let raw = try await sendRaw("GET http://127.0.0.1:\(port)/alive HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
         #expect(raw.hasPrefix("HTTP/1.1 201 Created\r\n"))
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -114,7 +114,7 @@ struct RemoteAccessTests {
         await proxy.updateRemoteAccess(RemoteAccessSettings(isEnabled: false))
         #expect(await proxy.remoteAccessListening == false)
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -126,12 +126,12 @@ struct RemoteAccessTests {
         let port = try #require(upstream.localAddress?.port)
         let proxy = NIOProxyServer(remoteAccess: RemoteAccessSettings(isEnabled: true))
         let proxyPort = try await proxy.start(host: "127.0.0.1", port: 0)
-        let channel = try await ClientBootstrap(group: group).connect(host: lan, port: proxyPort).get()
-        try await channel.close()
+        let channel = try await ClientBootstrap(group: group).connect(host: lan, port: proxyPort).checkedGet()
+        try await channel.close().checkedGet()
         let raw = try await sendRaw("GET http://127.0.0.1:\(port)/lan HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
         #expect(raw.hasPrefix("HTTP/1.1 201 Created\r\n"))
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 }

@@ -58,6 +58,14 @@ enum FlowColumn: String, CaseIterable {
 }
 
 final class FlowRowView: NSTableRowView {
+    var record: FlowRecord?
+
+    override func accessibilityLabel() -> String? {
+        record.map(FlowCellRenderer.rowAccessibilityLabel)
+    }
+
+    override func accessibilityRole() -> NSAccessibility.Role? { .row }
+
     var isAlternate = false {
         didSet { if oldValue != isAlternate { needsDisplay = true } }
     }
@@ -113,9 +121,26 @@ final class FlowRowView: NSTableRowView {
 
 final class FlowNSTableView: NSTableView {
     var onCopy: (() -> Void)?
+    var onTab: ((Bool) -> Void)?
+
+    override func insertTab(_ sender: Any?) {
+        if let onTab { onTab(true) } else { super.insertTab(sender) }
+    }
+
+    override func insertBacktab(_ sender: Any?) {
+        if let onTab { onTab(false) } else { super.insertBacktab(sender) }
+    }
 
     @objc func copy(_ sender: Any?) {
         onCopy?()
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        if selectedRowIndexes.isEmpty {
+            super.cancelOperation(sender)
+        } else {
+            deselectAll(sender)
+        }
     }
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
@@ -146,6 +171,7 @@ struct FlowTableView: NSViewRepresentable {
         table.allowsColumnReordering = false
         table.columnAutoresizingStyle = .noColumnAutoresizing
         table.selectionHighlightStyle = .regular
+        table.setAccessibilityLabel("Danh sách flow")
         for column in FlowColumn.allCases {
             let tableColumn = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(column.rawValue))
             let widths = column.widths
@@ -212,6 +238,13 @@ struct FlowTableView: NSViewRepresentable {
             headerMenu.delegate = self
             table.headerView?.menu = headerMenu
             (table as? FlowNSTableView)?.onCopy = { [weak self] in self?.copy(.url, clicked: nil) }
+            (table as? FlowNSTableView)?.onTab = { [weak self] forward in
+                self?.parent?.model.requestFocus(forward ? .detail : .sidebar)
+            }
+            parent?.model.focusTable = { [weak table] in
+                guard let table else { return }
+                table.window?.makeFirstResponder(table)
+            }
             scroll.contentView.postsBoundsChangedNotifications = true
             let center = NotificationCenter.default
             center.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
@@ -364,6 +397,7 @@ struct FlowTableView: NSViewRepresentable {
                 guard let rowView = rowView as? FlowRowView, rows.indices.contains(row) else { return }
                 rowView.isAlternate = row % 2 == 1
                 rowView.mark = rows[row].annotation.mark.map(SessionFiles.markColor)
+                rowView.record = rows[row]
             }
         }
 
@@ -378,6 +412,7 @@ struct FlowTableView: NSViewRepresentable {
             }()
             view.isAlternate = row % 2 == 1
             view.mark = rows.indices.contains(row) ? rows[row].annotation.mark.map(SessionFiles.markColor) : nil
+            view.record = rows.indices.contains(row) ? rows[row] : nil
             return view
         }
 

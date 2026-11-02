@@ -1,6 +1,6 @@
 import Domain
 import Foundation
-import Presentation
+@testable import Presentation
 import Testing
 
 func makeFlow(
@@ -71,24 +71,69 @@ struct FlowStoreTests {
     }
 
     @Test func ringBufferDropsOldestByBytes() {
-        var store = FlowStore(maxFlows: 100, maxBodyBytes: 1000)
         let ids = (0..<4).map { _ in UUID() }
-        for id in ids {
-            store.apply(.completed(makeFlow(id: id, responseBody: Data(repeating: 1, count: 400))))
+        let flows = ids.map { makeFlow(id: $0, responseBody: Data(repeating: 1, count: 400)) }
+        let perFlow = FlowRecord(number: 1, flow: flows[0], isCompleted: true).estimatedBytes
+        #expect(perFlow > 400 + FlowRecord.recordOverhead)
+        var store = FlowStore(maxFlows: 100, maxBytes: perFlow * 2 + perFlow / 2)
+        for flow in flows {
+            store.apply(.completed(flow))
         }
         #expect(store.count == 2)
-        #expect(store.totalBodyBytes == 800)
+        #expect(store.totalBytes == perFlow * 2)
         #expect(store.records.map(\.id) == Array(ids.suffix(2)))
+        #expect(store.lastEvictedCount == 1)
+    }
+
+    @Test func estimateCountsHeadersStagesAndSearchText() {
+        let small = FlowRecord(number: 1, flow: makeFlow(), isCompleted: true).estimatedBytes
+        let headers = (0..<20).map { HTTPHeader(name: "X-Header-\($0)", value: String(repeating: "v", count: 100)) }
+        let withHeaders = FlowRecord(number: 1, flow: makeFlow(requestHeaders: headers), isCompleted: true).estimatedBytes
+        #expect(withHeaders - small > 20 * 100 * 2)
+        let text = FlowRecord(number: 1, flow: makeFlow(responseHeaders: [HTTPHeader(name: "Content-Type", value: "text/plain")], responseBody: Data(String(repeating: "Ả", count: 4000).utf8)), isCompleted: true)
+        #expect(text.estimatedBytes >= text.flow.responseBody.count + text.bodyText.utf8.count)
+    }
+
+    @MainActor @Test func footprintOverLimitTrimsButKeepsHalfTheBudget() {
+        let model = WorkspaceModel()
+        let perFlow = FlowRecord(number: 1, flow: makeFlow(responseBody: Data(repeating: 65, count: 10_000)), isCompleted: true).estimatedBytes
+        model.store = FlowStore(maxFlows: 1000, maxBytes: perFlow * 100)
+        model.memoryRelief = {}
+        model.footprintHeadroom = 0
+        model.processFootprint = { 0 }
+        model.ingest((0..<90).map { _ in .completed(makeFlow(responseBody: Data(repeating: 65, count: 10_000))) })
+        #expect(model.store.count == 90)
+        model.processFootprint = { perFlow * 110 }
+        model.ingest([.completed(makeFlow(responseBody: Data(repeating: 65, count: 10_000)))])
+        #expect(model.store.count == 81)
+        model.processFootprint = { perFlow * 10_000 }
+        model.ingest([.completed(makeFlow(responseBody: Data(repeating: 65, count: 10_000)))])
+        #expect(model.store.totalBytes >= model.store.maxBytes / 2)
+        #expect(model.store.count == 50)
+        #expect(model.visible.count == model.store.count)
+    }
+
+    @MainActor @Test func heavyEvictionTriggersMemoryRelief() {
+        let model = WorkspaceModel()
+        model.store = FlowStore(maxFlows: 100, maxBytes: 100 * 1024 * 1024)
+        let counter = ReliefCounter()
+        model.memoryRelief = { counter.increment() }
+        model.ingest((0..<100).map { _ in .completed(makeFlow()) })
+        #expect(counter.value == 0)
+        model.ingest((0..<4).map { _ in .completed(makeFlow()) })
+        #expect(counter.value == 0)
+        model.ingest((0..<10).map { _ in .completed(makeFlow()) })
+        #expect(counter.value == 1)
     }
 
     @Test func tenThousandFlowsStayWithinLimits() {
-        var store = FlowStore(maxBodyBytes: 512 * 1024)
+        var store = FlowStore(maxBytes: 512 * 1024)
         for _ in 0..<12_000 {
             store.apply(.completed(makeFlow(responseBody: Data(repeating: 7, count: 100))))
         }
         #expect(store.count <= FlowStore.defaultMaxFlows)
-        #expect(store.totalBodyBytes <= 512 * 1024)
-        #expect(store.totalBodyBytes == store.records.reduce(0) { $0 + $1.storedBodyBytes })
+        #expect(store.totalBytes <= 512 * 1024)
+        #expect(store.totalBytes == store.records.reduce(0) { $0 + $1.estimatedBytes })
     }
 
     @Test func blockedInsertDoesNotAddButUpdates() {
@@ -99,4 +144,11 @@ struct FlowStoreTests {
         #expect(store.apply(.completed(makeFlow(id: id)), allowInsert: false) == .updated(id))
         #expect(store.count == 1)
     }
+}
+
+final class ReliefCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func increment() { lock.withLock { count += 1 } }
+    var value: Int { lock.withLock { count } }
 }

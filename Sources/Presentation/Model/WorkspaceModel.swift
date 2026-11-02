@@ -1,4 +1,5 @@
 import Domain
+import Darwin
 import Foundation
 import Observation
 import os
@@ -95,8 +96,15 @@ public final class WorkspaceModel {
     public var devices: DevicesModel?
     public var remoteAccess: RemoteAccessModel?
     public var onboardingPresented = false
+    @ObservationIgnored public var focusedRegion: FocusRegion?
+    public internal(set) var focusRequest: FocusRequest?
+    @ObservationIgnored public var focusTable: (() -> Void)?
     public internal(set) var currentRemoteAccess = RemoteAccessSettings()
     @ObservationIgnored var remoteTask: Task<Void, Never>?
+    @ObservationIgnored var evictedSinceRelief = (count: 0, bytes: 0)
+    @ObservationIgnored public var memoryRelief: @Sendable () -> Void = { _ = malloc_zone_pressure_relief(nil, 0) }
+    @ObservationIgnored public var processFootprint: @Sendable () -> Int = { WorkspaceModel.currentFootprint() }
+    @ObservationIgnored public var footprintHeadroom = 96 * 1024 * 1024
     public internal(set) var currentNetwork = NetworkSettings()
     @ObservationIgnored var composeTargets: [ComposeTarget] = []
     @ObservationIgnored public var onSavedFiltersChanged: (([SavedFilter]) -> Void)?
@@ -106,6 +114,8 @@ public final class WorkspaceModel {
     public internal(set) var pinnedCount = 0
     @ObservationIgnored public var onPatternsChanged: (([String]) -> Void)?
     public var selection: FlowRecord.ID?
+    public private(set) var currentScope: SidebarScope = .all
+    public private(set) var filterIsActive = false
     public var searchFieldText = "" {
         didSet {
             if filter.searchText != searchFieldText { filter.searchText = searchFieldText }
@@ -115,6 +125,9 @@ public final class WorkspaceModel {
         didSet {
             guard filter != oldValue else { return }
             if filter.searchText != searchFieldText { scheduleSearchFieldSync() }
+            let scope = filter.scope
+            if scope != currentScope { currentScope = scope }
+            if filter.isActive != filterIsActive { filterIsActive = filter.isActive }
             if filter.tokens == oldValue.tokens {
                 scheduleSearch()
             } else {
@@ -379,7 +392,19 @@ public final class WorkspaceModel {
 
     public func ingest(_ events: [FlowEvent]) {
         guard !events.isEmpty else { return }
-        let changes = store.apply(batch: events, allowInsert: isRecording)
+        var changes = store.apply(batch: events, allowInsert: isRecording)
+        if store.lastEvictedCount > 0 { noteEviction() }
+        if store.totalBytes > store.maxBytes / 10 * 8 {
+            let excess = processFootprint() - store.maxBytes - footprintHeadroom
+            if store.trim(freeing: min(excess, store.totalBytes - store.maxBytes / 2)) > 0 {
+                changes = changes.map { change in
+                    if case .inserted(let id) = change, !store.contains(id) { return .ignored }
+                    if case .updated(let id) = change, !store.contains(id) { return .ignored }
+                    return change
+                }
+                noteEviction()
+            }
+        }
         var newMatching = 0
         for (event, change) in zip(events, changes) {
             switch change {
@@ -403,6 +428,28 @@ public final class WorkspaceModel {
         if let selection, !store.contains(selection) { self.selection = nil }
         applyIncrementally(changes)
         if !composeTargets.isEmpty { selectComposed(changes) }
+    }
+
+    static let reliefBytes = 50 * 1024 * 1024
+
+    nonisolated public static func currentFootprint() -> Int {
+        var usage = rusage_info_v4()
+        let result = withUnsafeMutablePointer(to: &usage) { pointer in
+            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0) }
+        }
+        return result == 0 ? Int(usage.ri_phys_footprint) : 0
+    }
+
+    func noteEviction() {
+        evictedSinceRelief.count += store.lastEvictedCount
+        evictedSinceRelief.bytes += store.lastEvictedBytes
+        if !liveMessages.isEmpty {
+            let stale = liveMessages.keys.filter { !store.contains($0) }
+            for id in stale { liveMessages[id] = nil }
+        }
+        guard evictedSinceRelief.bytes > Self.reliefBytes || evictedSinceRelief.count * 20 > store.maxFlows else { return }
+        evictedSinceRelief = (0, 0)
+        memoryRelief()
     }
 
     private func applyIncrementally(_ changes: [FlowStore.Change]) {

@@ -57,7 +57,7 @@ struct InterceptionTests {
 
         func shutdown() async throws {
             try await proxy.stop()
-            try await upstream.close()
+            try await upstream.close().checkedGet()
             try await group.shutdownGracefully()
         }
     }
@@ -98,7 +98,7 @@ struct InterceptionTests {
         #expect(second.connectionID == flow.connectionID)
         #expect(accepted.value == 1)
 
-        try await tunnel.channel.close()
+        try await tunnel.channel.close().checkedGet()
         try await fixture.shutdown()
     }
 
@@ -112,7 +112,7 @@ struct InterceptionTests {
             tls: try clientContext(trusting: [try fixture.pki.caNIOCertificate])
         )
         #expect(response.head.status.code == 201)
-        try await tunnel.channel.close()
+        try await tunnel.channel.close().checkedGet()
 
         let pair = await nextFlow(of: fixture.proxy.events)
         let flow = try #require(pair.completed)
@@ -165,7 +165,7 @@ struct InterceptionTests {
         #expect(response.body.map { String(buffer: $0) }?.contains("CA lạ") == true)
         #expect(flow.stages.first { $0.kind == .upstream }?.outcome == .failed)
 
-        try? await tunnel.channel.close()
+        try? await tunnel.channel.close().checkedGet()
         try await fixture.shutdown()
     }
 
@@ -200,7 +200,7 @@ struct InterceptionTests {
         let flow = try #require(await nextFlow(of: fixture.proxy.events).completed)
         #expect(flow.failure == expected)
 
-        try? await tunnel.channel.close()
+        try? await tunnel.channel.close().checkedGet()
         try await fixture.shutdown()
     }
 }

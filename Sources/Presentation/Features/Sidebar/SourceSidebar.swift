@@ -23,6 +23,9 @@ struct SidebarRow<Icon: View>: View {
                             .font(.system(size: 9, weight: .semibold))
                             .contentShape(Rectangle())
                             .onTapGesture(perform: onDisclosure)
+                            .accessibilityLabel(Text(disclosure ? "Thu gọn" : "Mở rộng"))
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityAction(.default, onDisclosure)
                     } else {
                         Color.clear
                     }
@@ -105,33 +108,21 @@ struct SourceSidebar: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 2) {
                 header("Phiên")
-                SidebarRow(title: "Tất cả", count: model.sidebarTotal, selected: model.filter.scope == .all, icon: { symbol("tray.full") }) { select(.all) }
-                SidebarRow(title: "Đã ghim", count: model.pinnedCount, selected: model.filter.scope == .pinned, icon: { symbol("pin") }) { select(.pinned) }
-                if !model.savedFilters.isEmpty || model.filter.isActive {
+                SidebarRow(title: "Tất cả", count: model.sidebarTotal, selected: model.currentScope == .all, icon: { symbol("tray.full") }) { select(.all) }
+                SidebarRow(title: "Đã ghim", count: model.pinnedCount, selected: model.currentScope == .pinned, icon: { symbol("pin") }) { select(.pinned) }
+                if !model.savedFilters.isEmpty || model.filterIsActive {
                     header("Bộ lọc đã lưu")
-                    ForEach(model.savedFilters) { saved in
-                        SidebarRow(title: saved.name, count: 0, selected: model.isCurrentFilter(saved), showsCount: false, icon: { symbol("line.3.horizontal.decrease.circle") }) {
-                            model.applySavedFilter(saved.id)
-                        }
-                        .help(saved.filter.searchText.isEmpty ? SavedFilter.defaultName(for: saved.filter) : saved.searchText)
-                        .contextMenu {
-                            Button("Đổi tên…") {
-                                nameDraft = saved.name
-                                naming = .rename(saved.id)
-                            }
-                            Button("Xoá") { model.deleteSavedFilter(saved.id) }
-                        }
-                    }
-                    if model.filter.isActive && !model.savedFilters.contains(where: model.isCurrentFilter) {
-                        SidebarRow(title: "Lưu bộ lọc hiện tại…", count: 0, showsCount: false, icon: { symbol("plus.circle") }) {
-                            nameDraft = SavedFilter.defaultName(for: model.filter)
-                            naming = .new
-                        }
+                    SavedFiltersSection(model: model) { saved in
+                        nameDraft = saved.name
+                        naming = .rename(saved.id)
+                    } onSaveCurrent: {
+                        nameDraft = SavedFilter.defaultName(for: model.filter)
+                        naming = .new
                     }
                 }
                 header("Cần chú ý")
-                SidebarRow(title: "Lỗi", count: model.errorCount, selected: model.filter.scope == .errors, icon: { symbol("exclamationmark.triangle") }) { select(.errors) }
-                SidebarRow(title: "Tunnel", count: model.tunnelCount, selected: model.filter.scope == .tunnels, icon: { symbol("lock") }) { select(.tunnels) }
+                SidebarRow(title: "Lỗi", count: model.errorCount, selected: model.currentScope == .errors, icon: { symbol("exclamationmark.triangle") }) { select(.errors) }
+                SidebarRow(title: "Tunnel", count: model.tunnelCount, selected: model.currentScope == .tunnels, icon: { symbol("lock") }) { select(.tunnels) }
                 if !model.appGroups.isEmpty {
                     header("Ứng dụng")
                     ForEach(model.appGroups) { app in
@@ -140,7 +131,7 @@ struct SourceSidebar: View {
                             title: app.name,
                             count: app.count,
                             errorCount: app.errorCount,
-                            selected: model.filter.scope == .app(app.key),
+                            selected: model.currentScope == .app(app.key),
                             disclosure: app.domains.isEmpty ? nil : open,
                             onDisclosure: { toggle(&expandedApps, app.key) },
                             icon: {
@@ -156,7 +147,7 @@ struct SourceSidebar: View {
                                 SidebarRow(
                                     title: domain.host,
                                     count: domain.count,
-                                    selected: model.filter.scope == .appDomain(app.key, domain.host),
+                                    selected: model.currentScope == .appDomain(app.key, domain.host),
                                     indent: 20,
                                     fontSize: 12,
                                     icon: { symbol("globe", size: 12).foregroundStyle(PWColor.textTertiary) }
@@ -180,7 +171,7 @@ struct SourceSidebar: View {
                             title: group.domain,
                             count: group.count,
                             errorCount: group.errorCount,
-                            selected: model.filter.scope == .domain(group.domain),
+                            selected: model.currentScope == .domain(group.domain),
                             indent: 12,
                             fontSize: 12,
                             disclosure: group.hosts.count > 1 ? open : nil,
@@ -192,7 +183,7 @@ struct SourceSidebar: View {
                                 SidebarRow(
                                     title: host.host,
                                     count: host.count,
-                                    selected: model.filter.scope == .host(host.host),
+                                    selected: model.currentScope == .host(host.host),
                                     indent: 32,
                                     fontSize: 12,
                                     icon: { symbol("network", size: 11).foregroundStyle(PWColor.textTertiary) }
@@ -230,4 +221,26 @@ struct SourceSidebar: View {
 enum SavedFilterNaming: Equatable {
     case new
     case rename(UUID)
+}
+
+struct SavedFiltersSection: View {
+    let model: WorkspaceModel
+    let onRename: (SavedFilter) -> Void
+    let onSaveCurrent: () -> Void
+
+    var body: some View {
+        ForEach(model.savedFilters) { saved in
+            SidebarRow(title: saved.name, count: 0, selected: model.isCurrentFilter(saved), showsCount: false, icon: { Image(systemName: "line.3.horizontal.decrease.circle").font(.system(size: 13)) }) {
+                model.applySavedFilter(saved.id)
+            }
+            .help(saved.filter.searchText.isEmpty ? SavedFilter.defaultName(for: saved.filter) : saved.searchText)
+            .contextMenu {
+                Button("Đổi tên…") { onRename(saved) }
+                Button("Xoá") { model.deleteSavedFilter(saved.id) }
+            }
+        }
+        if model.filter.isActive && !model.savedFilters.contains(where: model.isCurrentFilter) {
+            SidebarRow(title: "Lưu bộ lọc hiện tại…", count: 0, showsCount: false, icon: { Image(systemName: "plus.circle").font(.system(size: 13)) }, action: onSaveCurrent)
+        }
+    }
 }

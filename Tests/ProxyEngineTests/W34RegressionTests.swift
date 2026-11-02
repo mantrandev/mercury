@@ -25,8 +25,8 @@ struct W34RegressionTests {
         let client = WebSocketTestClient(head: head, closed: closed)
         let channel = try await ClientBootstrap(group: group)
             .channelInitializer { channel in channel.eventLoop.makeCompletedFuture { try channel.pipeline.syncOperations.addHandler(client) } }
-            .connect(host: "127.0.0.1", port: proxyPort).get()
-        try await channel.writeAndFlush(ByteBuffer(string: "GET http://127.0.0.1:\(echoPort)/ws HTTP/1.1\r\nHost: 127.0.0.1\r\n" + upgradeHeaders))
+            .connect(host: "127.0.0.1", port: proxyPort).checkedGet()
+        try await channel.writeAndFlush(ByteBuffer(string: "GET http://127.0.0.1:\(echoPort)/ws HTTP/1.1\r\nHost: 127.0.0.1\r\n" + upgradeHeaders)).checkedGet()
         #expect(try await value(of: head.futureResult, within: .seconds(5)).hasPrefix("HTTP/1.1 101 "))
         return (channel, client)
     }
@@ -41,10 +41,10 @@ struct W34RegressionTests {
 
         let payload = [UInt8](repeating: 0x61, count: 100 * 1024)
         for _ in 0..<150 {
-            try await channel.writeAndFlush(clientFrame(0x2, payload))
+            try await channel.writeAndFlush(clientFrame(0x2, payload)).checkedGet()
         }
         _ = try await value(of: channel.eventLoop.flatSubmit { client.expect(150, on: channel.eventLoop) }, within: .seconds(20))
-        try await channel.writeAndFlush(clientFrame(0x8, []))
+        try await channel.writeAndFlush(clientFrame(0x8, [])).checkedGet()
         try await value(of: client.closed.futureResult, within: .seconds(5))
         _ = try #require(await nextFlow(of: proxy.events).completed)
         try await proxy.stop()
@@ -57,7 +57,7 @@ struct W34RegressionTests {
         #expect(live.allSatisfy { $0.payload.count <= 16 * 1024 })
         #expect(live.filter { $0.opcode == .binary }.allSatisfy { $0.size == payload.count })
 
-        try await echo.close()
+        try await echo.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -75,9 +75,9 @@ struct W34RegressionTests {
         let (channel, client) = try await openWebSocket(proxyPort: proxyPort, echoPort: echoPort, group: group)
 
         let huge = [UInt8](repeating: 0x62, count: 17 * 1024 * 1024)
-        try await channel.writeAndFlush(clientFrame(0x2, huge))
-        try await channel.writeAndFlush(clientFrame(0x1, Array("after-huge".utf8)))
-        try await channel.writeAndFlush(clientFrame(0x8, []))
+        try await channel.writeAndFlush(clientFrame(0x2, huge)).checkedGet()
+        try await channel.writeAndFlush(clientFrame(0x1, Array("after-huge".utf8))).checkedGet()
+        try await channel.writeAndFlush(clientFrame(0x8, [])).checkedGet()
         try await value(of: client.closed.futureResult, within: .seconds(10))
         _ = try #require(await nextFlow(of: proxy.events, within: .seconds(10)).completed)
         try await proxy.stop()
@@ -88,7 +88,7 @@ struct W34RegressionTests {
         #expect(messages.first.map { $0.payload.count < $0.size } == true)
         #expect(messages.dropFirst().first?.payload == Data("after-huge".utf8))
 
-        try await echo.close()
+        try await echo.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -105,7 +105,7 @@ struct W34RegressionTests {
         #expect(flow.failureCode == "unexpected_upgrade")
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -128,12 +128,12 @@ struct W34RegressionTests {
         let channel = try await ClientBootstrap(group: plain.group)
             .channelOption(.autoRead, value: false)
             .channelInitializer { channel in channel.eventLoop.makeCompletedFuture { try channel.pipeline.syncOperations.addHandler(watcher) } }
-            .connect(host: "127.0.0.1", port: plain.proxyPort).get()
-        try await channel.writeAndFlush(ByteBuffer(string: "GET \(url) HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"))
+            .connect(host: "127.0.0.1", port: plain.proxyPort).checkedGet()
+        try await channel.writeAndFlush(ByteBuffer(string: "GET \(url) HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")).checkedGet()
         channel.read()
         try await value(of: first.futureResult, within: .seconds(5))
         try await Task.sleep(for: .milliseconds(200))
-        try await channel.close()
+        try await channel.close().checkedGet()
 
         let flow = try #require(await nextFlow(of: plain.proxy.events, within: .seconds(10)).completed)
         #expect(flow.failureCode == "client_write_failed")

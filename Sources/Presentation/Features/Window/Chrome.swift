@@ -277,7 +277,7 @@ struct StatusBar: View {
 
     var body: some View {
         let store = model.store
-        let ratio = Double(store.totalBodyBytes) / Double(store.maxBodyBytes)
+        let ratio = Double(store.totalBytes) / Double(store.maxBytes)
         HStack(spacing: PWSpace.s3) {
             Text(verbatim: summary)
             if model.filter.isActive {
@@ -300,10 +300,10 @@ struct StatusBar: View {
                 if ratio >= 0.8 {
                     Image(systemName: "memorychip")
                 }
-                Text(verbatim: "Bộ nhớ " + ByteFormat.string(store.totalBodyBytes) + " / " + ByteFormat.string(store.maxBodyBytes))
+                Text(verbatim: "Bộ nhớ " + ByteFormat.string(store.totalBytes) + " / " + ByteFormat.string(store.maxBytes))
             }
             .foregroundStyle(ratio >= 0.8 ? PWColor.warning : PWColor.textTertiary)
-            .help(String("Giới hạn: \(CountFormat.string(store.maxFlows)) flow, \(ByteFormat.string(store.maxBodyBytes)) body"))
+            .help(String("Giới hạn: \(CountFormat.string(store.maxFlows)) flow, \(ByteFormat.string(store.maxBytes)) bộ nhớ cho flow (body, header, chuỗi tìm kiếm)"))
         }
         .font(.system(size: 11))
         .foregroundStyle(PWColor.textTertiary)

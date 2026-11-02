@@ -13,6 +13,18 @@ extension HTTPProxyHandler {
             relay.upstream?.channel.close(promise: nil)
             return
         }
+        if response.status == .proxyAuthenticationRequired, relay.upstream?.viaHTTPProxy != nil {
+            relay.state = .finished
+            if currentRelay === relay {
+                currentRelay = nil
+                clearUpstream()
+            }
+            relay.upstream?.channel.close(promise: nil)
+            let message = FailureMessage.upstream(ExternalProxyError(kind: .authFailed, detail: "HTTP/1.1 407 \(response.status.reasonPhrase)"))
+            exchange.stages.append(PipelineStage(kind: .upstream, outcome: .failed, detail: message, duration: ContinuousClock.now - relay.started))
+            fail(exchange, status: .badGateway, reason: .upstreamUnreachable, message: message, context: context)
+            return
+        }
         if response.status == .switchingProtocols, !exchange.isWebSocket {
             relay.state = .finished
             if currentRelay === relay {

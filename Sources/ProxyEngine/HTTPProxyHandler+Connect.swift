@@ -223,24 +223,20 @@ extension HTTPProxyHandler {
                     since: sniStart
                 )
             })
-            var handlers: [ChannelHandler] = [timer, connectGuard]
-            if self.socksMode {
-                handlers.append(TLSRecordSniffer { snifferContext, bytes in
-                    self.tunnelPlainSocksTraffic(
-                        bytes,
-                        snifferContext: snifferContext,
-                        exchange: exchange,
-                        peer: peer,
-                        connectGuard: connectGuard,
-                        timer: timer,
-                        sniHandler: sniHandler,
-                        since: sniStart
-                    )
-                })
+            let sniffer = TLSRecordSniffer { snifferContext, bytes in
+                self.tunnelPlainTraffic(
+                    bytes,
+                    snifferContext: snifferContext,
+                    exchange: exchange,
+                    peer: peer,
+                    connectGuard: connectGuard,
+                    timer: timer,
+                    sniHandler: sniHandler,
+                    since: sniStart
+                )
             }
-            handlers.append(sniHandler)
             do {
-                try self.switchToRawBytes(context: context, handlers: handlers)
+                try self.switchToRawBytes(context: context, handlers: [timer, connectGuard, sniffer, sniHandler])
             } catch {
                 Self.connectLogger.error("could not install SNI reader: \(String(describing: error), privacy: .public)")
                 peer.close(promise: nil)
@@ -249,7 +245,7 @@ extension HTTPProxyHandler {
         }
     }
 
-    private func tunnelPlainSocksTraffic(
+    private func tunnelPlainTraffic(
         _ bytes: ByteBuffer,
         snifferContext: ChannelHandlerContext,
         exchange: Exchange,
@@ -259,7 +255,12 @@ extension HTTPProxyHandler {
         sniHandler: ChannelHandler & RemovableChannelHandler,
         since start: ContinuousClock.Instant
     ) {
-        exchange.stages.append(PipelineStage(kind: .sslDecision, outcome: .skipped, detail: "client không gửi TLS qua SOCKS, chuyển sang tunnel"))
+        let via = socksMode ? "SOCKS" : "CONNECT"
+        let looksHTTP = Self.looksLikeHTTPRequest(bytes)
+        let detail = looksHTTP
+            ? "client gửi HTTP thường qua \(via), không phải TLS, chuyển sang tunnel"
+            : "client không gửi TLS qua \(via), chuyển sang tunnel"
+        exchange.stages.append(PipelineStage(kind: .sslDecision, outcome: .skipped, detail: detail))
         events.yield(.started(exchange.flow(connectionID: connectionID, response: Self.connectEstablished, reason: .tunneledNotInSSLList, completed: false)))
         let glue = makeGlue(exchange, since: start)
         let pipeline = snifferContext.pipeline.syncOperations
@@ -279,6 +280,11 @@ extension HTTPProxyHandler {
             connectGuard.fail(.upstreamUnreachable, FailureMessage.glueFailed(error))
             snifferContext.close(promise: nil)
         }
+    }
+
+    static func looksLikeHTTPRequest(_ bytes: ByteBuffer) -> Bool {
+        guard let prefix = bytes.getString(at: bytes.readerIndex, length: min(8, bytes.readableBytes)) else { return false }
+        return ["GET ", "POST ", "PUT ", "HEAD ", "DELETE ", "OPTIONS ", "PATCH ", "CONNECT "].contains { prefix.hasPrefix($0) }
     }
 
     private func decideInterception(

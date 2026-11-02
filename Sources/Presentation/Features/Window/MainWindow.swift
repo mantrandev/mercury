@@ -10,6 +10,7 @@ public struct MainWindow: View {
     @State private var windowWidth: CGFloat = 1440
     @State private var confirmClear = false
     @State private var clearCount = 0
+    @FocusState private var focus: FocusRegion?
 
     public init(model: WorkspaceModel, inspectorPresented: Bool? = nil) {
         self.model = model
@@ -20,6 +21,11 @@ public struct MainWindow: View {
     public var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             SourceSidebar(model: model)
+                .focusable(interactions: .activate)
+                .focused($focus, equals: .sidebar)
+                .modifier(RegionTabHandler(region: .sidebar, model: model, inspectorShown: inspectorPresented))
+                .onMoveCommand { model.moveScope($0) }
+                .accessibilityLabel(Text("Nguồn"))
                 .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 300)
         } detail: {
             VerticalSplit(topMin: 160, bottomMin: 200, topFraction: 0.55) {
@@ -30,6 +36,9 @@ public struct MainWindow: View {
                     splitPanes: windowWidth >= PWMetrics.splitPaneMinWindowWidth,
                     showPipeline: { inspectorPresented = true }
                 )
+                .focusable(interactions: .activate)
+                .focused($focus, equals: .detail)
+                .modifier(RegionTabHandler(region: .detail, model: model, inspectorShown: inspectorPresented))
             }
             .background(PWColor.bgSurface)
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -38,6 +47,9 @@ public struct MainWindow: View {
             .frame(minWidth: 640)
             .inspector(isPresented: $inspectorPresented) {
                 SelectedPipelineInspector(model: model)
+                    .focusable(interactions: .activate)
+                    .focused($focus, equals: .inspector)
+                    .modifier(RegionTabHandler(region: .inspector, model: model, inspectorShown: inspectorPresented))
                     .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
                     .toolbar {
                         ToolbarItem(placement: .primaryAction) {
@@ -85,6 +97,19 @@ public struct MainWindow: View {
             }
         }
         .modifier(FlowSearchField(model: model))
+        .onChange(of: focus) { _, region in model.focusedRegion = region }
+        .onChange(of: model.focusRequest) { _, request in
+            guard let request else { return }
+            if request.region == .table {
+                focus = nil
+                model.focusTable?()
+                model.focusedRegion = .table
+            } else if request.region == .inspector && !inspectorPresented {
+                focus = .sidebar
+            } else {
+                focus = request.region
+            }
+        }
         .sheet(isPresented: $model.onboardingPresented) {
             OnboardingCard(model: model) { model.onboardingPresented = false }
                 .padding(PWSpace.s4)
@@ -230,5 +255,42 @@ struct FlowSearchField: ViewModifier {
 
     func body(content: Content) -> some View {
         content.searchable(text: $model.searchFieldText, placement: .toolbar, prompt: "Lọc: host: header: body: regex: size> duration>")
+    }
+}
+
+public enum FocusRegion: Hashable, Sendable {
+    case sidebar
+    case table
+    case detail
+    case inspector
+
+    func next(forward: Bool, inspectorShown: Bool) -> FocusRegion {
+        let order: [FocusRegion] = inspectorShown ? [.sidebar, .table, .detail, .inspector] : [.sidebar, .table, .detail]
+        let index = order.firstIndex(of: self) ?? 0
+        return order[(index + (forward ? 1 : order.count - 1)) % order.count]
+    }
+}
+
+public struct FocusRequest: Equatable, Sendable {
+    public var region: FocusRegion
+    public var serial: Int
+}
+
+extension WorkspaceModel {
+    public func requestFocus(_ region: FocusRegion) {
+        focusRequest = FocusRequest(region: region, serial: (focusRequest?.serial ?? 0) + 1)
+    }
+}
+
+struct RegionTabHandler: ViewModifier {
+    let region: FocusRegion
+    let model: WorkspaceModel
+    let inspectorShown: Bool
+
+    func body(content: Content) -> some View {
+        content.onKeyPress(.tab, phases: .down) { press in
+            model.requestFocus(region.next(forward: !press.modifiers.contains(.shift), inspectorShown: inspectorShown))
+            return .handled
+        }
     }
 }

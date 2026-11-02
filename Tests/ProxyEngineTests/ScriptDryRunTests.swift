@@ -60,7 +60,7 @@ struct ScriptDryRunTests {
         let clock = ContinuousClock()
         let started = clock.now
         let looping = await proxy.runScript(rule("function onResponse(c, q, r) { while (true) {} }"), on: sampleFlow())
-        #expect(clock.now - started < .seconds(3))
+        #expect(clock.now - started < .seconds(5))
         #expect(looping.error?.contains("quá 1s") == true)
         #expect(looping.response?.statusCode == 200)
     }

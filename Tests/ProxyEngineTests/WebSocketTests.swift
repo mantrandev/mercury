@@ -1,7 +1,6 @@
 import Domain
 import Foundation
 import NIOCore
-import NIOEmbedded
 import NIOHTTP1
 import NIOPosix
 import NIOSSL
@@ -57,7 +56,7 @@ func startWebSocketEcho(group: EventLoopGroup, tls: NIOSSLContext? = nil, maxFra
             }
         }
         .bind(host: "127.0.0.1", port: 0)
-        .get()
+        .checkedGet()
 }
 
 final class WebSocketTestClient: ChannelInboundHandler, @unchecked Sendable {
@@ -69,7 +68,7 @@ final class WebSocketTestClient: ChannelInboundHandler, @unchecked Sendable {
     private var waiter: (count: Int, promise: EventLoopPromise<[WebSocketFrame]>)?
     private let head: EventLoopPromise<String>
     let closed: EventLoopPromise<Void>
-    private let parser = EmbeddedChannel(handler: ByteToMessageHandler(WebSocketFrameDecoder(maxFrameSize: 1 << 22)))
+    private var pending = ByteBuffer()
 
     init(head: EventLoopPromise<String>, closed: EventLoopPromise<Void>) {
         self.head = head
@@ -107,8 +106,9 @@ final class WebSocketTestClient: ChannelInboundHandler, @unchecked Sendable {
     }
 
     private func feed(_ bytes: ByteBuffer) {
-        _ = try? parser.writeInbound(bytes)
-        while let frame = try? parser.readInbound(as: WebSocketFrame.self) {
+        var bytes = bytes
+        pending.writeBuffer(&bytes)
+        while let frame = nextFrame() {
             frames.append(frame)
         }
         if let waiter, frames.count >= waiter.count {
@@ -121,8 +121,41 @@ final class WebSocketTestClient: ChannelInboundHandler, @unchecked Sendable {
         head.succeed("")
         closed.succeed()
         waiter?.promise.succeed(frames)
-        _ = try? parser.finish()
         context.fireChannelInactive()
+    }
+}
+
+extension WebSocketTestClient {
+    fileprivate func nextFrame() -> WebSocketFrame? {
+        let start = pending.readerIndex
+        guard let first = pending.getInteger(at: start, as: UInt8.self),
+              let second = pending.getInteger(at: start + 1, as: UInt8.self),
+              let opcode = WebSocketOpcode(encodedWebSocketOpcode: first & 0x0F)
+        else { return nil }
+        var length = Int(second & 0x7F)
+        var offset = 2
+        if length == 126 {
+            guard let extended = pending.getInteger(at: start + 2, as: UInt16.self) else { return nil }
+            length = Int(extended)
+            offset = 4
+        } else if length == 127 {
+            guard let extended = pending.getInteger(at: start + 2, as: UInt64.self) else { return nil }
+            length = Int(extended)
+            offset = 10
+        }
+        let masked = second & 0x80 != 0
+        let maskBytes = masked ? pending.getBytes(at: start + offset, length: 4) : nil
+        if masked {
+            offset += 4
+        }
+        guard pending.readableBytes >= offset + length else { return nil }
+        pending.moveReaderIndex(forwardBy: offset)
+        guard var payload = pending.readSlice(length: length) else { return nil }
+        if let maskBytes {
+            payload.webSocketUnmask(WebSocketMaskingKey(maskBytes)!)
+        }
+        pending.discardReadBytes()
+        return WebSocketFrame(fin: first & 0x80 != 0, opcode: opcode, data: payload)
     }
 }
 
@@ -160,7 +193,7 @@ struct WebSocketTests {
         ]
         writes.append(clientFrame(0x8, [0x03, 0xE8]))
         for write in writes {
-            try await channel.writeAndFlush(write)
+            try await channel.writeAndFlush(write).checkedGet()
         }
         return try await value(of: channel.eventLoop.flatSubmit { client.expect(5, on: channel.eventLoop) }, within: .seconds(5))
     }
@@ -185,8 +218,8 @@ struct WebSocketTests {
                 channel.eventLoop.makeCompletedFuture { try channel.pipeline.syncOperations.addHandler(client) }
             }
             .connect(host: "127.0.0.1", port: proxyPort)
-            .get()
-        try await channel.writeAndFlush(ByteBuffer(string: "GET http://127.0.0.1:\(echoPort)/chat HTTP/1.1\r\nHost: 127.0.0.1:\(echoPort)\r\n" + upgradeHeaders))
+            .checkedGet()
+        try await channel.writeAndFlush(ByteBuffer(string: "GET http://127.0.0.1:\(echoPort)/chat HTTP/1.1\r\nHost: 127.0.0.1:\(echoPort)\r\n" + upgradeHeaders)).checkedGet()
         let head = try await value(of: headPromise.futureResult, within: .seconds(5))
         #expect(head.hasPrefix("HTTP/1.1 101 Switching Protocols\r\n"))
         #expect(head.lowercased().contains("upgrade: websocket"))
@@ -214,7 +247,7 @@ struct WebSocketTests {
 
         try await proxy.stop()
         #expect(await live.value == 10)
-        try await echo.close()
+        try await echo.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -231,12 +264,12 @@ struct WebSocketTests {
         try await tunnel.channel.eventLoop.submit {
             try tunnel.channel.pipeline.syncOperations.addHandler(NIOSSLClientHandler(context: tls, serverHostname: "localhost"))
             try tunnel.channel.pipeline.syncOperations.addHandler(client)
-        }.get()
-        try await tunnel.channel.writeAndFlush(ByteBuffer(string: "GET /secure HTTP/1.1\r\nHost: localhost\r\n" + upgradeHeaders))
+        }.checkedGet()
+        try await tunnel.channel.writeAndFlush(ByteBuffer(string: "GET /secure HTTP/1.1\r\nHost: localhost\r\n" + upgradeHeaders)).checkedGet()
         #expect(try await value(of: headPromise.futureResult, within: .seconds(5)).hasPrefix("HTTP/1.1 101 "))
 
-        try await tunnel.channel.writeAndFlush(clientFrame(0x1, Array("over tls".utf8)))
-        try await tunnel.channel.writeAndFlush(clientFrame(0x8, [0x03, 0xE8]))
+        try await tunnel.channel.writeAndFlush(clientFrame(0x1, Array("over tls".utf8))).checkedGet()
+        try await tunnel.channel.writeAndFlush(clientFrame(0x8, [0x03, 0xE8])).checkedGet()
         let frames = try await value(of: tunnel.channel.eventLoop.flatSubmit { client.expect(2, on: tunnel.channel.eventLoop) }, within: .seconds(5))
         #expect(String(buffer: frames[0].unmaskedData) == "over tls")
 
@@ -247,8 +280,8 @@ struct WebSocketTests {
         #expect(flow.webSocketMessages.filter { $0.opcode == .text }.map(\.direction) == [.clientToServer, .serverToClient])
         #expect(flow.webSocketMessages.filter { $0.opcode == .text }.allSatisfy { $0.payload == Data("over tls".utf8) })
 
-        try? await tunnel.channel.close()
-        try await echo.close()
+        try? await tunnel.channel.close().checkedGet()
+        try await echo.close().checkedGet()
         try await fixture.shutdown()
     }
 
@@ -267,24 +300,24 @@ struct WebSocketTests {
                 channel.eventLoop.makeCompletedFuture { try channel.pipeline.syncOperations.addHandler(client) }
             }
             .connect(host: "127.0.0.1", port: proxyPort)
-            .get()
-        try await channel.writeAndFlush(ByteBuffer(string: "GET http://127.0.0.1:\(echoPort)/many HTTP/1.1\r\nHost: 127.0.0.1\r\n" + upgradeHeaders))
+            .checkedGet()
+        try await channel.writeAndFlush(ByteBuffer(string: "GET http://127.0.0.1:\(echoPort)/many HTTP/1.1\r\nHost: 127.0.0.1\r\n" + upgradeHeaders)).checkedGet()
         _ = try await value(of: headPromise.futureResult, within: .seconds(5))
         var batch = ByteBuffer()
         for index in 0..<600 {
             var frame = clientFrame(0x1, Array("m\(index)".utf8))
             batch.writeBuffer(&frame)
         }
-        try await channel.writeAndFlush(batch)
+        try await channel.writeAndFlush(batch).checkedGet()
         _ = try await value(of: channel.eventLoop.flatSubmit { client.expect(600, on: channel.eventLoop) }, within: .seconds(10))
-        try await channel.writeAndFlush(clientFrame(0x8, []))
+        try await channel.writeAndFlush(clientFrame(0x8, [])).checkedGet()
         try await value(of: closedPromise.futureResult, within: .seconds(5))
 
         let flow = try #require(await nextFlow(of: proxy.events).completed)
         #expect(flow.webSocketMessages.count == 1000)
 
         try await proxy.stop()
-        try await echo.close()
+        try await echo.close().checkedGet()
         try await group.shutdownGracefully()
     }
 }

@@ -151,7 +151,7 @@ struct FlowListArea: View {
             if model.store.evictedCount > 0 {
                 InlineBanner(
                     symbol: "memorychip",
-                    text: Text(verbatim: "Đã xoá \(CountFormat.string(model.store.evictedCount)) flow cũ để giữ giới hạn \(CountFormat.string(model.store.maxFlows)) flow và \(ByteFormat.string(model.store.maxBodyBytes)) body."),
+                    text: Text(verbatim: "Đã xoá \(CountFormat.string(model.store.evictedCount)) flow cũ để giữ giới hạn \(CountFormat.string(model.store.maxFlows)) flow và \(ByteFormat.string(model.store.maxBytes)) bộ nhớ."),
                     foreground: PWColor.warning,
                     background: PWColor.warningTint
                 ) {
@@ -185,17 +185,23 @@ struct FlowListArea: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if model.visible.isEmpty {
-            ContentUnavailableView {
-                Label("Không flow nào khớp", systemImage: "line.3.horizontal.decrease.circle")
-            } description: {
-                Text(verbatim: "\(CountFormat.string(model.store.count)) flow đang bị ẩn")
-            } actions: {
-                Button("Xoá lọc") { model.filter.clear() }.keyboardShortcut(.escape, modifiers: [])
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            FlowTable(model: model)
+            ZStack {
+                FlowTable(model: model)
+                    .opacity(model.visible.isEmpty ? 0 : 1)
+                    .accessibilityHidden(model.visible.isEmpty)
+                if model.visible.isEmpty {
+                    ContentUnavailableView {
+                        Label("Không flow nào khớp", systemImage: "line.3.horizontal.decrease.circle")
+                    } description: {
+                        Text(verbatim: "\(CountFormat.string(model.store.count)) flow đang bị ẩn")
+                    } actions: {
+                        Button("Xoá lọc") { model.filter.clear() }.keyboardShortcut(.escape, modifiers: [])
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(PWColor.bgSurface)
+                }
+            }
         }
     }
 

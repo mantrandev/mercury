@@ -65,7 +65,7 @@ func startH2Upstream(group: EventLoopGroup, tls: NIOSSLContext, goAway: Bool = f
             }
         }
         .bind(host: "127.0.0.1", port: 0)
-        .get()
+        .checkedGet()
 }
 
 struct CurlResult {
@@ -128,7 +128,7 @@ struct HTTP2Tests {
         func shutdown() async throws {
             try? FileManager.default.removeItem(at: caFile)
             try await proxy.stop()
-            try await upstream.close()
+            try await upstream.close().checkedGet()
             try await group.shutdownGracefully()
         }
     }

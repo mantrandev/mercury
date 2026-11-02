@@ -25,7 +25,7 @@ struct TunnelTests {
         )
         #expect(response.head.status.code == 201)
         #expect(response.body.map { String(buffer: $0) }?.contains("uri=/secret") == true)
-        try await tunnel.channel.close()
+        try await tunnel.channel.close().checkedGet()
 
         let pair = await nextFlow(of: proxy.events)
         let started = try #require(pair.started)
@@ -44,7 +44,7 @@ struct TunnelTests {
         #expect(flow.requestBody.isEmpty && flow.responseBody.isEmpty)
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -61,9 +61,9 @@ struct TunnelTests {
         let channel = tunnel.channel
         try await channel.eventLoop.submit {
             try channel.pipeline.syncOperations.addHandler(CollectUntilCloseHandler(promise: collected))
-        }.get()
-        try await tunnel.channel.writeAndFlush(ByteBuffer(string: "hello"))
-        try await tunnel.channel.close(mode: .output)
+        }.checkedGet()
+        try await tunnel.channel.writeAndFlush(ByteBuffer(string: "hello")).checkedGet()
+        try await tunnel.channel.close(mode: .output).checkedGet()
 
         #expect(try await value(of: collected.futureResult, within: .seconds(5)) == "got 5 bytes")
         let flow = try #require(await nextFlow(of: proxy.events).completed)
@@ -71,7 +71,7 @@ struct TunnelTests {
         #expect(flow.responseBodyBytes == "got 5 bytes".utf8.count)
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -79,7 +79,7 @@ struct TunnelTests {
         let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
         let dead = try await startUpstream(group: group)
         let deadPort = try #require(dead.localAddress?.port)
-        try await dead.close()
+        try await dead.close().checkedGet()
         let proxy = NIOProxyServer()
         let proxyPort = try await proxy.start(host: "127.0.0.1", port: 0)
 

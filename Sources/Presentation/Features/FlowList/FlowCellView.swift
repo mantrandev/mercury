@@ -35,6 +35,7 @@ enum AppIconCache {
 
     static func icon(path: String) -> NSImage? {
         if let cached = icons[path] { return cached }
+        if icons.count >= 256 { icons.removeAll(keepingCapacity: true) }
         let icon = NSWorkspace.shared.icon(forFile: path)
         icon.size = NSSize(width: 16, height: 16)
         icons[path] = icon
@@ -80,6 +81,28 @@ enum FlowCellRenderer {
         case .time: timeText(record)
         case .size: sizeText(record)
         }
+    }
+
+    static func rowAccessibilityLabel(_ record: FlowRecord) -> String {
+        let presentation = PWSemantic.status(record)
+        var parts = ["Flow " + String(record.number)]
+        if record.annotation.pinned { parts.append("đã ghim") }
+        parts.append(record.flow.request.method.uppercased())
+        if record.isConnect {
+            parts.append("tunnel tới " + record.host + ":" + String(record.port ?? 443))
+        } else {
+            parts.append(record.host)
+            if !record.pathAndQuery.isEmpty && record.pathAndQuery != "/" { parts.append("đường dẫn " + record.pathAndQuery) }
+        }
+        var status = "trạng thái " + presentation.label
+        if presentation.tooltip != presentation.label && !presentation.tooltip.isEmpty { status += ", " + presentation.tooltip }
+        parts.append(status)
+        if let reason = PWSemantic.pathReason(record) { parts.append("lý do: " + reason) }
+        if record.isCompleted && !record.isConnect { parts.append(timeText(record)) }
+        if let name = record.appName { parts.append("từ " + name) }
+        if let mark = record.annotation.mark { parts.append("đánh dấu " + mark.title) }
+        if let comment = record.annotation.comment { parts.append("ghi chú: " + comment) }
+        return parts.joined(separator: ", ")
     }
 
     static func timeText(_ record: FlowRecord) -> String {

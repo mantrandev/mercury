@@ -22,7 +22,7 @@ struct RulesTests {
             let upstream = try await startUpstream(group: group)
             let dead = try await startUpstream(group: group)
             let deadPort = try #require(dead.localAddress?.port)
-            try await dead.close()
+            try await dead.close().checkedGet()
             let proxy = NIOProxyServer(rules: rules)
             let proxyPort = try await proxy.start(host: "127.0.0.1", port: 0)
             return Plain(
@@ -46,7 +46,7 @@ struct RulesTests {
 
         func shutdown() async throws {
             try await proxy.stop()
-            try await upstream.close()
+            try await upstream.close().checkedGet()
             try await group.shutdownGracefully()
         }
     }
@@ -241,8 +241,8 @@ struct RulesTests {
         #expect(byPath["/real"]?.appliedRules.isEmpty == true)
         #expect(byPath["/real"]?.failure == nil)
 
-        try? await tunnel.channel.close()
-        try await plainUpstream.close()
+        try? await tunnel.channel.close().checkedGet()
+        try await plainUpstream.close().checkedGet()
         try await fixture.shutdown()
     }
 
@@ -276,7 +276,7 @@ struct RulesTests {
             tls: try clientContext(trusting: [try fixture.pki.caNIOCertificate])
         )
         #expect(response.head.status.code == 201)
-        try await tunnel.channel.close()
+        try await tunnel.channel.close().checkedGet()
         let flow = try #require(await nextFlow(of: fixture.proxy.events).completed)
         #expect(flow.reason == .tunneledNotInSSLList)
         let note = try #require(flow.stages.first { $0.kind == .interceptors })

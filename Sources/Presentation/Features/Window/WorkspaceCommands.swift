@@ -68,6 +68,11 @@ public struct WorkspaceCommands: Commands {
             }
             .disabled(model == nil)
         }
+        CommandGroup(after: .textEditing) {
+            Button("Tìm flow") { SearchFocus.focus(in: NSApp.keyWindow) }
+                .keyboardShortcut("f")
+                .disabled(model == nil)
+        }
         CommandGroup(replacing: .help) {
             Button("Hướng dẫn bắt đầu") {
                 UserDefaults.standard.set(false, forKey: OnboardingProgress.hiddenKey)
@@ -151,6 +156,29 @@ public struct WorkspaceCommands: Commands {
             }
             .disabled(model?.selection == nil)
         }
+    }
+}
+
+@MainActor
+enum SearchFocus {
+    @discardableResult
+    static func focus(in window: NSWindow?) -> Bool {
+        guard let window else { return false }
+        if let item = window.toolbar?.items.compactMap({ $0 as? NSSearchToolbarItem }).first {
+            item.beginSearchInteraction()
+            return true
+        }
+        guard let field = searchField(in: window.contentView?.superview ?? window.contentView) else { return false }
+        return window.makeFirstResponder(field)
+    }
+
+    static func searchField(in view: NSView?) -> NSSearchField? {
+        guard let view else { return nil }
+        if let field = view as? NSSearchField { return field }
+        for subview in view.subviews {
+            if let found = searchField(in: subview) { return found }
+        }
+        return nil
     }
 }
 

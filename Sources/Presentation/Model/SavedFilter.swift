@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 public struct SavedFilter: Identifiable, Codable, Equatable, Sendable {
     public var id: UUID
@@ -59,5 +60,23 @@ extension WorkspaceModel {
 
     public func isCurrentFilter(_ saved: SavedFilter) -> Bool {
         filter.tokens == saved.tokens && filter.searchText == saved.searchText
+    }
+}
+
+extension WorkspaceModel {
+    public var navigableScopes: [SidebarScope] {
+        [.all, .pinned, .errors, .tunnels] + appGroups.map { .app($0.key) } + domainGroups.map { .domain($0.domain) }
+    }
+
+    public func moveScope(_ direction: MoveCommandDirection) {
+        let scopes = navigableScopes
+        let current = scopes.firstIndex(of: filter.scope) ?? 0
+        let next: Int
+        switch direction {
+        case .up: next = max(0, current - 1)
+        case .down: next = min(scopes.count - 1, current + 1)
+        default: return
+        }
+        if next != current { filter.scope = scopes[next] }
     }
 }

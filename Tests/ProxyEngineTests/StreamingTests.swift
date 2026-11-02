@@ -82,7 +82,7 @@ func startServer(group: EventLoopGroup, makeHandler: @escaping @Sendable () -> a
             }
         }
         .bind(host: "127.0.0.1", port: 0)
-        .get()
+        .checkedGet()
 }
 
 final class MarkerWatcher: ChannelInboundHandler, @unchecked Sendable {
@@ -132,10 +132,10 @@ struct StreamingTests {
         let watcher = MarkerWatcher(marker: "data: 0", firstMarker: first, closed: closed)
         let channel = try await ClientBootstrap(group: group)
             .channelInitializer { channel in channel.eventLoop.makeCompletedFuture { try channel.pipeline.syncOperations.addHandler(watcher) } }
-            .connect(host: "127.0.0.1", port: proxyPort).get()
+            .connect(host: "127.0.0.1", port: proxyPort).checkedGet()
         let clock = ContinuousClock()
         let start = clock.now
-        try await channel.writeAndFlush(ByteBuffer(string: "GET http://127.0.0.1:\(port)/events HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"))
+        try await channel.writeAndFlush(ByteBuffer(string: "GET http://127.0.0.1:\(port)/events HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")).checkedGet()
         try await value(of: first.futureResult, within: .seconds(5))
         #expect(clock.now - start < .milliseconds(1500))
 
@@ -146,7 +146,7 @@ struct StreamingTests {
         #expect(String(decoding: flow.responseBody, as: UTF8.self) == (0..<5).map { "data: \($0)\n\n" }.joined())
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -163,8 +163,8 @@ struct StreamingTests {
         let watcher = MarkerWatcher(marker: "\r\n\r\n", firstMarker: first, closed: closed)
         let channel = try await ClientBootstrap(group: group)
             .channelInitializer { channel in channel.eventLoop.makeCompletedFuture { try channel.pipeline.syncOperations.addHandler(watcher) } }
-            .connect(host: "127.0.0.1", port: proxyPort).get()
-        try await channel.writeAndFlush(ByteBuffer(string: "GET http://127.0.0.1:\(port)/big HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"))
+            .connect(host: "127.0.0.1", port: proxyPort).checkedGet()
+        try await channel.writeAndFlush(ByteBuffer(string: "GET http://127.0.0.1:\(port)/big HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")).checkedGet()
         let result = try await value(of: closed.futureResult, within: .seconds(30))
         let headerLength = try #require(result.text.range(of: "\r\n\r\n")).upperBound.utf16Offset(in: result.text)
         #expect(result.bytes - headerLength == size)
@@ -175,7 +175,7 @@ struct StreamingTests {
         #expect(flow.bodyTruncated)
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -196,7 +196,7 @@ struct StreamingTests {
         let chunk = ByteBuffer(repeating: 0x43, count: 256 * 1024)
         while remaining > 0 {
             let part = chunk.getSlice(at: 0, length: min(remaining, chunk.readableBytes))!
-            try await channel.writeAndFlush(part)
+            try await channel.writeAndFlush(part).checkedGet()
             remaining -= part.readableBytes
         }
         let raw = try await value(of: response, within: .seconds(30))
@@ -208,7 +208,7 @@ struct StreamingTests {
         #expect(flow.bodyTruncated)
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 
@@ -230,7 +230,7 @@ struct StreamingTests {
         #expect(raw.lowercased().contains("transfer-encoding: chunked"))
 
         try await proxy.stop()
-        try await upstream.close()
+        try await upstream.close().checkedGet()
         try await group.shutdownGracefully()
     }
 }

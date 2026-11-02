@@ -37,6 +37,7 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         let channel: Channel
         let handler: UpstreamResponseHandler
         var isHTTP2 = false
+        var viaHTTPProxy: UpstreamConnector.PlainHTTPProxyRoute?
     }
 
     struct ReverseProxyTarget: Sendable {
@@ -513,6 +514,12 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
                 connection.handler.expect(relay)
                 let channel = connection.channel
                 var head = head
+                if let proxyRoute = connection.viaHTTPProxy, head.uri.hasPrefix("/") {
+                    head.uri = proxyRoute.absolutePrefix + head.uri
+                    if let authorization = proxyRoute.authorization {
+                        head.headers.replaceOrAdd(name: "proxy-authorization", value: authorization)
+                    }
+                }
                 if connection.isHTTP2, exchange.request.head.headers[canonicalForm: "te"].contains(where: { $0.lowercased() == "trailers" }) {
                     head.headers.add(name: "te", value: "trailers")
                 }
@@ -832,11 +839,13 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         let maxBodyBytes = maxBodyBytes
         let tls = route.tls
         let keepAlive = route.reusePersistent
+        let policy = network.snapshot
+        let viaHTTPProxy = tls == nil ? UpstreamConnector.plainHTTPProxyRoute(host: target.host, port: target.port, policy: policy) : nil
         UpstreamConnector.connect(
             host: target.host,
             port: target.port,
-            policy: network.snapshot,
-            options: UpstreamConnector.Options(connectTimeout: timeouts.connect, profile: route.profile),
+            policy: policy,
+            options: UpstreamConnector.Options(connectTimeout: timeouts.connect, profile: route.profile, forwardPlainHTTP: viaHTTPProxy != nil),
             on: context.eventLoop
         )
         .assumeIsolated()
@@ -854,7 +863,8 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
                     return (
                         UpstreamConnection(
                             channel: channel,
-                            handler: try channel.pipeline.syncOperations.handler(type: UpstreamResponseHandler.self)
+                            handler: try channel.pipeline.syncOperations.handler(type: UpstreamResponseHandler.self),
+                            viaHTTPProxy: viaHTTPProxy
                         ),
                         false
                     )

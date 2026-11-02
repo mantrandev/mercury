@@ -255,9 +255,21 @@ struct PipelineInspector: View {
         let name = "c-" + record.flow.connectionID.uuidString.prefix(4).lowercased()
         let shared = connection.map { $0.flowCount > 1 } ?? false
         let reused = connection.map { $0.firstNumber != record.number } ?? false
-        let title = "Kết nối " + name + (shared ? " · dùng chung " + String(connection?.flowCount ?? 0) + " flow" : "")
+        let isHTTP2 = record.httpProtocol == .h2
+        let title = "Kết nối " + name + (isHTTP2 ? " · HTTP/2" : "") + (shared ? " · dùng chung " + String(connection?.flowCount ?? 0) + (isHTTP2 ? " stream" : " flow") : "")
         return VStack(alignment: .leading, spacing: 0) {
-            if reused {
+            if isHTTP2 {
+                Label {
+                    Text(verbatim: PWSemantic.streamText(position: connection?.position ?? 1, connection: name, firstNumber: reused ? connection?.firstNumber : nil))
+                } icon: {
+                    Image(systemName: "arrow.left.arrow.right.square")
+                }
+                .font(PWFont.stepDetail)
+                .foregroundStyle(PWColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, PWSpace.s4)
+                .padding(.top, PWSpace.s3)
+            } else if reused {
                 Label {
                     Text(verbatim: "Dùng lại kết nối " + name + " của flow #" + String(connection?.firstNumber ?? 0) + ", không bắt tay lại. Thời gian phần này không cộng vào flow.")
                 } icon: {
@@ -330,6 +342,9 @@ struct PipelineInspector: View {
 
     private func summary(_ record: FlowRecord) -> Text {
         var text = Text(verbatim: PWSemantic.reasonSummary(record.flow))
+        if !record.isConnect {
+            text = text + Text(verbatim: " Giao thức ") + Text(verbatim: record.flow.request.httpVersion).bold() + Text(verbatim: ".")
+        }
         if let response = record.flow.response, !record.isConnect {
             text = text + Text(verbatim: " Server trả ") + Text(verbatim: String(response.statusCode)).bold() + Text(verbatim: " sau " + DurationFormat.string(milliseconds: record.flow.durationMilliseconds) + ".")
         } else if let failure = PWSemantic.failureText(record.flow), !PWSemantic.isProxyStopped(record.flow) {

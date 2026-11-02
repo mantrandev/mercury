@@ -53,25 +53,45 @@ public enum MessageParsing {
     public static func rawRequest(_ flow: Flow) -> String {
         let url = flow.request.url
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        let target: String
-        if let raw = flow.request.rawURL, !raw.isEmpty {
-            target = raw
-        } else if flow.request.method.uppercased() == "CONNECT" {
-            target = "\(url.host ?? url.absoluteString):\(url.port ?? 443)"
+        let isConnect = flow.request.method.uppercased() == "CONNECT"
+        let path: String
+        if isConnect {
+            path = "\(url.host ?? url.absoluteString):\(url.port ?? 443)"
         } else {
-            let path = components?.percentEncodedPath ?? "/"
-            target = (path.isEmpty ? "/" : path) + (components?.percentEncodedQuery.map { "?\($0)" } ?? "")
+            let encoded = components?.percentEncodedPath ?? "/"
+            path = (encoded.isEmpty ? "/" : encoded) + (components?.percentEncodedQuery.map { "?\($0)" } ?? "")
         }
-        var lines = ["\(flow.request.method) \(target) HTTP/1.1"]
-        lines += flow.request.headers.map { "\($0.name): \($0.value)" }
+        var lines: [String]
+        if isHTTP2(flow.request) {
+            let authority = url.host.map { host in url.port.map { host + ":" + String($0) } ?? host } ?? ""
+            lines = [":method: " + flow.request.method.uppercased()]
+            if !isConnect { lines.append(":path: " + path) }
+            lines.append(":authority: " + (isConnect ? path : authority))
+            if !isConnect { lines.append(":scheme: " + (url.scheme ?? "https")) }
+            lines += flow.request.headers.filter { !$0.name.hasPrefix(":") }.map { "\($0.name): \($0.value)" }
+        } else {
+            let target = flow.request.rawURL.flatMap { $0.isEmpty ? nil : $0 } ?? path
+            lines = ["\(flow.request.method) \(target) \(flow.request.httpVersion)"]
+            lines += flow.request.headers.map { "\($0.name): \($0.value)" }
+        }
         return lines.joined(separator: "\n") + "\n\n" + rawBody(flow.requestBody, total: flow.requestBodyBytes)
     }
 
     public static func rawResponse(_ flow: Flow) -> String? {
         guard let response = flow.response else { return nil }
-        var lines = ["HTTP/1.1 \(response.statusCode) \(HTTPStatusText.phrase(for: response.statusCode))"]
-        lines += response.headers.map { "\($0.name): \($0.value)" }
+        var lines: [String]
+        if isHTTP2(flow.request) {
+            lines = [":status: " + String(response.statusCode)]
+            lines += response.headers.filter { !$0.name.hasPrefix(":") }.map { "\($0.name): \($0.value)" }
+        } else {
+            lines = ["\(flow.request.httpVersion) \(response.statusCode) \(HTTPStatusText.phrase(for: response.statusCode))"]
+            lines += response.headers.map { "\($0.name): \($0.value)" }
+        }
         return lines.joined(separator: "\n") + "\n\n" + rawBody(flow.responseBody, total: flow.responseBodyBytes)
+    }
+
+    static func isHTTP2(_ request: HTTPRequestHead) -> Bool {
+        request.httpVersion.uppercased().hasPrefix("HTTP/2")
     }
 
     private static func rawBody(_ data: Data, total: Int) -> String {

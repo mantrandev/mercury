@@ -61,3 +61,26 @@ final class ClientHelloGuard: ChannelInboundHandler, RemovableChannelHandler {
         context.fireChannelInactive()
     }
 }
+
+final class ClientHandshakeErrorHandler: ChannelInboundHandler, RemovableChannelHandler {
+    typealias InboundIn = Any
+
+    var handshakeDone = false
+    private let connectGuard: ClientHelloGuard
+
+    init(connectGuard: ClientHelloGuard) {
+        self.connectGuard = connectGuard
+    }
+
+    func errorCaught(context: ChannelHandlerContext, error: Error) {
+        guard TLSInterceptor.isTLSError(error) else {
+            context.fireErrorCaught(error)
+            return
+        }
+        if !handshakeDone {
+            let described = TLSFailureDescription.client(error)
+            connectGuard.fail(described.reason, described.message)
+        }
+        context.close(promise: nil)
+    }
+}

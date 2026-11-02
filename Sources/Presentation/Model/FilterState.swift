@@ -21,6 +21,7 @@ public enum SidebarScope: Hashable, Sendable, Codable {
 
 public enum FilterToken: Hashable, Sendable, Identifiable, Codable {
     case scheme(FlowScheme)
+    case httpProtocol(HTTPProtocol)
     case content(ContentKind)
     case status(StatusFilter)
     case pipeline(PipelineFilter)
@@ -29,12 +30,13 @@ public enum FilterToken: Hashable, Sendable, Identifiable, Codable {
     public var id: Self { self }
 
     enum Category: Hashable {
-        case scheme, content, status, pipeline, scope
+        case scheme, httpProtocol, content, status, pipeline, scope
     }
 
     var category: Category {
         switch self {
         case .scheme: .scheme
+        case .httpProtocol: .httpProtocol
         case .content: .content
         case .status: .status
         case .pipeline: .pipeline
@@ -45,6 +47,7 @@ public enum FilterToken: Hashable, Sendable, Identifiable, Codable {
     public var label: String {
         switch self {
         case .scheme(let scheme): scheme == .http ? "HTTP" : (scheme == .https ? "HTTPS" : "WS")
+        case .httpProtocol(let version): version.rawValue
         case .content(.json): "JSON"
         case .content(.form): "Form"
         case .content(.image): "Ảnh"
@@ -69,6 +72,7 @@ public enum FilterToken: Hashable, Sendable, Identifiable, Codable {
         switch self {
         case .scheme(.websocket): record.isWebSocket
         case .scheme(let scheme): record.scheme == scheme
+        case .httpProtocol(let version): record.httpProtocol == version
         case .content(let kind): record.contentKind == kind
         case .status(.s2xx): record.statusClass == .success
         case .status(.s3xx): record.statusClass == .redirect

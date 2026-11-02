@@ -12,6 +12,7 @@ final class TLSInterceptor: Sendable {
 
     private let patternList: OSAllocatedUnfairLock<HostPatternList>
     let upstreamContext: NIOSSLContext
+    let upstreamContextALPN: NIOSSLContext
     let customRoots: [Certificate]?
     private let certificates: any LeafCertificateProvider
     private let serverContexts = OSAllocatedUnfairLock(initialState: LRUCache<String, NIOSSLContext>(capacity: contextCacheCapacity))
@@ -28,6 +29,9 @@ final class TLSInterceptor: Sendable {
             customRoots = nil
         }
         upstreamContext = try NIOSSLContext(configuration: client)
+        var alpnClient = client
+        alpnClient.applicationProtocols = ["h2", "http/1.1"]
+        upstreamContextALPN = try NIOSSLContext(configuration: alpnClient)
     }
 
     var patterns: HostPatternList {
@@ -54,7 +58,7 @@ final class TLSInterceptor: Sendable {
             certificateChain: try leaf.certificateChainDER.map { .certificate(try NIOSSLCertificate(bytes: Array($0), format: .der)) },
             privateKey: .privateKey(try NIOSSLPrivateKey(bytes: Array(leaf.privateKeyDER), format: .der))
         )
-        server.applicationProtocols = ["http/1.1"]
+        server.applicationProtocols = ["h2", "http/1.1"]
         let created = try NIOSSLContext(configuration: server)
         return serverContexts.withLock { cache in
             if let existing = cache.value(for: key) {

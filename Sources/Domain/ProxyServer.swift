@@ -9,6 +9,7 @@ public protocol ProxyServer: Sendable {
     var breakpointHits: AsyncStream<BreakpointHit> { get }
     func resolveBreakpoint(_ id: UUID, _ decision: BreakpointDecision) async
     var webSocketMessages: AsyncStream<(flowID: UUID, message: WebSocketMessage)> { get }
+    func updateNetworkSettings(_ settings: NetworkSettings) async
 }
 
 extension ProxyServer {
@@ -24,4 +25,6 @@ extension ProxyServer {
     public var webSocketMessages: AsyncStream<(flowID: UUID, message: WebSocketMessage)> {
         AsyncStream { $0.finish() }
     }
+
+    public func updateNetworkSettings(_ settings: NetworkSettings) async {}
 }

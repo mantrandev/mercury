@@ -6,9 +6,13 @@ public struct WorkspaceCommands: Commands {
     @Environment(\.openWindow) private var openWindow
     @AppStorage(RecentSessions.key) private var recentText = ""
     private let compose: ComposeModel?
+    private let network: NetworkModel?
+    private let devices: DevicesModel?
 
-    public init(compose: ComposeModel? = nil) {
+    public init(compose: ComposeModel? = nil, network: NetworkModel? = nil, devices: DevicesModel? = nil) {
         self.compose = compose
+        self.network = network
+        self.devices = devices
     }
 
     private func open(_ url: URL) {
@@ -72,6 +76,17 @@ public struct WorkspaceCommands: Commands {
             Button("Compose…") { openWindow(id: ComposeWindow.windowID) }
                 .disabled(compose == nil)
             Button("So sánh…") { openWindow(id: CompareWindow.windowID) }
+            Divider()
+            Button("Thiết bị…") { openWindow(id: DevicesWindow.windowID) }
+                .disabled(devices == nil)
+            Divider()
+            ForEach(NetworkTab.allCases) { tab in
+                Button(tab.title + "…") {
+                    network?.tab = tab
+                    openWindow(id: NetworkWindow.windowID)
+                }
+                .disabled(network == nil)
+            }
         }
         CommandMenu("Flow") {
             Group {

@@ -19,6 +19,7 @@ enum FailureMessage {
         "upstream_cert_self_signed", "upstream_cert_unknown_ca", "upstream_cert_invalid", "upstream_tls_failed",
         "blocked_by_rule", "map_local_file_missing", "map_local_outside_directory", "no_tls_context",
         "aborted_by_breakpoint", "map_remote_loop", "body_too_large", "unexpected_upgrade",
+        "external_proxy_unreachable", "external_proxy_auth_failed", "external_proxy_refused",
     ]
 
     static let proxyStopped = "proxy đã dừng (proxy_stopped)"
@@ -75,6 +76,13 @@ enum FailureMessage {
     static func upstream(_ error: Error) -> String {
         if let tls = error as? UpstreamTLSFailure {
             return tls.summary
+        }
+        if let proxy = error as? ExternalProxyError {
+            switch proxy.kind {
+            case .unreachable: return "không kết nối được proxy ngoài: \(proxy.detail) (external_proxy_unreachable)"
+            case .authFailed: return "proxy ngoài từ chối xác thực: \(proxy.detail) (external_proxy_auth_failed)"
+            case .refused: return "proxy ngoài từ chối kết nối: \(proxy.detail) (external_proxy_refused)"
+            }
         }
         if case ChannelError.connectTimeout = error {
             return "kết nối upstream quá hạn (connect_timeout)"

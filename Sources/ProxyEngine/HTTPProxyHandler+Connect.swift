@@ -2,6 +2,7 @@ import Domain
 import Foundation
 import NIOCore
 import NIOHTTP1
+import NIOHTTP2
 import NIOPosix
 import NIOSSL
 import NIOTLS
@@ -17,7 +18,7 @@ extension HTTPProxyHandler {
 
     func handleConnect(_ exchange: Exchange, context: ChannelHandlerContext) {
         let uri = exchange.request.head.uri
-        exchange.stages.append(PipelineStage(kind: .detectProtocol, outcome: .passed, detail: "CONNECT"))
+        exchange.stages.append(PipelineStage(kind: .detectProtocol, outcome: .passed, detail: socksMode ? "SOCKS5 CONNECT" : "CONNECT"))
         if let userInfoEnd = uri.lastIndex(of: "@") {
             exchange.rawURL = String(uri[uri.index(after: userInfoEnd)...])
             exchange.url = ProxyTarget.displayURL(for: "https://\(exchange.rawURL)")
@@ -67,6 +68,9 @@ extension HTTPProxyHandler {
             }
             events.yield(.started(exchange.flow(connectionID: connectionID, response: nil, reason: .tunneledNotInSSLList, completed: false)))
         }
+        let condition = network.snapshot.condition(hostURLs: hostURLs)
+        applyUploadThrottle(condition?.profile, exchange: exchange, host: target.host, context: context)
+        exchange.networkProfile = condition?.profile
         openUpstream(exchange, host: target.host, port: target.port, interception: interception, context: context)
     }
 
@@ -78,11 +82,18 @@ extension HTTPProxyHandler {
         context: ChannelHandlerContext
     ) {
         let tunnelStart = ContinuousClock.now
-        ClientBootstrap(group: context.eventLoop)
-            .channelOption(.allowRemoteHalfClosure, value: interception == nil)
-            .channelOption(.autoRead, value: false)
-            .connectTimeout(timeouts.connect)
-            .connect(host: host, port: port)
+        UpstreamConnector.connect(
+            host: host,
+            port: port,
+            policy: network.snapshot,
+            options: UpstreamConnector.Options(
+                connectTimeout: timeouts.connect,
+                halfClosure: interception == nil,
+                autoRead: false,
+                profile: exchange.networkProfile
+            ),
+            on: context.eventLoop
+        )
             .assumeIsolated()
             .whenComplete { result in
                 switch result {
@@ -130,8 +141,7 @@ extension HTTPProxyHandler {
     }
 
     private func establishTunnel(_ exchange: Exchange, peer: Channel, since tunnelStart: ContinuousClock.Instant, context: ChannelHandlerContext) {
-        context.write(wrapOutboundOut(.head(Self.connectEstablished)), promise: nil)
-        context.writeAndFlush(wrapOutboundOut(.end(nil))).assumeIsolated().whenComplete { result in
+        writeConnectEstablished(context: context).assumeIsolated().whenComplete { result in
             guard case .success = result else {
                 peer.close(promise: nil)
                 self.emitCancelledTunnel(exchange, since: tunnelStart)
@@ -160,7 +170,7 @@ extension HTTPProxyHandler {
             exchange.stages.append(PipelineStage(
                 kind: .tunnel,
                 outcome: stopped ? .failed : .passed,
-                detail: "\(recorder.bytesFromClient)B up, \(recorder.bytesFromUpstream)B down",
+                detail: "\(recorder.bytesFromClient)B up, \(recorder.bytesFromUpstream)B down" + exchange.networkNote,
                 duration: ContinuousClock.now - tunnelStart
             ))
             Self.connectLogger.notice("tunnel \(exchange.rawURL, privacy: .public) closed")
@@ -184,8 +194,7 @@ extension HTTPProxyHandler {
         patterns: HostPatternList,
         context: ChannelHandlerContext
     ) {
-        context.write(wrapOutboundOut(.head(Self.connectEstablished)), promise: nil)
-        context.writeAndFlush(wrapOutboundOut(.end(nil))).assumeIsolated().whenComplete { result in
+        writeConnectEstablished(context: context).assumeIsolated().whenComplete { result in
             guard case .success = result else {
                 peer.close(promise: nil)
                 self.emitCancelledTunnel(exchange, since: nil)
@@ -290,55 +299,91 @@ extension HTTPProxyHandler {
             }
             do {
                 let serverContext = try result.get()
-                try Self.addUpstreamHandlers(
-                    to: peer.pipeline.syncOperations,
-                    readTimeout: self.timeouts.read,
-                    maxBodyBytes: self.maxBodyBytes,
-                    tls: UpstreamTLSParameters(
-                        context: interceptor.upstreamContext,
-                        serverName: serverName,
-                        customRoots: interceptor.customRoots
-                    ),
-                    keepAlive: true
-                )
-                try peer.syncOptions?.setOption(.autoRead, value: true)
-                peer.read()
-                let upstream = UpstreamConnection(
-                    channel: peer,
-                    handler: try peer.pipeline.syncOperations.handler(type: UpstreamResponseHandler.self)
-                )
-                let origin = InterceptedOrigin(
-                    connectHost: host,
+                let network = self.network
+                let connectTimeout = self.timeouts.connect
+                let profile = exchange.networkProfile
+                let eventLoop = channel.eventLoop
+                let shared = SharedUpstream(
+                    host: host,
                     port: port,
                     serverName: serverName,
-                    stages: exchange.stages,
-                    upstreamTLS: interceptor.upstreamContext,
+                    tls: interceptor.upstreamContextALPN,
                     customRoots: interceptor.customRoots,
-                    connectGuard: connectGuard,
-                    helloTimer: timer
-                )
+                    readTimeout: self.timeouts.read,
+                    eventLoop: channel.eventLoop
+                ) {
+                    UpstreamConnector.connect(
+                        host: host,
+                        port: port,
+                        policy: network.snapshot,
+                        options: UpstreamConnector.Options(connectTimeout: connectTimeout, profile: profile),
+                        on: eventLoop
+                    )
+                }
+                shared.seed(peer)
+                channel.closeFuture.assumeIsolated().whenComplete { _ in
+                    shared.closeAll()
+                }
+                let tlsStart = ContinuousClock.now
+                let stagesBeforeTLS = exchange.stages
                 let pipeline = channel.pipeline.syncOperations
+                let handshakeErrors = ClientHandshakeErrorHandler(connectGuard: connectGuard)
                 try pipeline.addHandler(NIOSSLServerHandler(context: serverContext))
-                try Self.addHTTPServerHandlers(
-                    to: pipeline,
-                    makeHandler: { eofReader in
-                        HTTPProxyHandler(
-                            events: self.events,
-                            rules: self.rules,
-                            mapRemoteTLS: self.mapRemoteTLS,
-                            breakpoints: self.breakpoints,
-                            maxBodyBytes: self.maxBodyBytes,
-                            timeouts: self.timeouts,
-                            lifecycle: self.lifecycle,
-                            eofReader: eofReader,
-                            mode: .intercepted(origin),
-                            connectionID: self.connectionID,
-                            persistentUpstream: upstream,
-                            client: self.client
-                        )
-                    },
-                    maxBodyBytes: self.maxBodyBytes
-                )
+                try pipeline.addHandler(ApplicationProtocolNegotiationHandler { alpn, channel in
+                    handshakeErrors.handshakeDone = true
+                    connectGuard.succeed()
+                    let negotiated: String? = if case .negotiated(let token) = alpn { token } else { nil }
+                    let tlsStage = PipelineStage(
+                        kind: .tlsIntercept,
+                        outcome: .passed,
+                        detail: "leaf for \(serverName), ALPN \(negotiated ?? "none")",
+                        duration: ContinuousClock.now - tlsStart
+                    )
+                    let origin = InterceptedOrigin(
+                        connectHost: host,
+                        port: port,
+                        serverName: serverName,
+                        stages: stagesBeforeTLS,
+                        upstreamTLS: interceptor.upstreamContext,
+                        customRoots: interceptor.customRoots,
+                        connectGuard: connectGuard,
+                        helloTimer: timer,
+                        shared: shared
+                    )
+                    return channel.eventLoop.makeCompletedFuture {
+                        let pipeline = channel.pipeline.syncOperations
+                        pipeline.removeHandler(connectGuard, promise: nil)
+                        pipeline.removeHandler(timer, promise: nil)
+                        pipeline.removeHandler(handshakeErrors, promise: nil)
+                        if negotiated == "h2" {
+                            let template = NIOLoopBound((handler: self, origin: origin, tlsStage: tlsStage), eventLoop: channel.eventLoop)
+                            _ = try pipeline.configureHTTP2Pipeline(
+                                mode: .server,
+                                connectionConfiguration: .init(),
+                                streamConfiguration: .init()
+                            ) { stream in
+                                stream.eventLoop.makeCompletedFuture {
+                                    let value = template.value
+                                    try stream.pipeline.syncOperations.addHandler(HTTP2FramePayloadToHTTP1ServerCodec())
+                                    try stream.pipeline.syncOperations.addHandler(value.handler.makeInterceptedHandler(
+                                        origin: value.origin,
+                                        tlsStage: value.tlsStage,
+                                        eofReader: nil
+                                    ))
+                                }
+                            }
+                        } else {
+                            try Self.addHTTPServerHandlers(
+                                to: pipeline,
+                                makeHandler: { eofReader in
+                                    self.makeInterceptedHandler(origin: origin, tlsStage: tlsStage, eofReader: eofReader)
+                                },
+                                maxBodyBytes: self.maxBodyBytes
+                            )
+                        }
+                    }
+                })
+                try pipeline.addHandler(handshakeErrors)
                 Self.connectLogger.notice("intercepting TLS for \(serverName, privacy: .public)")
                 ready.succeed()
             } catch {
@@ -348,6 +393,24 @@ extension HTTPProxyHandler {
             }
         }
         return ready.futureResult
+    }
+
+    func makeInterceptedHandler(origin: InterceptedOrigin, tlsStage: PipelineStage, eofReader: ClientEOFReader?) -> HTTPProxyHandler {
+        HTTPProxyHandler(
+            events: events,
+            rules: rules,
+            network: network,
+            mapRemoteTLS: mapRemoteTLS,
+            breakpoints: breakpoints,
+            maxBodyBytes: maxBodyBytes,
+            timeouts: timeouts,
+            lifecycle: lifecycle,
+            eofReader: eofReader,
+            mode: .intercepted(origin),
+            connectionID: connectionID,
+            tlsStage: tlsStage,
+            client: client
+        )
     }
 
     private func emitCancelledTunnel(_ exchange: Exchange, since tunnelStart: ContinuousClock.Instant?) {

@@ -120,7 +120,7 @@ struct SemanticsTests {
         model.ingest([.completed(flow("/a", shared: true)), .completed(flow("/b", shared: false)), .completed(flow("/c", shared: true)), .completed(flow("/d", shared: true))])
         let records = model.store.records
         #expect(model.connectionSummary(for: records[0]) == ConnectionSummary(flowCount: 3, firstNumber: records[0].number))
-        #expect(model.connectionSummary(for: records[3]) == ConnectionSummary(flowCount: 3, firstNumber: records[0].number))
+        #expect(model.connectionSummary(for: records[3]) == ConnectionSummary(flowCount: 3, firstNumber: records[0].number, position: 3))
         #expect(model.connectionSummary(for: records[1]).flowCount == 1)
     }
 }

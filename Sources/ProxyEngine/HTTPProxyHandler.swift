@@ -29,16 +29,45 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         let customRoots: [Certificate]?
         let connectGuard: ClientHelloGuard
         let helloTimer: IdleStateHandler
+        let shared: SharedUpstream
     }
 
     struct UpstreamConnection {
         let channel: Channel
         let handler: UpstreamResponseHandler
+        var isHTTP2 = false
+    }
+
+    struct ReverseProxyTarget: Sendable {
+        let scheme: String
+        let host: String
+        let port: Int
+        let basePath: String
+        let preserveHostHeader: Bool
+
+        var authority: String {
+            let hostForURL = host.contains(":") ? "[\(host)]" : host
+            let defaultPort = scheme == "https" ? 443 : 80
+            return port == defaultPort ? hostForURL : "\(hostForURL):\(port)"
+        }
+
+        init?(_ rule: ReverseProxyRule) {
+            guard let url = URL(string: rule.target), let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+                  let host = url.host, !host.isEmpty
+            else { return nil }
+            self.scheme = scheme
+            self.host = host
+            port = url.port ?? (scheme == "https" ? 443 : 80)
+            let path = url.path(percentEncoded: true)
+            basePath = path.hasSuffix("/") ? String(path.dropLast()) : path
+            preserveHostHeader = rule.preserveHostHeader
+        }
     }
 
     enum Mode {
         case forwardProxy(TLSInterceptor?)
         case intercepted(InterceptedOrigin)
+        case reverse(ReverseProxyTarget)
     }
 
     final class Exchange {
@@ -53,6 +82,14 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         var appliedRules: [AppliedRule] = []
         var webSocketMessages: [WebSocketMessage] = []
         var tunnelRuleNote: PipelineStage?
+        var networkNote = ""
+        var networkProfile: NetworkProfile?
+        var isHTTP2: Bool {
+            request.head.version.major == 2
+        }
+        var clientKeepAlive: Bool {
+            isHTTP2 || request.head.isKeepAlive
+        }
         var isWebSocket: Bool {
             request.head.method == .GET
                 && request.head.headers[canonicalForm: "upgrade"].contains { $0.lowercased() == "websocket" }
@@ -91,7 +128,8 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
                     method: request.head.method.rawValue,
                     url: url,
                     headers: redactHostUserInfo ? HTTPProxyHandler.redactingUserInfo(request.head.headers) : HTTPProxyHandler.domainHeaders(request.head.headers),
-                    rawURL: rawURL
+                    rawURL: rawURL,
+                    httpVersion: isHTTP2 ? "HTTP/2" : "HTTP/\(request.head.version.major).\(request.head.version.minor)"
                 ),
                 response: response.map {
                     Domain.HTTPResponseHead(statusCode: Int($0.status.code), headers: HTTPProxyHandler.domainHeaders($0.headers))
@@ -122,7 +160,10 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
 
     let events: FlowSink
     let rules: RuleEngine
+    let network: NetworkPolicy
+    let socksMode: Bool
     let mapRemoteTLS: NIOSSLContext?
+    private var uploadThrottled = false
     let breakpoints: BreakpointCenter
     var pendingBreakpoint: UUID?
     let maxBodyBytes: Int
@@ -132,7 +173,6 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
     private let tlsStart = ContinuousClock.now
     private var tlsStage: PipelineStage?
     private var upstream: Channel?
-    private var persistentUpstream: UpstreamConnection?
     private var inbound: RequestBodyPipe?
     private var pendingClientRead = false
     private var storedContext: ChannelHandlerContext?
@@ -149,6 +189,7 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
     init(
         events: FlowSink,
         rules: RuleEngine,
+        network: NetworkPolicy,
         mapRemoteTLS: NIOSSLContext?,
         breakpoints: BreakpointCenter,
         maxBodyBytes: Int,
@@ -157,18 +198,21 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         eofReader: ClientEOFReader?,
         mode: Mode,
         connectionID: UUID = UUID(),
-        persistentUpstream: UpstreamConnection? = nil,
+        tlsStage: PipelineStage? = nil,
         clientResolver: ClientAppResolver? = nil,
-        client: ClientApp? = nil
+        client: ClientApp? = nil,
+        socksMode: Bool = false
     ) {
+        self.socksMode = socksMode
         self.clientResolver = clientResolver
         self.client = client
         self.clientResolved = clientResolver == nil
         self.mode = mode
-        self.persistentUpstream = persistentUpstream
+        self.tlsStage = tlsStage
         self.connectionID = connectionID
         self.events = events
         self.rules = rules
+        self.network = network
         self.mapRemoteTLS = mapRemoteTLS
         self.breakpoints = breakpoints
         self.maxBodyBytes = maxBodyBytes
@@ -247,24 +291,35 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
             eofReader?.requestStarted()
             let pipe = RequestBodyPipe()
             inbound = pipe
-            let request = NIOHTTPServerRequestFull(head: head, body: nil)
-            guard clientResolved || clientLookup == nil else {
-                clientLookup?.assumeIsolated().whenComplete { result in
-                    self.client = (try? result.get()) ?? nil
-                    self.clientResolved = true
-                    self.handle(request, pipe: pipe, context: context)
-                }
-                return
-            }
-            clientResolved = true
-            handle(request, pipe: pipe, context: context)
+            start(head, pipe: pipe, context: context)
         case .body(let body):
             inbound?.receive(body: body)
-        case .end:
-            inbound?.receiveEnd()
+        case .end(let trailers):
+            inbound?.receiveEnd(trailers: trailers)
             inbound = nil
             resumeClientReads()
         }
+    }
+
+    private func start(_ head: NIOHTTP1.HTTPRequestHead, pipe: RequestBodyPipe, context: ChannelHandlerContext) {
+        let request = NIOHTTPServerRequestFull(head: head, body: nil)
+        guard clientResolved || clientLookup == nil else {
+            clientLookup?.assumeIsolated().whenComplete { result in
+                self.client = (try? result.get()) ?? nil
+                self.clientResolved = true
+                self.handle(request, pipe: pipe, context: context)
+            }
+            return
+        }
+        clientResolved = true
+        handle(request, pipe: pipe, context: context)
+    }
+
+    func beginSocksConnect(_ head: NIOHTTP1.HTTPRequestHead) {
+        guard let storedContext else { return }
+        let pipe = RequestBodyPipe()
+        pipe.receiveEnd()
+        start(head, pipe: pipe, context: storedContext)
     }
 
     private func handle(_ request: NIOHTTPServerRequestFull, pipe: RequestBodyPipe, context: ChannelHandlerContext) {
@@ -272,6 +327,10 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         let exchange = Exchange(request: request, stages: [accept], client: client, bodyPipe: pipe)
         if case .intercepted(let origin) = mode {
             handleIntercepted(exchange, origin: origin, context: context)
+            return
+        }
+        if case .reverse(let target) = mode {
+            handleReverse(exchange, target: target, context: context)
             return
         }
         if request.head.method == .CONNECT {
@@ -296,7 +355,16 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
             events.yield(.started(exchange.flow(connectionID: connectionID, response: nil, reason: .plainHTTP, completed: false)))
         }
         Self.logger.info("\(request.head.method.rawValue, privacy: .public) \(exchange.rawURL, privacy: .public)")
-        runInterceptors(exchange, snapshot: snapshot, target: target, scheme: "http", route: UpstreamRoute(tls: nil, reusePersistent: false), context: context)
+        let condition = network.snapshot.condition(url: exchange.rawURL, method: request.head.method.rawValue)
+        applyUploadThrottle(condition?.profile, exchange: exchange, host: target.host, context: context)
+        runInterceptors(
+            exchange,
+            snapshot: snapshot,
+            target: target,
+            scheme: "http",
+            route: UpstreamRoute(tls: nil, reusePersistent: false, profile: condition?.profile),
+            context: context
+        )
     }
 
     func channelInactive(context: ChannelHandlerContext) {
@@ -306,8 +374,6 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         }
         upstream?.close(promise: nil)
         upstream = nil
-        persistentUpstream?.channel.close(promise: nil)
-        persistentUpstream = nil
         context.fireChannelInactive()
     }
 
@@ -365,10 +431,12 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
     struct UpstreamRoute {
         let tls: UpstreamTLSParameters?
         let reusePersistent: Bool
+        var shared: SharedUpstream?
+        var profile: NetworkProfile?
     }
 
     func forward(_ exchange: Exchange, to target: ProxyTarget, route: UpstreamRoute, context: ChannelHandlerContext) {
-        let route = exchange.isWebSocket ? UpstreamRoute(tls: route.tls, reusePersistent: false) : route
+        let route = exchange.isWebSocket ? UpstreamRoute(tls: route.tls, reusePersistent: false, profile: route.profile) : route
         var head = Self.upstreamHead(for: exchange.request, target: target, keepAlive: route.reusePersistent || exchange.isWebSocket)
         if exchange.isWebSocket {
             head.headers.replaceOrAdd(name: "connection", value: "Upgrade")
@@ -409,11 +477,12 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
                     return
                 }
                 self.upstream = connection.channel
-                if route.reusePersistent {
-                    self.persistentUpstream = connection
-                }
                 connection.handler.expect(relay)
                 let channel = connection.channel
+                var head = head
+                if connection.isHTTP2, exchange.request.head.headers[canonicalForm: "te"].contains(where: { $0.lowercased() == "trailers" }) {
+                    head.headers.add(name: "te", value: "trailers")
+                }
                 channel.write(HTTPClientRequestPart.head(head), promise: nil)
                 if exchange.bodyBuffered {
                     if let body = exchange.request.body, body.readableBytes > 0 {
@@ -434,9 +503,10 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
 
     func retryOrFinish(_ relay: ResponseRelay, error: Error, context: ChannelHandlerContext) {
         let exchange = relay.exchange
-        persistentUpstream?.channel.close(promise: nil)
-        persistentUpstream = nil
-        if relay.attempt == 0, relay.reused, error is UpstreamResponseHandler.ClosedBeforeResponse,
+        if SharedUpstream.isRetryable(error) {
+            relay.route.shared?.markBroken()
+        }
+        if relay.attempt == 0, relay.reused, SharedUpstream.isRetryable(error),
            clientActive, !lifecycle.isStopping, Self.isIdempotent(exchange.request.head.method),
            exchange.bodyBuffered || exchange.bodyPipe.isReplayable {
             Self.logger.notice("reused upstream closed, retrying \(exchange.rawURL, privacy: .public) once")
@@ -450,10 +520,6 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         upstream = nil
     }
 
-    func dropPersistentUpstream() {
-        persistentUpstream?.channel.close(promise: nil)
-        persistentUpstream = nil
-    }
 
     func finishUpstream(
         _ result: Result<NIOHTTPClientResponseFull, Error>,
@@ -513,7 +579,7 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
             return
         }
         let request = exchange.request
-        let keepAlive = request.head.isKeepAlive
+        let keepAlive = exchange.clientKeepAlive
         let bodyBytes = response.body?.readableBytes ?? 0
         var headers = response.head.headers
         Self.removeHopByHop(from: &headers)
@@ -569,6 +635,15 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         context: ChannelHandlerContext
     ) {
         exchange.bodyPipe.discard()
+        if socksMode, exchange.request.head.method == .CONNECT {
+            let reply = Self.socksReply(code: Self.socksCode(for: status))
+            context.writeAndFlush(NIOAny(reply)).assumeIsolated().whenComplete { _ in
+                context.close(promise: nil)
+            }
+            Self.logger.notice("SOCKS CONNECT \(exchange.rawURL, privacy: .public) failed: \(message, privacy: .public)")
+            complete(exchange.flow(connectionID: connectionID, response: nil, reason: reason, failure: message))
+            return
+        }
         Self.logger.notice("\(exchange.request.head.method.rawValue, privacy: .public) \(exchange.rawURL, privacy: .public) \(status.code): \(message, privacy: .public)")
         let body = exchange.request.head.method == .HEAD ? ByteBuffer() : ByteBuffer(string: "proxy_woman: \(message)\n")
         let head = NIOHTTP1.HTTPResponseHead(
@@ -577,8 +652,7 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
             headers: HTTPHeaders([
                 ("content-type", "text/plain; charset=utf-8"),
                 ("content-length", String(body.readableBytes)),
-                ("connection", "close"),
-            ])
+            ] + (exchange.isHTTP2 ? [] : [("connection", "close")]))
         )
         context.write(wrapOutboundOut(.head(head)), promise: nil)
         if body.readableBytes > 0 {
@@ -683,7 +757,8 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         let target = ProxyTarget(host: origin.connectHost, port: origin.port, authority: authority, originForm: originForm)
         let route = UpstreamRoute(
             tls: UpstreamTLSParameters(context: origin.upstreamTLS, serverName: origin.serverName, customRoots: origin.customRoots),
-            reusePersistent: true
+            reusePersistent: true,
+            shared: origin.shared
         )
         runInterceptors(exchange, snapshot: snapshot, target: target, scheme: "https", route: route, context: context)
     }
@@ -696,22 +771,25 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         context: ChannelHandlerContext,
         then: @escaping (Result<(connection: UpstreamConnection, reused: Bool), Error>) -> Void
     ) {
-        if route.reusePersistent, !forceNew, let existing = persistentUpstream, existing.channel.isActive, existing.handler.isReusable {
-            then(.success((existing, true)))
+        if let shared = route.shared, !webSocket {
+            shared.acquire(forceNew: forceNew, then: then)
             return
-        }
-        if route.reusePersistent {
-            persistentUpstream?.channel.close(promise: nil)
-            persistentUpstream = nil
         }
         let readTimeout = timeouts.read
         let maxBodyBytes = maxBodyBytes
         let tls = route.tls
         let keepAlive = route.reusePersistent
-        ClientBootstrap(group: context.eventLoop)
-            .connectTimeout(timeouts.connect)
-            .channelInitializer { channel in
-                channel.eventLoop.makeCompletedFuture {
+        UpstreamConnector.connect(
+            host: target.host,
+            port: target.port,
+            policy: network.snapshot,
+            options: UpstreamConnector.Options(connectTimeout: timeouts.connect, profile: route.profile),
+            on: context.eventLoop
+        )
+        .assumeIsolated()
+        .whenComplete { result in
+            then(result.flatMap { channel in
+                Result {
                     try Self.addUpstreamHandlers(
                         to: channel.pipeline.syncOperations,
                         readTimeout: readTimeout,
@@ -720,29 +798,102 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
                         keepAlive: keepAlive,
                         webSocket: webSocket
                     )
+                    return (
+                        UpstreamConnection(
+                            channel: channel,
+                            handler: try channel.pipeline.syncOperations.handler(type: UpstreamResponseHandler.self)
+                        ),
+                        false
+                    )
                 }
-            }
-            .connect(host: target.host, port: target.port)
-            .assumeIsolated()
-            .whenComplete { result in
-                then(result.flatMap { channel in
-                    Result {
-                        (
-                            UpstreamConnection(
-                                channel: channel,
-                                handler: try channel.pipeline.syncOperations.handler(type: UpstreamResponseHandler.self)
-                            ),
-                            false
-                        )
-                    }
-                })
-            }
+            })
+        }
     }
 
     struct UpstreamTLSParameters: Sendable {
         let context: NIOSSLContext
         let serverName: String
         let customRoots: [Certificate]?
+    }
+
+    func applyUploadThrottle(_ profile: NetworkProfile?, exchange: Exchange, host: String, context: ChannelHandlerContext) {
+        let policy = network.snapshot
+        var notes: [String] = []
+        if let profile {
+            notes.append("mạng \(profile.name)")
+            if !uploadThrottled {
+                uploadThrottled = true
+                try? context.pipeline.syncOperations.addHandler(ThrottleHandler(profile: profile, upload: true), position: .first)
+            }
+        }
+        if let address = policy.address(for: host) {
+            notes.append("DNS \(host) → \(address)")
+        }
+        if let proxy = policy.externalProxy(for: host) {
+            notes.append("qua proxy ngoài \(proxy.kind.rawValue)://\(proxy.host):\(proxy.port)")
+        }
+        exchange.networkNote = notes.isEmpty ? "" : " · " + notes.joined(separator: " · ")
+    }
+
+    static func socksReply(code: UInt8) -> ByteBuffer {
+        ByteBuffer(bytes: [0x05, code, 0x00, 0x01, 0, 0, 0, 0, 0, 0])
+    }
+
+    static func socksCode(for status: HTTPResponseStatus) -> UInt8 {
+        switch status.code {
+        case 403, 451: 0x02
+        case 504: 0x06
+        case 400: 0x01
+        default: 0x05
+        }
+    }
+
+    func writeConnectEstablished(context: ChannelHandlerContext) -> EventLoopFuture<Void> {
+        if socksMode {
+            return context.writeAndFlush(NIOAny(Self.socksReply(code: 0x00)))
+        }
+        context.write(wrapOutboundOut(.head(Self.connectEstablished)), promise: nil)
+        return context.writeAndFlush(wrapOutboundOut(.end(nil)))
+    }
+
+    private func handleReverse(_ exchange: Exchange, target reverse: ReverseProxyTarget, context: ChannelHandlerContext) {
+        let request = exchange.request
+        let uri = request.head.uri
+        guard uri.hasPrefix("/"), let originForm = ProxyTarget.originForm(Substring(reverse.basePath + uri)) else {
+            exchange.stages.append(PipelineStage(kind: .detectProtocol, outcome: .failed, detail: FailureMessage.notOriginFormInsideTLS))
+            events.yield(.started(exchange.flow(connectionID: connectionID, response: nil, reason: .badRequest, completed: false)))
+            fail(exchange, status: .badRequest, reason: .badRequest, message: FailureMessage.notOriginFormInsideTLS, context: context)
+            return
+        }
+        exchange.rawURL = "\(reverse.scheme)://\(reverse.authority)\(originForm)"
+        exchange.url = ProxyTarget.displayURL(for: exchange.rawURL)
+        exchange.stages.append(PipelineStage(kind: .detectProtocol, outcome: .passed, detail: "reverse proxy → \(reverse.scheme)://\(reverse.authority)"))
+        let snapshot = rules.snapshot
+        if !snapshot.allows(url: exchange.rawURL, method: request.head.method.rawValue) {
+            events.suppress(exchange.id)
+        }
+        if !exchange.isWebSocket {
+            events.yield(.started(exchange.flow(connectionID: connectionID, response: nil, reason: .plainHTTP, completed: false)))
+        }
+        let condition = network.snapshot.condition(url: exchange.rawURL, method: request.head.method.rawValue)
+        applyUploadThrottle(condition?.profile, exchange: exchange, host: reverse.host, context: context)
+        let authority = reverse.preserveHostHeader ? (request.head.headers.first(name: "host") ?? reverse.authority) : reverse.authority
+        var tls: UpstreamTLSParameters?
+        if reverse.scheme == "https" {
+            guard let mapRemoteTLS else {
+                fail(exchange, status: .badGateway, reason: .upstreamTLSFailed, message: FailureMessage.noTLSContext, context: context)
+                return
+            }
+            tls = UpstreamTLSParameters(context: mapRemoteTLS, serverName: reverse.host, customRoots: nil)
+        }
+        runInterceptors(
+            exchange,
+            snapshot: snapshot,
+            target: ProxyTarget(host: reverse.host, port: reverse.port, authority: authority, originForm: originForm),
+            scheme: reverse.scheme,
+            route: UpstreamRoute(tls: tls, reusePersistent: false, profile: condition?.profile),
+            context: context
+        )
     }
 
     static func addUpstreamHandlers(

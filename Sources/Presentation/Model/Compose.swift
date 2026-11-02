@@ -292,8 +292,8 @@ final class ComposeSessionDelegate: NSObject, URLSessionTaskDelegate, Sendable {
 @MainActor
 public final class ComposeModel {
     public var draft = ComposeDraft()
-    public private(set) var history: [ComposeHistoryEntry] = []
-    public private(set) var activeEntry: UUID?
+    public internal(set) var history: [ComposeHistoryEntry] = []
+    public internal(set) var activeEntry: UUID?
     public var error: String?
     public private(set) var note: String?
     @ObservationIgnored public var endpoint: () -> ComposeEndpoint? = { nil }

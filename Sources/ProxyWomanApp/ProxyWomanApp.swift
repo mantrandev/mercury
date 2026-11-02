@@ -17,6 +17,8 @@ struct ProxyWomanApp: App {
     @State private var rules: RulesModel
     @State private var compose: ComposeModel
     @State private var compare: CompareModel
+    @State private var network: NetworkModel
+    @State private var devices: DevicesModel
 
     init() {
         let model = WorkspaceModel()
@@ -46,8 +48,11 @@ struct ProxyWomanApp: App {
         model.compare = compare
         _compare = State(initialValue: compare)
         let port = Self.listenPort()
+        let liveServer = LiveServer()
         model.start(patterns: patterns, host: "127.0.0.1", port: port) { patterns in
-            NIOProxyServer(sslProxying: authority.map { SSLProxyingConfiguration(hostPatterns: patterns, certificates: $0) })
+            let server = NIOProxyServer(sslProxying: authority.map { SSLProxyingConfiguration(hostPatterns: patterns, certificates: $0) })
+            liveServer.server = server
+            return server
         }
         let systemProxy = SystemProxyModel(
             controller: NetworkSetupController(),
@@ -70,6 +75,26 @@ struct ProxyWomanApp: App {
         )
         model.rulesModel = rules
         Task { await model.updateRules(initialRules) }
+        let networkStore = NetworkSettingsStore(url: NetworkSettingsStore.defaultURL)
+        let keychain = KeychainPasswordStore.externalProxy
+        let network = NetworkModel(
+            settings: (try? networkStore.load()) ?? NetworkSettings(),
+            persist: { try networkStore.save($0) },
+            apply: { [weak model] settings in await model?.updateNetworkSettings(settings) },
+            secrets: SecretStore(read: { keychain.read() }, write: { try keychain.write($0) })
+        )
+        model.network = network
+        network.resolveSOCKSPort = { await liveServer.server?.socksPort }
+        Task { await network.applyCurrent() }
+        _network = State(initialValue: network)
+        let simulatorTool = SimulatorTool()
+        let devices = DevicesModel(actions: DeviceActions(
+            listSimulators: { try await simulatorTool.bootedDevices().map { SimulatorInfo(udid: $0.udid, name: $0.name, runtime: $0.runtime) } },
+            installCertificate: { udid, file in try await simulatorTool.installRootCertificate(udid: udid, caFile: file) },
+            lanAddress: { LANAddress.primary() }
+        ))
+        model.attach(devices)
+        _devices = State(initialValue: devices)
         _rules = State(initialValue: rules)
         QuitHandler.shared.action = { await systemProxy.prepareForQuit() }
         Task { await systemProxy.onLaunch() }
@@ -126,7 +151,7 @@ struct ProxyWomanApp: App {
         }
         .defaultSize(width: 1440, height: 900)
         .windowToolbarStyle(.unified)
-        .commands { WorkspaceCommands(compose: compose) }
+        .commands { WorkspaceCommands(compose: compose, network: network, devices: devices) }
 
         Window("Breakpoint", id: BreakpointWindow.windowID) {
             BreakpointWindow(model: model)
@@ -142,6 +167,16 @@ struct ProxyWomanApp: App {
             ComposeWindow(compose: compose)
         }
         .defaultSize(width: 980, height: 640)
+
+        Window("Thiết bị", id: DevicesWindow.windowID) {
+            DevicesWindow(devices: devices, systemProxy: model.systemProxy)
+        }
+        .defaultSize(width: 760, height: 560)
+
+        Window("Mạng", id: NetworkWindow.windowID) {
+            NetworkWindow(network: network)
+        }
+        .defaultSize(width: 820, height: 560)
 
         Window("So sánh", id: CompareWindow.windowID) {
             CompareWindow(compare: compare)
@@ -160,6 +195,11 @@ struct ProxyWomanApp: App {
             CertificateSettingsView(model: model)
         }
     }
+}
+
+@MainActor
+final class LiveServer {
+    weak var server: NIOProxyServer?
 }
 
 @MainActor

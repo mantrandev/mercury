@@ -68,6 +68,9 @@ public struct MainWindow: View {
                 ToolbarItem(placement: .principal) {
                     HStack(spacing: PWSpace.s2) {
                         ProxyStatusCapsule(model: model)
+                        if let network = model.network {
+                            NetworkBadges(network: network)
+                        }
                         if let systemProxy = model.systemProxy, case .overridden = systemProxy.status {
                             Button("Lấy lại") { Task { await systemProxy.reclaim() } }
                                 .help(SystemProxyText.status(systemProxy.status))
@@ -81,7 +84,7 @@ public struct MainWindow: View {
                 }
             }
         }
-        .searchable(text: $model.filter.searchText, placement: .toolbar, prompt: "Lọc: host: header: body: regex: size> duration>")
+        .modifier(FlowSearchField(model: model))
         .sheet(item: $model.commentDraft) { draft in
             CommentEditor(draft: draft) { text in
                 model.setComment(draft.id, text)
@@ -97,6 +100,8 @@ public struct MainWindow: View {
             model.openBreakpoints = { open(id: BreakpointWindow.windowID) }
             model.compose?.openWindow = { open(id: ComposeWindow.windowID) }
             model.compare?.openWindow = { open(id: CompareWindow.windowID) }
+            model.network?.openWindow = { open(id: NetworkWindow.windowID) }
+            model.devices?.openWindow = { open(id: DevicesWindow.windowID) }
         }
         .navigationTitle(model.documentName ?? "proxy_woman")
         .background(WindowTitleHider())
@@ -213,5 +218,13 @@ extension FocusedValues {
     public var workspace: WorkspaceModel? {
         get { self[WorkspaceFocusKey.self] }
         set { self[WorkspaceFocusKey.self] = newValue }
+    }
+}
+
+struct FlowSearchField: ViewModifier {
+    @Bindable var model: WorkspaceModel
+
+    func body(content: Content) -> some View {
+        content.searchable(text: $model.searchFieldText, placement: .toolbar, prompt: "Lọc: host: header: body: regex: size> duration>")
     }
 }

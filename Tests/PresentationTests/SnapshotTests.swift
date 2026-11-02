@@ -1,7 +1,7 @@
 import AppKit
 import Domain
 import Foundation
-import Presentation
+@testable import Presentation
 import SwiftUI
 import Testing
 
@@ -28,6 +28,11 @@ struct SnapshotTests {
         model.setMark([records[11].id], .red)
         model.setMark([records[15].id], .blue)
         model.setComment(SampleFlows.mappedID, "Mock profile cho màn Cài đặt, đổi sau khi backend xong")
+        model.savedFilters = [
+            SavedFilter(name: "API chậm", filter: FilterState(searchText: "host:api duration>500ms")),
+            SavedFilter(name: "Có Authorization", filter: FilterState(tokens: [.httpProtocol(.h2)], searchText: "header:authorization")),
+        ]
+        model.network = sampleNetwork()
         model.selection = selection
         let hosting = NSHostingView(rootView: MainWindow(model: model, inspectorPresented: true))
         hosting.sceneBridgingOptions = [.toolbars, .title]
@@ -60,13 +65,13 @@ struct SnapshotTests {
         try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent(name))
     }
 
-    private func renderView<V: View>(_ view: V, size: NSSize, appearance: NSAppearance.Name) -> NSBitmapImageRep {
+    private func renderView<V: View>(_ view: V, size: NSSize, appearance: NSAppearance.Name, title: String = "Rules") -> NSBitmapImageRep {
         _ = NSApplication.shared
         let hosting = NSHostingView(rootView: view)
         let window = FocusedWindow(contentRect: NSRect(origin: NSPoint(x: -20_000, y: -20_000), size: size), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: appearance)
-        window.title = "Rules"
+        window.title = title
         window.contentView = hosting
         window.orderFrontRegardless()
         spin(1.0)
@@ -102,6 +107,70 @@ struct SnapshotTests {
             try write(render(selection: SampleFlows.mappedID, appearance: appearance), name: "maplocal-\(suffix).png", directory: directory)
         }
         try write(render(selection: SampleFlows.webSocketID, appearance: .darkAqua), name: "websocket-dark.png", directory: directory)
+    }
+
+    private func sampleNetwork() -> NetworkModel {
+        NetworkModel(
+            settings: NetworkSettings(
+                networkConditions: [
+                    NetworkConditionRule(name: "3G cho API", matcher: RuleMatcher(pattern: "*://api.acme.dev/*"), profile: .threeG),
+                    NetworkConditionRule(name: "Mất mạng CDN", isEnabled: false, matcher: RuleMatcher(pattern: "*://cdn.acme.dev/*"), profile: .fullLoss),
+                ],
+                dnsOverrides: [DNSOverride(hostPattern: "api.acme.dev", address: "10.0.0.12"), DNSOverride(isEnabled: false, hostPattern: "*.staging.acme.dev", address: "192.168.1.20")],
+                externalProxy: ExternalProxy(kind: .http, host: "proxy.corp.local", port: 3128, username: "lan", bypassHosts: ["*.local", "10.0.0.0/8"]),
+                socks: SOCKSSettings(isEnabled: true, port: 9093),
+                reverseProxies: [ReverseProxyRule(listenPort: 8081, target: "https://api.acme.dev", preserveHostHeader: true)]
+            ),
+            persist: { _ in },
+            apply: { _ in },
+            secrets: SecretStore(read: { "x" }, write: { _ in })
+        )
+    }
+
+    @Test(.enabled(if: outputDirectory != nil))
+    func networkWindowTabs() throws {
+        let directory = try #require(Self.outputDirectory)
+        let network = sampleNetwork()
+        for (appearance, suffix) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
+            for tab in [NetworkTab.conditions, .externalProxy] {
+                network.tab = tab
+                try write(renderView(NetworkWindow(network: network), size: NSSize(width: 820, height: 520), appearance: appearance, title: "Mạng"), name: "network-\(tab.rawValue)-\(suffix).png", directory: directory)
+            }
+        }
+        network.tab = .dns
+        try write(renderView(NetworkWindow(network: network), size: NSSize(width: 820, height: 420), appearance: .darkAqua, title: "Mạng"), name: "network-dns-dark.png", directory: directory)
+        network.tab = .reverseProxy
+        try write(renderView(NetworkWindow(network: network), size: NSSize(width: 820, height: 420), appearance: .darkAqua, title: "Mạng"), name: "network-reverseProxy-dark.png", directory: directory)
+    }
+
+    @Test(.enabled(if: outputDirectory != nil))
+    func composeCompareAndSavedFilters() throws {
+        let directory = try #require(Self.outputDirectory)
+        let model = WorkspaceModel(batchInterval: .milliseconds(10))
+        model.ingest(SampleFlows.events())
+        let records = model.store.records
+        let order = try #require(records.first { $0.flow.request.method == "POST" && $0.flow.response != nil })
+        let compose = ComposeModel()
+        compose.load(order.flow)
+        compose.draft.headers.append(ComposeHeader(name: "X-Debug", value: "1"))
+        let second = try #require(records.first { $0.host == "api.acme.dev" && $0.id != order.id && $0.flow.response != nil })
+        let shown = ComposeHistoryEntry(id: UUID(), date: Date(timeIntervalSince1970: 1_793_520_200), draft: compose.draft, outcome: .response(status: 201, bytes: 233, milliseconds: 96))
+        compose.history = [shown, ComposeHistoryEntry(id: UUID(), date: Date(timeIntervalSince1970: 1_793_520_100), draft: ComposeDraft(flow: second.flow), outcome: .failed("Hết thời gian chờ sau 30 s"))]
+        compose.activeEntry = shown.id
+        let compare = CompareModel()
+        let base = order.flow
+        let changedBody = Data(#"{"id":2341,"status":"paid","total":{"amount":129000,"currency":"VND"},"items":[{"sku":"A-17","qty":2,"price":64500}],"customer":{"id":"u_81","email":"lan@acme.dev"},"paid":true,"tags":["web","fall"]}"#.utf8)
+        let changed = Flow(
+            request: base.request,
+            response: HTTPResponseHead(statusCode: 200, headers: (base.response?.headers ?? []).map { $0.name == "Date" ? HTTPHeader(name: "Date", value: "Sun, 02 Nov 2026 10:00:00 GMT") : $0 } + [HTTPHeader(name: "X-Request-Id", value: "r-77"), HTTPHeader(name: "X-Cache", value: "MISS")]),
+            startedAt: base.startedAt.addingTimeInterval(60), duration: .milliseconds(96), requestBodyBytes: base.requestBodyBytes, responseBodyBytes: changedBody.count,
+            requestBody: base.requestBody, responseBody: changedBody, reason: base.reason
+        )
+        compare.compare(order, FlowRecord(number: order.number + 30, flow: changed, isCompleted: true))
+        for (appearance, suffix) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
+            try write(renderView(ComposeWindow(compose: compose), size: NSSize(width: 980, height: 600), appearance: appearance, title: "Compose"), name: "compose-\(suffix).png", directory: directory)
+            try write(renderView(CompareWindow(compare: compare), size: NSSize(width: 1200, height: 720), appearance: appearance, title: "So sánh"), name: "compare-\(suffix).png", directory: directory)
+        }
     }
 
     @Test(.enabled(if: outputDirectory != nil))

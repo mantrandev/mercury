@@ -142,6 +142,21 @@ struct AdvancedFilterTests {
         #expect(!matches("body:needle", large))
     }
 
+    @Test @MainActor func savedFilterApplyUpdatesSearchFieldOnNextTurn() async throws {
+        let model = WorkspaceModel()
+        model.ingest([.completed(makeFlow(url: "http://a.dev/x")), .completed(makeFlow(url: "http://b.dev/y"))])
+        model.filter = FilterState(searchText: "a.dev")
+        let saved = try #require(model.saveCurrentFilter(name: "a"))
+        model.applyFilterNow(FilterState())
+        #expect(model.visible.count == 2)
+        model.applySavedFilter(saved.id)
+        #expect(model.visible.count == 1)
+        for _ in 0..<50 where model.searchFieldText != "a.dev" { await Task.yield() }
+        #expect(model.searchFieldText == "a.dev")
+        model.searchFieldText = "b.dev"
+        #expect(model.filter.searchText == "b.dev")
+    }
+
     @Test @MainActor func savedFiltersRoundTripAndApply() {
         let model = WorkspaceModel()
         var persisted: [SavedFilter] = []

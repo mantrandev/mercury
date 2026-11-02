@@ -43,7 +43,7 @@ struct TestPKI {
         get throws { Data(try Self.der(caCertificate)) }
     }
 
-    func serverContext(host: String, expired: Bool = false) throws -> NIOSSLContext {
+    func serverContext(host: String, expired: Bool = false, alpn: [String] = ["http/1.1"]) throws -> NIOSSLContext {
         let key = P256.Signing.PrivateKey()
         let publicKey = Certificate.PublicKey(key.publicKey)
         let now = expired ? Date().addingTimeInterval(-7 * 86_400) : Date()
@@ -68,7 +68,7 @@ struct TestPKI {
             certificateChain: [.certificate(try NIOSSLCertificate(bytes: Self.der(leaf), format: .der))],
             privateKey: .privateKey(try NIOSSLPrivateKey(bytes: Array(key.derRepresentation), format: .der))
         )
-        configuration.applicationProtocols = ["http/1.1"]
+        configuration.applicationProtocols = alpn
         return try NIOSSLContext(configuration: configuration)
     }
 

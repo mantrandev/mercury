@@ -128,6 +128,15 @@ struct FlowURLBar: View {
         HStack(spacing: PWSpace.s2) {
             MethodBadge(method: record.flow.request.method)
             StatusBadge(record: record, large: true)
+            if !record.isConnect {
+                Text(verbatim: record.httpProtocol.rawValue)
+                    .font(PWFont.badge)
+                    .foregroundStyle(PWColor.textSecondary)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .overlay(RoundedRectangle(cornerRadius: PWRadius.badge).strokeBorder(PWColor.borderStrong, lineWidth: 1))
+                    .help(record.flow.request.httpVersion)
+            }
             urlText
                 .font(PWFont.urlBar)
                 .lineLimit(1)

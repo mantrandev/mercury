@@ -10,10 +10,14 @@ struct PWCLI {
         var port: Int
         var sslHosts: [String]
         var rulesPath: String?
+        var network = NetworkSettings()
     }
 
     static let usage = """
     usage: pw-cli start --port <n> [--ssl-host <pattern>]... [--ssl-all] [--rules <file.json>]
+                        [--throttle <3g|edge|lte|loss|down:up:latency:loss>[@<url-pattern>]]...
+                        [--dns <host-pattern>=<ip>]... [--upstream-proxy <http|socks5>://[user:pass@]host:port]
+                        [--bypass <host-pattern>]... [--socks] [--socks-port <n>] [--reverse <port>=<http(s)://target>]...
            pw-cli ca export <path>
     """
 
@@ -48,7 +52,7 @@ struct PWCLI {
                 fail("failed to load rules: \(error)", code: 1)
             }
         }
-        let server = NIOProxyServer(sslProxying: sslProxying, rules: ruleSet)
+        let server = NIOProxyServer(sslProxying: sslProxying, rules: ruleSet, network: options.network)
         let boundPort: Int
         do {
             boundPort = try await server.start(host: "127.0.0.1", port: options.port)
@@ -69,6 +73,9 @@ struct PWCLI {
         }
         if !ruleSet.rules.isEmpty || ruleSet.allowListEnabled {
             writeLine("rules: \(ruleSet.rules.filter { $0.isEnabled && $0.validationIssue == nil }.count) enabled, allow list \(ruleSet.allowListEnabled ? "on" : "off")", to: .standardOutput)
+        }
+        for line in await networkSummary(options.network, server: server) {
+            writeLine(line, to: .standardOutput)
         }
         if !options.sslHosts.isEmpty {
             writeLine("ssl proxying: \(options.sslHosts.joined(separator: ", "))", to: .standardOutput)
@@ -92,6 +99,82 @@ struct PWCLI {
         signalSources.forEach { $0.cancel() }
     }
 
+    static func networkSummary(_ network: NetworkSettings, server: NIOProxyServer) async -> [String] {
+        var lines: [String] = []
+        for rule in network.networkConditions {
+            let profile = rule.profile
+            let speed = "\(profile.downloadKbps.map(String.init) ?? "∞")/\(profile.uploadKbps.map(String.init) ?? "∞") kbps"
+            lines.append("throttle \(profile.name): \(speed), \(profile.latencyMs)ms, \(profile.packetLossPercent)% loss, \(rule.matcher?.pattern ?? "mọi request")")
+        }
+        for entry in network.dnsOverrides {
+            lines.append("dns: \(entry.hostPattern) → \(entry.address)")
+        }
+        if let proxy = network.externalProxy {
+            let bypass = proxy.bypassHosts.isEmpty ? "" : ", bypass \(proxy.bypassHosts.joined(separator: ", "))"
+            lines.append("upstream proxy: \(proxy.kind.rawValue)://\(proxy.host):\(proxy.port)\(proxy.username == nil ? "" : " (auth)")\(bypass)")
+        }
+        if network.socks.isEnabled {
+            if let port = await server.socksPort {
+                lines.append("socks5 on 127.0.0.1:\(port)")
+            } else {
+                lines.append("socks5: không mở được cổng")
+            }
+        }
+        for rule in network.reverseProxies {
+            if let port = await server.reverseProxyPort(for: rule.id) {
+                lines.append("reverse 127.0.0.1:\(port) → \(rule.target)")
+            } else {
+                lines.append("reverse \(rule.listenPort) → \(rule.target): không mở được cổng")
+            }
+        }
+        return lines
+    }
+
+    static func parseThrottle(_ value: String) -> NetworkConditionRule? {
+        let parts = value.split(separator: "@", maxSplits: 1).map(String.init)
+        guard let spec = parts.first else { return nil }
+        let profile: NetworkProfile
+        switch spec.lowercased() {
+        case "3g":
+            profile = .threeG
+        case "edge":
+            profile = .edge
+        case "lte":
+            profile = .lte
+        case "loss":
+            profile = .fullLoss
+        default:
+            let fields = spec.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+            guard fields.count == 4 else { return nil }
+            func rate(_ text: String) -> Int?? {
+                if text.isEmpty { return .some(nil) }
+                guard let number = Int(text), number > 0 else { return nil }
+                return .some(number)
+            }
+            guard let down = rate(fields[0]), let up = rate(fields[1]),
+                  let latency = Int(fields[2].isEmpty ? "0" : fields[2]), latency >= 0,
+                  let loss = Double(fields[3].isEmpty ? "0" : fields[3]), (0...100).contains(loss) else { return nil }
+            profile = NetworkProfile(name: spec, downloadKbps: down, uploadKbps: up, latencyMs: latency, packetLossPercent: loss)
+        }
+        let matcher = parts.count == 2 && !parts[1].isEmpty ? RuleMatcher(pattern: parts[1]) : nil
+        return NetworkConditionRule(name: profile.name, matcher: matcher, profile: profile)
+    }
+
+    static func parseUpstreamProxy(_ value: String) -> ExternalProxy? {
+        guard let components = URLComponents(string: value), let scheme = components.scheme?.lowercased(),
+              let host = components.host, !host.isEmpty, let port = components.port, (1...65535).contains(port) else { return nil }
+        let kind: ExternalProxyKind
+        switch scheme {
+        case "http":
+            kind = .http
+        case "socks5", "socks5h":
+            kind = .socks5
+        default:
+            return nil
+        }
+        return ExternalProxy(kind: kind, host: host, port: port, username: components.user, password: components.password)
+    }
+
     static func exportCA(to path: String) {
         do {
             let authority = try CertificateAuthority.loadOrCreate()
@@ -107,6 +190,8 @@ struct PWCLI {
         var port: Int?
         var sslHosts: [String] = []
         var rulesPath: String?
+        var network = NetworkSettings()
+        var bypass: [String] = []
         var remaining = arguments[...]
         while let flag = remaining.popFirst() {
             switch flag {
@@ -121,11 +206,41 @@ struct PWCLI {
             case "--rules":
                 guard let value = remaining.popFirst(), !value.isEmpty else { return nil }
                 rulesPath = value
+            case "--throttle":
+                guard let value = remaining.popFirst(), let rule = parseThrottle(value) else { return nil }
+                network.networkConditions.append(rule)
+            case "--dns":
+                guard let value = remaining.popFirst() else { return nil }
+                let pair = value.split(separator: "=", maxSplits: 1).map(String.init)
+                guard pair.count == 2, !pair[0].isEmpty, !pair[1].isEmpty else { return nil }
+                network.dnsOverrides.append(DNSOverride(hostPattern: pair[0], address: pair[1]))
+            case "--upstream-proxy":
+                guard let value = remaining.popFirst(), let proxy = parseUpstreamProxy(value) else { return nil }
+                network.externalProxy = proxy
+            case "--bypass":
+                guard let value = remaining.popFirst(), !value.isEmpty else { return nil }
+                bypass.append(value)
+            case "--socks":
+                network.socks.isEnabled = true
+            case "--socks-port":
+                guard let value = remaining.popFirst(), let parsed = Int(value), (0...65535).contains(parsed) else { return nil }
+                network.socks = SOCKSSettings(isEnabled: true, port: parsed)
+            case "--reverse":
+                guard let value = remaining.popFirst() else { return nil }
+                let pair = value.split(separator: "=", maxSplits: 1).map(String.init)
+                guard pair.count == 2, let listen = Int(pair[0]), (0...65535).contains(listen) else { return nil }
+                let rule = ReverseProxyRule(listenPort: listen, target: pair[1])
+                guard let url = URL(string: rule.target), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host?.isEmpty == false else { return nil }
+                network.reverseProxies.append(rule)
             default:
                 return nil
             }
         }
-        return port.map { StartOptions(port: $0, sslHosts: sslHosts, rulesPath: rulesPath) }
+        if !bypass.isEmpty {
+            guard network.externalProxy != nil else { return nil }
+            network.externalProxy?.bypassHosts = bypass
+        }
+        return port.map { StartOptions(port: $0, sslHosts: sslHosts, rulesPath: rulesPath, network: network) }
     }
 
     static func fail(_ message: String, code: Int32) -> Never {

@@ -1,7 +1,7 @@
 import AppKit
 import Domain
 import Foundation
-import Presentation
+@testable import Presentation
 import SwiftUI
 import Testing
 
@@ -83,7 +83,7 @@ struct PerfTests {
         var stack: [NSView] = [hosting]
         var table: NSTableView?
         while let view = stack.popLast() {
-            if let found = view as? NSTableView, found.numberOfColumns == 8 { table = found; break }
+            if let found = view as? NSTableView, found.numberOfColumns == FlowColumn.allCases.count { table = found; break }
             stack.append(contentsOf: view.subviews)
         }
         table?.scrollRowToVisible((table?.numberOfRows ?? 1) - 1)
@@ -124,14 +124,18 @@ struct PerfTests {
         let searches = ["header:content-type=json", "body:\"id\":42", "regex:/items/\\d+5\\?", "size>10", "duration>5ms", "host:cdn body:1 size<1kb", "method:get status:5xx", "acme", ""]
         var searchTimes: [Double] = []
         var searchModelTimes: [Double] = []
+        var keystrokeTimes: [Double] = []
+        var presetTimes: [Double] = []
         for _ in 0..<2 {
             for text in searches {
+                keystrokeTimes.append(clock.measure {
+                    model.searchFieldText = text
+                    hosting.layoutSubtreeIfNeeded()
+                    window.displayIfNeeded()
+                }.milliseconds)
                 var modelPart = 0.0
                 let elapsed = clock.measure {
-                    modelPart = clock.measure {
-                        model.filter = FilterState(tokens: [], searchText: text)
-                        model.recomputeVisible()
-                    }.milliseconds
+                    modelPart = clock.measure { model.recomputeVisible() }.milliseconds
                     hosting.layoutSubtreeIfNeeded()
                     window.displayIfNeeded()
                 }
@@ -140,8 +144,24 @@ struct PerfTests {
                 print(String(format: "PERFCASE search %@ visible=%d %.2fms model=%.2fms", text, model.visible.count, elapsed.milliseconds, modelPart))
             }
         }
+        var presetFieldTimes: [Double] = []
+        for text in searches + searches {
+            presetTimes.append(clock.measure {
+                model.applyFilterNow(FilterState(tokens: [], searchText: text))
+                hosting.layoutSubtreeIfNeeded()
+                window.displayIfNeeded()
+            }.milliseconds)
+            presetFieldTimes.append(clock.measure {
+                model.searchFieldText = text
+                hosting.layoutSubtreeIfNeeded()
+                window.displayIfNeeded()
+            }.milliseconds)
+        }
         report("filter model only", filterModelTimes)
         report("filter+table", filterTimes)
+        report("search keystroke", keystrokeTimes)
+        report("saved filter apply+table", presetTimes)
+        report("saved filter field sync", presetFieldTimes)
         report("search model only", searchModelTimes)
         report("search+table", searchTimes)
         report("all filters+table", filterTimes + searchTimes)

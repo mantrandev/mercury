@@ -13,6 +13,7 @@ public enum ProxyState: Equatable, Sendable {
 public struct ConnectionSummary: Equatable, Sendable {
     public let flowCount: Int
     public let firstNumber: Int
+    public var position = 1
 }
 
 public struct HostCount: Identifiable, Equatable, Sendable {
@@ -89,6 +90,9 @@ public final class WorkspaceModel {
     public var savedFilters: [SavedFilter] = []
     public var compose: ComposeModel?
     public var compare: CompareModel?
+    public var network: NetworkModel?
+    public var devices: DevicesModel?
+    public internal(set) var currentNetwork = NetworkSettings()
     @ObservationIgnored var composeTargets: [ComposeTarget] = []
     @ObservationIgnored public var onSavedFiltersChanged: (([SavedFilter]) -> Void)?
     public var archiver: SessionArchiver?
@@ -97,9 +101,15 @@ public final class WorkspaceModel {
     public internal(set) var pinnedCount = 0
     @ObservationIgnored public var onPatternsChanged: (([String]) -> Void)?
     public var selection: FlowRecord.ID?
+    public var searchFieldText = "" {
+        didSet {
+            if filter.searchText != searchFieldText { filter.searchText = searchFieldText }
+        }
+    }
     public var filter = FilterState() {
         didSet {
             guard filter != oldValue else { return }
+            if filter.searchText != searchFieldText { scheduleSearchFieldSync() }
             if filter.tokens == oldValue.tokens {
                 scheduleSearch()
             } else {
@@ -131,6 +141,20 @@ public final class WorkspaceModel {
         self.searchDebounce = searchDebounce
     }
 
+    private func scheduleSearchFieldSync() {
+        Task { @MainActor [weak self] in
+            guard let self, self.searchFieldText != self.filter.searchText else { return }
+            self.searchFieldText = self.filter.searchText
+        }
+    }
+
+    public func applyFilterNow(_ next: FilterState) {
+        filter = next
+        searchTask?.cancel()
+        searchTask = nil
+        recomputeVisible()
+    }
+
     private func scheduleSearch() {
         searchTask?.cancel()
         let delay = searchDebounce
@@ -151,11 +175,13 @@ public final class WorkspaceModel {
     public func connectionSummary(for record: FlowRecord) -> ConnectionSummary {
         var count = 0
         var first = record.number
+        var position = 1
         for candidate in store.records where candidate.flow.connectionID == record.flow.connectionID {
             count += 1
             first = min(first, candidate.number)
+            if candidate.number < record.number { position += 1 }
         }
-        return ConnectionSummary(flowCount: max(count, 1), firstNumber: first)
+        return ConnectionSummary(flowCount: max(count, 1), firstNumber: first, position: position)
     }
 
     public func start(patterns: [String], host: String, port: Int, factory: @escaping ProxyServerFactory) {
@@ -177,6 +203,7 @@ public final class WorkspaceModel {
         do {
             let bound = try await server.start(host: listenHost, port: listenPort)
             if currentRules != RuleSet() { await server.updateRules(currentRules) }
+            if currentNetwork != NetworkSettings() { await server.updateNetworkSettings(currentNetwork) }
             proxyState = .running(host: listenHost, port: bound)
             Self.logger.notice("proxy listening on \(self.listenHost, privacy: .public):\(bound) patterns=\(self.sslPatterns.count)")
         } catch {
@@ -301,6 +328,8 @@ public final class WorkspaceModel {
         await proxyServer?.resolveBreakpoint(id, decision)
     }
 
+    var activeServer: (any ProxyServer)? { proxyServer }
+
     public func updateRules(_ ruleSet: RuleSet) async {
         currentRules = ruleSet
         await proxyServer?.updateRules(ruleSet)
@@ -407,17 +436,15 @@ public final class WorkspaceModel {
         let chunks = min(ProcessInfo.processInfo.activeProcessorCount, 8)
         guard count >= 2048, chunks > 1 else { return records.filter(filter.matches) }
         let size = (count + chunks - 1) / chunks
-        var parts = [[FlowRecord]](repeating: [], count: chunks)
-        parts.withUnsafeMutableBufferPointer { buffer in
-            guard let base = buffer.baseAddress else { return }
-            DispatchQueue.concurrentPerform(iterations: chunks) { index in
-                let start = index * size
-                let end = min(start + size, count)
-                guard start < end else { return }
-                base[index] = records[start..<end].filter(filter.matches)
-            }
+        let results = OSAllocatedUnfairLock(initialState: [[FlowRecord]](repeating: [], count: chunks))
+        DispatchQueue.concurrentPerform(iterations: chunks) { index in
+            let start = index * size
+            let end = min(start + size, count)
+            guard start < end else { return }
+            let part = records[start..<end].filter(filter.matches)
+            results.withLock { $0[index] = part }
         }
-        return Array(parts.joined())
+        return Array(results.withLock { $0 }.joined())
     }
 
     static func insertionIndex(of number: Int, in records: [FlowRecord]) -> Int {

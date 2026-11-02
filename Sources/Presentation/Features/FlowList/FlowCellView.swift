@@ -72,6 +72,7 @@ enum FlowCellRenderer {
         case .number: String(record.number)
         case .glyph: PWSemantic.tlsGlyph(record)?.tooltip ?? "HTTP"
         case .method: record.flow.request.method
+        case .httpProtocol: record.flow.request.httpVersion
         case .status: PWSemantic.status(record).label
         case .url: record.displayURL
         case .client: record.appName ?? "Không rõ"
@@ -113,6 +114,9 @@ enum FlowCellRenderer {
             }
         case .method:
             drawText(string(record.flow.request.method.uppercased(), methodFont, color(PWSemantic.methodColor(record.flow.request.method))), in: bounds, alignment: .left)
+        case .httpProtocol:
+            let tint = record.httpProtocol == .h2 ? color(PWNSColor.textSecondary) : dim
+            drawText(string(record.httpProtocol.rawValue, monoFont, tint), in: bounds, alignment: .left)
         case .status:
             let presentation = PWSemantic.status(record)
             if presentation.plainInTable {

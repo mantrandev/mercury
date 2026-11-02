@@ -2,15 +2,16 @@ import AppKit
 import SwiftUI
 
 enum FlowColumn: String, CaseIterable {
-    case number, glyph, method, status, url, client, comment, time, size
+    case number, glyph, method, httpProtocol, status, url, client, comment, time, size
 
-    static let toggleable: [FlowColumn] = [.client, .comment, .time, .size]
+    static let toggleable: [FlowColumn] = [.httpProtocol, .client, .comment, .time, .size]
 
     var title: String {
         switch self {
         case .number: "#"
         case .glyph: ""
         case .method: "Method"
+        case .httpProtocol: "Giao thức"
         case .status: "Status"
         case .url: "URL"
         case .client: "Client"
@@ -25,6 +26,7 @@ enum FlowColumn: String, CaseIterable {
         case .number: (36, 44, 64)
         case .glyph: (40, 40, 40)
         case .method: (56, 64, 72)
+        case .httpProtocol: (32, 40, 56)
         case .status: (56, 72, 80)
         case .url: (200, 320, 10_000)
         case .client: (88, 128, 200)
@@ -47,6 +49,7 @@ enum FlowColumn: String, CaseIterable {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = headerAlignment
         let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: PWNSColor.textTertiary, .paragraphStyle: paragraph]
+        if self == .httpProtocol { return NSAttributedString(string: "HTTP", attributes: attributes) }
         guard self == .glyph else { return NSAttributedString(string: title, attributes: attributes) }
         let text = NSMutableAttributedString(attributedString: FlowCellRenderer.symbolString("point.3.connected.trianglepath.dotted", size: 10, color: PWNSColor.textTertiary))
         text.addAttributes(attributes, range: NSRange(location: 0, length: text.length))
@@ -152,7 +155,7 @@ struct FlowTableView: NSViewRepresentable {
             tableColumn.resizingMask = column == .url ? [.autoresizingMask, .userResizingMask] : (column == .glyph ? [] : .userResizingMask)
             tableColumn.headerCell.attributedStringValue = column.headerTitle
             tableColumn.headerCell.alignment = column.headerAlignment
-            tableColumn.headerToolTip = column == .glyph ? "Đường đi" : nil
+            tableColumn.headerToolTip = column == .glyph ? "Đường đi" : (column == .httpProtocol ? "Giao thức HTTP" : nil)
             tableColumn.isHidden = column == .comment
             table.addTableColumn(tableColumn)
         }

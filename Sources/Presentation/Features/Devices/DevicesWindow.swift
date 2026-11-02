@@ -1,0 +1,273 @@
+import AppKit
+import CoreImage
+import CoreImage.CIFilterBuiltins
+import SwiftUI
+
+public struct DevicesWindow: View {
+    public static let windowID = "devices"
+    @Bindable var devices: DevicesModel
+    let systemProxy: SystemProxyModel?
+
+    public init(devices: DevicesModel, systemProxy: SystemProxyModel?) {
+        self.devices = devices
+        self.systemProxy = systemProxy
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Picker("", selection: $devices.tab) {
+                    ForEach(DeviceTab.allCases) { Text(verbatim: $0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                Spacer()
+            }
+            .padding(.horizontal, PWSpace.s4)
+            .padding(.vertical, PWSpace.s3)
+            Divider()
+            ScrollView {
+                Group {
+                    switch devices.tab {
+                    case .simulator: SimulatorPane(devices: devices, systemProxy: systemProxy)
+                    case .iOS: PhysicalDevicePane(devices: devices, platform: .iOS)
+                    case .android: PhysicalDevicePane(devices: devices, platform: .android)
+                    }
+                }
+                .padding(PWSpace.s4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(minWidth: 680, minHeight: 480)
+        .background(PWColor.bgSurface)
+        .task { await devices.refresh() }
+    }
+}
+
+struct DeviceStep: View {
+    let number: Int
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: PWSpace.s2) {
+            Text(verbatim: String(number))
+                .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                .foregroundStyle(PWColor.textOnAccent)
+                .frame(width: 18, height: 18)
+                .background(Circle().fill(PWColor.accentFill))
+            Text(verbatim: text)
+                .font(.system(size: 13))
+                .foregroundStyle(PWColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+struct SimulatorPane: View {
+    let devices: DevicesModel
+    let systemProxy: SystemProxyModel?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PWSpace.s4) {
+            VStack(alignment: .leading, spacing: PWSpace.s2) {
+                Text("iOS Simulator").font(.system(size: 15, weight: .semibold))
+                Text("Simulator dùng proxy của Mac, nên chỉ cần bật system proxy. Sau đó cài Root CA vào từng simulator để xem HTTPS.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(PWColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let systemProxy {
+                HStack(spacing: PWSpace.s2) {
+                    Image(systemName: systemProxy.status == .on ? "checkmark.circle.fill" : "exclamationmark.circle")
+                        .foregroundStyle(systemProxy.status == .on ? PWColor.success : PWColor.warning)
+                    Text(verbatim: "System proxy: " + SystemProxyText.status(systemProxy.status))
+                        .font(.system(size: 12))
+                        .foregroundStyle(PWColor.textPrimary)
+                    Spacer()
+                    SystemProxyMenuItems(systemProxy: systemProxy)
+                        .controlSize(.small)
+                }
+                .padding(PWSpace.s3)
+                .background(RoundedRectangle(cornerRadius: PWRadius.card).fill(PWColor.bgSurfaceAlt))
+            }
+            HStack {
+                SectionLabel(text: "Simulator đang chạy")
+                Spacer()
+                if devices.isLoading { ProgressView().controlSize(.small) }
+                Button("Làm mới") { Task { await devices.refresh() } }
+                    .controlSize(.small)
+            }
+            if let error = devices.listError {
+                InlineBanner(symbol: "exclamationmark.triangle.fill", text: Text(verbatim: error), foreground: PWColor.warning, background: PWColor.warningTint) { EmptyView() }
+            } else if devices.simulators.isEmpty && !devices.isLoading {
+                Text("Không có simulator nào đang chạy. Mở Simulator rồi bấm Làm mới.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(PWColor.textTertiary)
+            }
+            VStack(spacing: 0) {
+                ForEach(devices.simulators) { simulator in
+                    SimulatorRow(simulator: simulator, state: devices.installs[simulator.udid]) {
+                        Task { await devices.installCertificate(on: simulator.udid) }
+                    }
+                    if simulator.id != devices.simulators.last?.id { Divider() }
+                }
+            }
+            .background(RoundedRectangle(cornerRadius: PWRadius.card).strokeBorder(PWColor.borderSubtle))
+            Text("Nút cài chạy: xcrun simctl keychain <udid> add-root-cert ca.pem. Chỉ ảnh hưởng simulator đó, không đụng Keychain của Mac.")
+                .font(.system(size: 11))
+                .foregroundStyle(PWColor.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+struct SimulatorRow: View {
+    let simulator: SimulatorInfo
+    let state: CertInstallState?
+    let install: () -> Void
+
+    var body: some View {
+        HStack(spacing: PWSpace.s3) {
+            Image(systemName: "iphone")
+                .font(.system(size: 18))
+                .foregroundStyle(PWColor.textSecondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: simulator.name).font(.system(size: 13, weight: .medium))
+                Text(verbatim: simulator.runtime + " · " + simulator.udid)
+                    .font(PWFont.capsuleAddress)
+                    .foregroundStyle(PWColor.textTertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            Spacer()
+            switch state {
+            case .installing:
+                ProgressView().controlSize(.small)
+            case .installed:
+                Label("Đã cài CA", systemImage: "checkmark.seal.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(PWColor.success)
+            case .failed(let message):
+                Label("Lỗi", systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(PWColor.error)
+                    .help(message)
+            case nil:
+                EmptyView()
+            }
+            Button(state == .installed ? "Cài lại" : "Cài CA vào Simulator", action: install)
+                .disabled(state == .installing)
+        }
+        .padding(.horizontal, PWSpace.s3)
+        .padding(.vertical, PWSpace.s2)
+    }
+}
+
+enum DevicePlatform {
+    case iOS
+    case android
+}
+
+struct PhysicalDevicePane: View {
+    let devices: DevicesModel
+    let platform: DevicePlatform
+
+    private var steps: [String] {
+        let address = devices.proxyAddress ?? "<IP Mac>:<cổng>"
+        switch platform {
+        case .iOS:
+            return [
+                "Nối iPhone và Mac vào cùng một mạng Wi-Fi.",
+                "Cài đặt → Wi-Fi → (i) cạnh mạng đang dùng → Định cấu hình proxy → Thủ công. Máy chủ và cổng: " + address + ".",
+                "Mở Safari, quét mã QR hoặc gõ đường dẫn bên cạnh để tải Root CA.",
+                "Cài đặt → Cài đặt chung → VPN & Quản lý thiết bị → cài hồ sơ proxy_woman.",
+                "Cài đặt → Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận → bật proxy_woman Root CA.",
+            ]
+        case .android:
+            return [
+                "Nối điện thoại và Mac vào cùng một mạng Wi-Fi.",
+                "Cài đặt → Wi-Fi → giữ tên mạng → Sửa → Tuỳ chọn nâng cao → Proxy: Thủ công. Tên máy chủ và cổng: " + address + ".",
+                "Mở Chrome, quét mã QR hoặc gõ đường dẫn bên cạnh để tải Root CA.",
+                "Cài đặt → Bảo mật → Mã hoá và thông tin xác thực → Cài chứng chỉ → Chứng chỉ CA.",
+                "Từ Android 7, app chỉ tin CA người dùng khi network_security_config cho phép. Bản debug của app bạn cần khai báo <certificates src=\"user\"/>.",
+            ]
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PWSpace.s4) {
+            InlineBanner(
+                symbol: "exclamationmark.shield.fill",
+                text: Text("Cần bật cho phép thiết bị ngoài. Proxy hiện chỉ nghe 127.0.0.1, thiết bị khác chưa kết nối được. Phần này engine sẽ làm."),
+                foreground: PWColor.warning,
+                background: PWColor.warningTint
+            ) {
+                EmptyView()
+            }
+            .clipShape(RoundedRectangle(cornerRadius: PWRadius.control))
+            HStack(alignment: .top, spacing: PWSpace.s6) {
+                VStack(alignment: .leading, spacing: PWSpace.s3) {
+                    Grid(alignment: .leading, horizontalSpacing: PWSpace.s4, verticalSpacing: PWSpace.s2) {
+                        GridRow {
+                            Text("IP của Mac").foregroundStyle(PWColor.textSecondary)
+                            Text(verbatim: devices.lanAddress ?? "Không tìm thấy mạng LAN").font(PWFont.capsuleAddress)
+                        }
+                        GridRow {
+                            Text("Cổng").foregroundStyle(PWColor.textSecondary)
+                            Text(verbatim: devices.proxyPort().map(String.init) ?? "-").font(PWFont.capsuleAddress)
+                        }
+                        GridRow {
+                            Text("Tải CA").foregroundStyle(PWColor.textSecondary)
+                            HStack {
+                                Text(verbatim: devices.certificateURL ?? "-").font(PWFont.capsuleAddress).textSelection(.enabled)
+                                if let url = devices.certificateURL {
+                                    Button("Copy") {
+                                        NSPasteboard.general.clearContents()
+                                        NSPasteboard.general.setString(url, forType: .string)
+                                    }
+                                    .controlSize(.small)
+                                }
+                            }
+                        }
+                    }
+                    .font(.system(size: 13))
+                    VStack(alignment: .leading, spacing: PWSpace.s2) {
+                        ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                            DeviceStep(number: index + 1, text: step)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+                VStack(spacing: PWSpace.s2) {
+                    if let url = devices.certificateURL, let image = QRCode.image(for: url) {
+                        Image(nsImage: image)
+                            .interpolation(.none)
+                            .resizable()
+                            .frame(width: 168, height: 168)
+                            .padding(PWSpace.s2)
+                            .background(RoundedRectangle(cornerRadius: PWRadius.card).fill(Color.white))
+                        Text("Quét để tải Root CA").font(.system(size: 11)).foregroundStyle(PWColor.textTertiary)
+                    } else {
+                        Text("Chưa có địa chỉ LAN").font(.system(size: 12)).foregroundStyle(PWColor.textTertiary)
+                            .frame(width: 184, height: 184)
+                    }
+                }
+            }
+        }
+    }
+}
+
+enum QRCode {
+    static func image(for text: String) -> NSImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage else { return nil }
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
+        let representation = NSCIImageRep(ciImage: scaled)
+        let image = NSImage(size: representation.size)
+        image.addRepresentation(representation)
+        return image
+    }
+}

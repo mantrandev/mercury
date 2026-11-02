@@ -7,6 +7,15 @@ public enum FlowScheme: String, Sendable, CaseIterable, Codable {
     case websocket
 }
 
+public enum HTTPProtocol: String, Sendable, CaseIterable, Codable {
+    case h1
+    case h2
+
+    init(version: String) {
+        self = version.uppercased().hasPrefix("HTTP/2") ? .h2 : .h1
+    }
+}
+
 public enum ContentKind: String, Sendable, CaseIterable, Codable {
     case json
     case form
@@ -76,6 +85,7 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
     public private(set) var methodLower: String
     public private(set) var statusText: String
     public private(set) var scheme: FlowScheme
+    public private(set) var httpProtocol: HTTPProtocol = .h1
     public private(set) var contentKind: ContentKind
     public private(set) var statusClass: StatusClass?
     public private(set) var isTunnel: Bool
@@ -140,6 +150,7 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
         let method = request.method.uppercased()
         let parts = RawURLParts(request: request)
         isConnect = method == "CONNECT"
+        httpProtocol = HTTPProtocol(version: request.httpVersion)
         appKey = flow.client.map(ClientDisplay.key)
         appName = flow.client.map(ClientDisplay.name)
         host = parts.host.lowercased()

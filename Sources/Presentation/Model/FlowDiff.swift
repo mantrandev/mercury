@@ -136,6 +136,10 @@ public struct FlowComparison: Sendable {
         HeaderDiff.rows(Self.headers(left.flow, side), Self.headers(right.flow, side), ignoring: ignoreVolatile ? Self.volatileHeaders : [])
     }
 
+    public func bodyBytes(_ side: DiffSide) -> Int {
+        side == .request ? left.flow.requestBody.count + right.flow.requestBody.count : left.flow.responseBody.count + right.flow.responseBody.count
+    }
+
     public func body(_ side: DiffSide) -> [DiffRow] {
         let a = Self.bodyLines(left.flow, side)
         let b = Self.bodyLines(right.flow, side)

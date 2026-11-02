@@ -113,7 +113,8 @@ enum SampleFlows {
                 method: method,
                 url: URL(string: url)!,
                 headers: [HTTPHeader(name: "Host", value: host), HTTPHeader(name: "User-Agent", value: "curl/8.7.1"), HTTPHeader(name: "Accept", value: "*/*")] + requestHeaders,
-                rawURL: rawURL
+                rawURL: rawURL,
+                httpVersion: reason == .decrypted && host == "api.acme.dev" ? "HTTP/2" : "HTTP/1.1"
             ),
             response: status.map { HTTPResponseHead(statusCode: $0, headers: [HTTPHeader(name: "Date", value: "Sat, 01 Nov 2026 09:12:44 GMT")] + responseHeaders) },
             startedAt: Date(timeIntervalSince1970: 1_793_520_000 + Double(n)),

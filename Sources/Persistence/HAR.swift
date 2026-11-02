@@ -43,6 +43,14 @@ public enum HARCodec {
         return file.log.entries.compactMap(item)
     }
 
+    static func normalizedVersion(_ text: String?) -> String {
+        switch text?.lowercased() {
+        case "h2", "http/2", "http/2.0": "HTTP/2"
+        case "http/1.0": "HTTP/1.0"
+        default: "HTTP/1.1"
+        }
+    }
+
     static func entry(_ item: HARItem) -> HAREntry {
         let flow = item.flow
         let requestText = bodyText(flow.requestBody)
@@ -55,7 +63,7 @@ public enum HARCodec {
         let request = HARRequest(
             method: flow.request.method,
             url: flow.request.url.absoluteString,
-            httpVersion: "HTTP/1.1",
+            httpVersion: flow.request.httpVersion,
             cookies: requestCookies(flow.request.headers),
             headers: flow.request.headers.map { HARHeader(name: $0.name, value: $0.value) },
             queryString: (components?.queryItems ?? []).map { HARHeader(name: $0.name, value: $0.value ?? "") },
@@ -67,7 +75,7 @@ public enum HARCodec {
         let response = HARResponse(
             status: flow.response?.statusCode ?? 0,
             statusText: flow.response.map { statusText($0.statusCode) } ?? "",
-            httpVersion: "HTTP/1.1",
+            httpVersion: flow.request.httpVersion,
             cookies: responseCookies(flow.response?.headers ?? []),
             headers: responseHeaders.map { HARHeader(name: $0.name, value: $0.value) },
             content: HARContent(size: responseData.count, mimeType: responseType, text: responseData.isEmpty ? nil : responseText.text, encoding: responseText.base64 ? "base64" : nil),
@@ -145,7 +153,7 @@ public enum HARCodec {
         let flow = Flow(
             id: extra.flatMap { UUID(uuidString: $0.id) } ?? UUID(),
             connectionID: entry.connection.flatMap(UUID.init(uuidString:)) ?? UUID(),
-            request: HTTPRequestHead(method: method, url: url, headers: requestHeaders, rawURL: extra?.rawURL),
+            request: HTTPRequestHead(method: method, url: url, headers: requestHeaders, rawURL: extra?.rawURL, httpVersion: normalizedVersion(entry.request.httpVersion ?? entry.response?.httpVersion)),
             response: status > 0 ? HTTPResponseHead(statusCode: status, headers: responseHeaders) : nil,
             startedAt: entry.startedDateTime.flatMap(parseDate) ?? Date(timeIntervalSince1970: 0),
             duration: .microseconds(Int64(((entry.time ?? 0) * 1000).rounded())),

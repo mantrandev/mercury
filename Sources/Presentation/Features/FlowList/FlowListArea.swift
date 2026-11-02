@@ -25,6 +25,7 @@ struct QuickFilterBar: View {
     private var contentTokens: [FilterToken] { ContentKind.allCases.map { .content($0) } }
     private var statusTokens: [FilterToken] { StatusFilter.allCases.map { .status($0) } }
     private var pipelineTokens: [FilterToken] { PipelineFilter.allCases.map { .pipeline($0) } }
+    private var protocolTokens: [FilterToken] { HTTPProtocol.allCases.map { .httpProtocol($0) } }
 
     private var schemeGroup: some View {
         HStack(spacing: 2) {
@@ -58,20 +59,29 @@ struct QuickFilterBar: View {
     var body: some View {
         HStack(spacing: PWSpace.s3) {
             schemeGroup
-            if width >= 740 {
+            if width >= 940 {
+                divider
+                group(protocolTokens)
                 divider
                 group(contentTokens)
                 divider
                 group(statusTokens)
                 divider
                 group(pipelineTokens)
-            } else if width >= 520 {
+            } else if width >= 740 {
+                divider
+                group(protocolTokens)
                 divider
                 group(statusTokens)
                 divider
                 moreMenu(contentTokens + pipelineTokens)
+            } else if width >= 520 {
+                divider
+                group(statusTokens)
+                divider
+                moreMenu(protocolTokens + contentTokens + pipelineTokens)
             } else {
-                moreMenu(statusTokens + contentTokens + pipelineTokens)
+                moreMenu(protocolTokens + statusTokens + contentTokens + pipelineTokens)
             }
             Spacer(minLength: 0)
         }
@@ -127,18 +137,7 @@ struct FlowListArea: View {
                 }
                 Divider()
             }
-            let issues = model.filter.searchIssues
-            if !issues.isEmpty {
-                InlineBanner(
-                    symbol: "exclamationmark.magnifyingglass",
-                    text: Text(verbatim: "Không hiểu điều kiện lọc: " + issues.joined(separator: ", ") + ". Ví dụ: size>10kb, duration>500ms, regex:^https://api, header:content-type=json"),
-                    foreground: PWColor.warning,
-                    background: PWColor.warningTint
-                ) {
-                    EmptyView()
-                }
-                Divider()
-            }
+            SearchIssuesBanner(model: model)
             if model.store.evictedCount > 0 {
                 InlineBanner(
                     symbol: "memorychip",
@@ -231,6 +230,25 @@ struct SystemProxyBanners: View {
                 background: PWColor.bgWindow
             ) {
                 Button("Đóng") { systemProxy.dismissMessage() }
+            }
+            Divider()
+        }
+    }
+}
+
+struct SearchIssuesBanner: View {
+    let model: WorkspaceModel
+
+    var body: some View {
+        let issues = model.filter.searchIssues
+        if !issues.isEmpty {
+            InlineBanner(
+                symbol: "exclamationmark.magnifyingglass",
+                text: Text(verbatim: "Không hiểu điều kiện lọc: " + issues.joined(separator: ", ") + ". Ví dụ: size>10kb, duration>500ms, regex:^https://api, header:content-type=json"),
+                foreground: PWColor.warning,
+                background: PWColor.warningTint
+            ) {
+                EmptyView()
             }
             Divider()
         }

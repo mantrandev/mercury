@@ -42,7 +42,7 @@ extension WorkspaceModel {
 
     public func applySavedFilter(_ id: SavedFilter.ID) {
         guard let saved = savedFilters.first(where: { $0.id == id }) else { return }
-        filter = saved.filter
+        applyFilterNow(saved.filter)
     }
 
     public func renameSavedFilter(_ id: SavedFilter.ID, to name: String) {

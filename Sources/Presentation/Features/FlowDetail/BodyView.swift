@@ -2,13 +2,10 @@ import AppKit
 import Domain
 import SwiftUI
 
-enum BodyMode: String, CaseIterable, Identifiable {
-    case text = "Text"
-    case json = "JSON"
-    case hex = "Hex"
-    case image = "Ảnh"
-
-    var id: String { rawValue }
+enum StructuredBody: Sendable {
+    case tree(JSONNode)
+    case graphQL([GraphQLOperation])
+    case failure(String)
 }
 
 struct DecodedBody: Sendable {
@@ -17,6 +14,9 @@ struct DecodedBody: Sendable {
     var json: JSONNode?
     var encoding: String?
     var error: String?
+    var headers: [HTTPHeader] = []
+    var preferred: BodyViewer = .text
+    var preferredStructure: StructuredBody?
 
     static func make(data: Data, headers: [HTTPHeader]) -> DecodedBody {
         let encoding = HeaderLookup.value("Content-Encoding", in: headers)
@@ -31,15 +31,29 @@ struct DecodedBody: Sendable {
         }
         let kind = BodyInspector.kind(of: decoded, contentType: contentType)
         let json = kind == .json ? JSONNode.parse(decoded) : nil
-        return DecodedBody(data: decoded, kind: kind, json: json, encoding: encoding, error: failureMessage)
+        var body = DecodedBody(data: decoded, kind: kind, json: json, encoding: encoding, error: failureMessage, headers: headers)
+        body.preferred = BodyViewer.preferred(contentType: contentType, data: decoded, kind: kind)
+        if body.preferred == .json && json == nil { body.preferred = .text }
+        body.preferredStructure = body.structure(for: body.preferred)
+        return body
     }
 
-    var defaultMode: BodyMode {
-        switch kind {
-        case .json: json == nil ? .text : .json
-        case .image: .image
-        case .binary: .hex
-        case .text, .empty: .text
+    func structure(for viewer: BodyViewer) -> StructuredBody? {
+        do {
+            switch viewer {
+            case .graphQL:
+                guard let operations = GraphQLDocument.parse(data, contentType: HeaderLookup.value("Content-Type", in: headers)) else {
+                    return .failure("Body không phải request GraphQL (cần JSON có trường query)")
+                }
+                return .graphQL(operations)
+            case .messagePack: return .tree(try MessagePackDecoder.decode(data))
+            case .protobuf: return .tree(try ProtobufRawDecoder.decode(data))
+            case .grpc: return .tree(try GRPCDecoder.decode(data, headers: headers))
+            case .json: return json.map(StructuredBody.tree) ?? .failure("Body không phải JSON hợp lệ")
+            case .text, .hex, .image: return nil
+            }
+        } catch {
+            return .failure("Không giải mã được " + viewer.title + ": " + error.localizedDescription)
         }
     }
 }
@@ -50,7 +64,7 @@ struct BodyView: View {
     let headers: [HTTPHeader]
     let truncated: Bool
     @State private var decoded: DecodedBody?
-    @State private var mode: BodyMode?
+    @State private var viewer: BodyViewer?
 
     var body: some View {
         Group {
@@ -63,7 +77,7 @@ struct BodyView: View {
                     if let error = decoded.error {
                         InlineBanner(symbol: "exclamationmark.triangle.fill", text: Text(error), foreground: PWColor.warning, background: PWColor.warningTint) { EmptyView() }
                     }
-                    content(decoded, mode: mode ?? decoded.defaultMode)
+                    content(decoded, viewer: viewer ?? decoded.preferred)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             } else {
@@ -74,18 +88,22 @@ struct BodyView: View {
             let data = data
             let headers = headers
             decoded = await Task.detached(priority: .userInitiated) { DecodedBody.make(data: data, headers: headers) }.value
+            viewer = nil
         }
     }
 
     private func toolbar(_ decoded: DecodedBody) -> some View {
         HStack(spacing: PWSpace.s2) {
-            Picker("", selection: Binding { mode ?? decoded.defaultMode } set: { mode = $0 }) {
-                ForEach(BodyMode.allCases) { Text($0.rawValue).tag($0) }
+            Picker("", selection: Binding { viewer ?? decoded.preferred } set: { viewer = $0 }) {
+                ForEach(BodyViewer.allCases) { item in
+                    Text(verbatim: item.title + (item == decoded.preferred ? " · tự chọn" : "")).tag(item)
+                }
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.menu)
             .labelsHidden()
             .controlSize(.small)
             .fixedSize()
+            .help("Đổi cách xem body")
             Spacer(minLength: 0)
             if let encoding = decoded.encoding, decoded.error == nil {
                 Text(verbatim: "đã giải nén \(encoding)").font(.system(size: 11)).foregroundStyle(PWColor.textTertiary)
@@ -99,8 +117,8 @@ struct BodyView: View {
     }
 
     @ViewBuilder
-    private func content(_ decoded: DecodedBody, mode: BodyMode) -> some View {
-        switch mode {
+    private func content(_ decoded: DecodedBody, viewer: BodyViewer) -> some View {
+        switch viewer {
         case .text:
             let limit = 512 * 1024
             let text = String(decoding: decoded.data.prefix(limit), as: UTF8.self)
@@ -113,11 +131,12 @@ struct BodyView: View {
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     .padding(PWSpace.s3)
             }
-        case .json:
-            if let json = decoded.json {
-                JSONTreeView(root: json)
-            } else {
-                EmptyPaneText(text: "Body không phải JSON hợp lệ")
+        case .json, .graphQL, .messagePack, .protobuf, .grpc:
+            switch viewer == decoded.preferred ? decoded.preferredStructure : decoded.structure(for: viewer) {
+            case .tree(let node): JSONTreeView(root: node).id(viewer)
+            case .graphQL(let operations): GraphQLView(operations: operations)
+            case .failure(let message): EmptyPaneText(text: message)
+            case nil: EmptyPaneText(text: "Không có dữ liệu")
             }
         case .hex:
             let lines = BodyInspector.hexDump(decoded.data)
@@ -218,5 +237,45 @@ struct JSONTreeView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .environment(\.defaultMinListRowHeight, 18)
+    }
+}
+
+struct GraphQLView: View {
+    let operations: [GraphQLOperation]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: PWSpace.s4) {
+                ForEach(Array(operations.enumerated()), id: \.offset) { _, operation in
+                    VStack(alignment: .leading, spacing: PWSpace.s2) {
+                        HStack(spacing: PWSpace.s2) {
+                            Badge(text: "GraphQL", style: BadgeStyle(foreground: PWNSColor.accentText, background: PWNSColor.accentTint))
+                            Text(verbatim: operation.operationName ?? "Không tên")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(PWColor.textPrimary)
+                        }
+                        Text(verbatim: operation.query)
+                            .font(PWFont.body)
+                            .lineSpacing(3)
+                            .foregroundStyle(PWColor.textPrimary)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(PWSpace.s3)
+                            .background(RoundedRectangle(cornerRadius: PWRadius.control).fill(PWColor.bgSurfaceAlt))
+                        if let variables = operation.variables {
+                            SectionLabel(text: "Variables")
+                            Text(verbatim: variables)
+                                .font(PWFont.body)
+                                .foregroundStyle(PWColor.textPrimary)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(PWSpace.s3)
+                                .background(RoundedRectangle(cornerRadius: PWRadius.control).fill(PWColor.bgSurfaceAlt))
+                        }
+                    }
+                }
+            }
+            .padding(PWSpace.s3)
+        }
     }
 }

@@ -115,7 +115,7 @@ extension HTTPProxyHandler {
 
     private func streamFile(_ file: MapLocalLoader.FileSource, to exchange: Exchange, context: ChannelHandlerContext) {
         let request = exchange.request
-        let keepAlive = request.head.isKeepAlive
+        let keepAlive = exchange.clientKeepAlive
         let status = HTTPResponseStatus(statusCode: file.statusCode)
         var headers = HTTPHeaders(file.headers.map { ($0.name, $0.value) })
         headers.replaceOrAdd(name: "content-length", value: String(file.size))

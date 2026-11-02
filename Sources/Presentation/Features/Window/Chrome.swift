@@ -131,11 +131,53 @@ struct ProxyStatusCapsule: View {
                 }
                 .controlSize(.small)
             }
+            if let network = model.network, !model.isReadOnly {
+                Divider()
+                NetworkCapsuleSection(network: network, address: address)
+            }
             Divider()
-            Button(model.isRecording ? "Tạm dừng ghi ⌘⇧R" : "Tiếp tục ghi ⌘⇧R") { model.toggleRecording() }
+            HStack {
+                Button(model.isRecording ? "Tạm dừng ghi ⌘⇧R" : "Tiếp tục ghi ⌘⇧R") { model.toggleRecording() }
+                if let devices = model.devices, !model.isReadOnly {
+                    Button("Thiết bị…") { devices.open(devices.tab) }
+                }
+            }
         }
         .padding(PWSpace.s4)
         .frame(width: 320)
+    }
+}
+
+struct NetworkCapsuleSection: View {
+    let network: NetworkModel
+    let address: String?
+
+    private var socksAddress: String? {
+        guard let address, let colon = address.lastIndex(of: ":"), let port = Int(address[address.index(after: colon)...]) else { return nil }
+        return network.socksAddress(proxyHost: String(address[..<colon]), proxyPort: port)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PWSpace.s2) {
+            Toggle(isOn: Binding { network.settings.socks.isEnabled } set: { network.setSOCKSEnabled($0) }) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("SOCKS5 proxy").font(.headline)
+                    Text(verbatim: network.settings.socks.isEnabled ? "Đang nghe " + (socksAddress ?? "-") : "Tắt")
+                        .font(PWFont.capsuleAddress)
+                        .foregroundStyle(PWColor.textSecondary)
+                }
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            ForEach(network.badges) { badge in
+                Label(badge.detail, systemImage: badge.symbol)
+                    .font(.system(size: 12))
+                    .foregroundStyle(PWColor.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Button("Mạng…") { network.open(network.tab) }
+                .controlSize(.small)
+        }
     }
 }
 

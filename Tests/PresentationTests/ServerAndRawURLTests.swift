@@ -43,6 +43,12 @@ actor FakeProxyServer: ProxyServer {
     func updateSSLHostPatterns(_ patterns: [String]) async {
         patternUpdates.append(patterns)
     }
+
+    private(set) var networkUpdates: [NetworkSettings] = []
+
+    func updateNetworkSettings(_ settings: NetworkSettings) async {
+        networkUpdates.append(settings)
+    }
 }
 
 @MainActor

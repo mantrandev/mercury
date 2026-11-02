@@ -37,6 +37,10 @@ enum PWSemantic {
         flow.failureCode == FailureCode.proxyStopped
     }
 
+    static func streamText(position: Int, connection: String, firstNumber: Int?) -> String {
+        "Stream " + String(position) + " trên kết nối " + connection + (firstNumber.map { ", dùng lại bắt tay của flow #" + String($0) + "." } ?? ".")
+    }
+
     static func statusStyle(_ code: Int) -> BadgeStyle {
         switch FlowRecord.statusClass(for: code) {
         case .informational: BadgeStyle(foreground: PWNSColor.slate, background: PWNSColor.slateTint)

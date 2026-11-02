@@ -42,7 +42,7 @@ extension HTTPProxyHandler {
         exchange.stages.append(PipelineStage(
             kind: .upstream,
             outcome: .passed,
-            detail: relay.target.authority + retryNote,
+            detail: relay.target.authority + retryNote + exchange.networkNote,
             duration: ContinuousClock.now - relay.started
         ))
         if rules.snapshot.firstBreakpoint(url: exchange.rawURL, method: exchange.request.head.method.rawValue, phase: .response) != nil {
@@ -50,14 +50,14 @@ extension HTTPProxyHandler {
             return
         }
         let request = exchange.request
-        var keepAlive = request.head.isKeepAlive
+        var keepAlive = exchange.clientKeepAlive
         var headers = response.headers
         Self.removeHopByHop(from: &headers)
         let code = response.status.code
         let sendsBody = Self.allowsBody(status: response.status, method: request.head.method)
         if (100..<200).contains(code) || code == 204 {
             headers.remove(name: "content-length")
-        } else if sendsBody, !headers.contains(name: "content-length"), request.head.version.minor == 0 {
+        } else if sendsBody, !headers.contains(name: "content-length"), request.head.version == .http1_0 {
             keepAlive = false
         }
         if !keepAlive {
@@ -103,6 +103,9 @@ extension HTTPProxyHandler {
         }
         switch state {
         case .streaming(let original, let keepAlive, _):
+            if let upstream = relay.upstream {
+                relay.route.shared?.release(upstream)
+            }
             context.writeAndFlush(wrapOutboundOut(.end(trailers))).assumeIsolated().whenComplete { result in
                 switch result {
                 case .success:
@@ -146,7 +149,6 @@ extension HTTPProxyHandler {
         case .awaitingHead, .buffering:
             retryOrFinish(relay, error: error, context: context)
         case .streaming(let original, _, _):
-            dropPersistentUpstream()
             let reason: FlowReason = clientActive ? (Self.isTimeout(error) ? .upstreamTimeout : .upstreamUnreachable) : .clientCancelled
             let message = clientActive ? FailureMessage.upstream(error) : cancellationMessage(FailureMessage.clientClosedBeforeResponse)
             exchange.stages.append(PipelineStage(kind: .upstream, outcome: .failed, detail: message))

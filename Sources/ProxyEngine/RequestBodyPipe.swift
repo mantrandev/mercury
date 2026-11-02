@@ -40,6 +40,7 @@ final class RequestBodyPipe {
     private var queuedBytes = 0
     private var buffer = ByteBuffer()
     private(set) var ended = false
+    private var trailers: HTTPHeaders?
     let capture = BodyCapture()
 
     var shouldPauseReads: Bool {
@@ -76,12 +77,13 @@ final class RequestBodyPipe {
         }
     }
 
-    func receiveEnd() {
+    func receiveEnd(trailers: HTTPHeaders? = nil) {
         ended = true
+        self.trailers = trailers
         switch mode {
         case .streaming(let channel):
             mode = .done
-            channel.writeAndFlush(HTTPClientRequestPart.end(nil), promise: nil)
+            channel.writeAndFlush(HTTPClientRequestPart.end(trailers), promise: nil)
         case .buffering(_, let completion):
             mode = .done
             completion(buffer)
@@ -99,7 +101,7 @@ final class RequestBodyPipe {
         queuedBytes = 0
         if ended {
             mode = .done
-            channel.writeAndFlush(HTTPClientRequestPart.end(nil), promise: nil)
+            channel.writeAndFlush(HTTPClientRequestPart.end(trailers), promise: nil)
         } else {
             mode = .streaming(channel)
             channel.flush()

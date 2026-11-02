@@ -24,9 +24,12 @@ public struct CompareWindow: View {
 struct CompareContent: View {
     let comparison: FlowComparison
     @Bindable var compare: CompareModel
-    @State private var bodyRows: [DiffRow] = []
+    @State private var largeBodyRows: [DiffRow] = []
+
+    private var isLarge: Bool { comparison.bodyBytes(compare.side) > Self.inlineDiffBytes }
 
     var body: some View {
+        let bodyRows = isLarge ? largeBodyRows : comparison.body(compare.side)
         let start = comparison.startLine(compare.side)
         let headers = comparison.headers(compare.side, ignoreVolatile: compare.ignoreVolatile)
         VStack(spacing: 0) {
@@ -49,7 +52,7 @@ struct CompareContent: View {
                     .toggleStyle(.checkbox)
                     .help("Date, X-Request-Id, Age, CF-Ray, traceparent…")
                 Spacer()
-                Text(verbatim: summary(start: start, headers: headers.rows))
+                Text(verbatim: summary(start: start, headers: headers.rows, bodyRows: bodyRows))
                     .font(.system(size: 11).monospacedDigit())
                     .foregroundStyle(PWColor.textSecondary)
                 Button {
@@ -63,31 +66,13 @@ struct CompareContent: View {
             .frame(height: 40)
             Divider()
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    Section {
-                        CompareRowView(row: start, monospaced: true)
-                    } header: {
-                        CompareSectionHeader(title: compare.side == .request ? "Request line" : "Status line")
+                if bodyRows.count > Self.lazyRowThreshold {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        sections(start: start, headers: headers, bodyRows: bodyRows)
                     }
-                    Section {
-                        if headers.rows.isEmpty {
-                            CompareEmptyRow(text: "Không có header")
-                        }
-                        ForEach(headers.rows) { row in
-                            CompareRowView(row: row, monospaced: true)
-                        }
-                    } header: {
-                        CompareSectionHeader(title: "Header", detail: headers.hidden > 0 ? "ẩn " + String(headers.hidden) + " header đổi theo thời gian" : nil)
-                    }
-                    Section {
-                        if bodyRows.isEmpty {
-                            CompareEmptyRow(text: "Không có body")
-                        }
-                        ForEach(bodyRows) { row in
-                            CompareRowView(row: row, monospaced: true)
-                        }
-                    } header: {
-                        CompareSectionHeader(title: "Body", detail: "JSON được format và sắp key trước khi so")
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        sections(start: start, headers: headers, bodyRows: bodyRows)
                     }
                 }
             }
@@ -95,7 +80,41 @@ struct CompareContent: View {
         .task(id: TaskKey(left: comparison.left.id, right: comparison.right.id, side: compare.side)) {
             let comparison = comparison
             let side = compare.side
-            bodyRows = await Task.detached { comparison.body(side) }.value
+            guard comparison.bodyBytes(side) > Self.inlineDiffBytes else { return }
+            largeBodyRows = []
+            largeBodyRows = await Task.detached { comparison.body(side) }.value
+        }
+    }
+
+    static let inlineDiffBytes = 256 * 1024
+    static let lazyRowThreshold = 1500
+
+    @ViewBuilder
+    private func sections(start: DiffRow, headers: (rows: [DiffRow], hidden: Int), bodyRows: [DiffRow]) -> some View {
+        Section {
+            CompareRowView(row: start, monospaced: true)
+        } header: {
+            CompareSectionHeader(title: compare.side == .request ? "Request line" : "Status line")
+        }
+        Section {
+            if headers.rows.isEmpty {
+                CompareEmptyRow(text: "Không có header")
+            }
+            ForEach(headers.rows) { row in
+                CompareRowView(row: row, monospaced: true)
+            }
+        } header: {
+            CompareSectionHeader(title: "Header", detail: headers.hidden > 0 ? "ẩn " + String(headers.hidden) + " header đổi theo thời gian" : nil)
+        }
+        Section {
+            if bodyRows.isEmpty {
+                CompareEmptyRow(text: "Không có body")
+            }
+            ForEach(bodyRows) { row in
+                CompareRowView(row: row, monospaced: true)
+            }
+        } header: {
+            CompareSectionHeader(title: "Body", detail: "JSON được format và sắp key trước khi so")
         }
     }
 
@@ -105,7 +124,7 @@ struct CompareContent: View {
         let side: DiffSide
     }
 
-    private func summary(start: DiffRow, headers: [DiffRow]) -> String {
+    private func summary(start: DiffRow, headers: [DiffRow], bodyRows: [DiffRow]) -> String {
         let headerChanges = headers.filter { $0.kind != .same }.count
         let bodyChanges = bodyRows.filter { $0.kind != .same }.count
         if start.kind == .same && headerChanges == 0 && bodyChanges == 0 { return "Giống nhau" }

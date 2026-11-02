@@ -363,6 +363,18 @@
         <button class="nav-child" type="button" data-go="l03"><span class="nav-mark">·</span><span class="nav-order">Bài 03</span><span class="nav-title">ClientHello, SNI, ALPN</span></button>
       </div>
     </div>
+    <div class="nav-group">
+      <button class="nav-group-toggle" type="button" data-nav-group-toggle aria-expanded="false" aria-controls="mod2">
+        <span class="nav-arrow">▸</span>
+        <span class="nav-copy"><span class="nav-name">Module 2 · HTTPS MITM</span><span class="nav-sub">Bài 04–06 · CA, leaf, pinning</span></span>
+        <span class="nav-count" data-count="l04,l05,l06">0/3</span>
+      </button>
+      <div class="nav-children" id="mod2">
+        <button class="nav-child" type="button" data-go="l04"><span class="nav-mark">·</span><span class="nav-order">Bài 04</span><span class="nav-title">Root CA và chuỗi tin cậy</span></button>
+        <button class="nav-child" type="button" data-go="l05"><span class="nav-mark">·</span><span class="nav-order">Bài 05</span><span class="nav-title">Tạo leaf cert theo yêu cầu</span></button>
+        <button class="nav-child" type="button" data-go="l06"><span class="nav-mark">·</span><span class="nav-order">Bài 06</span><span class="nav-title">MITM đầy đủ và pinning</span></button>
+      </div>
+    </div>
   </aside>
 </div>
 <div class="nav-scrim" id="navScrim" hidden></div>
@@ -682,6 +694,251 @@ connectGuard.phase = .handshaking</code></pre>
   }
   </script>
 
+  <section class="view" data-view="l04" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 04 — ROOT CA VÀ CHUỖI TIN CẬY</span><button class="done-btn" type="button" data-done="l04">○ ĐÃ HIỂU</button></div>
+      <h3>Vì sao app tin một cert do proxy tự ký</h3>
+      <p class="flag">Sau bài này: giải thích được client kiểm tra một cert như thế nào, và vì sao file <code>ca-key.pem</code> là thứ nhạy cảm nhất của proxy_woman.</p>
+      <div class="player" data-scene="l04"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>Cert là một tờ giấy nói “khoá công khai này thuộc về tên X”, có <b>chữ ký</b> của bên cấp (issuer). Client tin cert khi lần theo chuỗi chữ ký và gặp một <b>Root CA</b> nằm trong trust store (kho cert gốc mà máy tin).</li>
+        <li>Lần chạy đầu, <code>CertificateAuthority.loadOrCreate</code> tạo một Root CA riêng và lưu vào <code>~/Library/Application Support/proxy_woman/</code> (<code>ca.pem</code>, <code>ca-key.pem</code>). Những lần sau chỉ đọc lại hai file này.</li>
+        <li>Khoá dùng P-256 (ECDSA), cert có hạn 10 năm. <code>notValidBefore</code> được lùi 1 ngày để máy có đồng hồ chạy chậm vẫn chấp nhận.</li>
+        <li>Extension: <code>BasicConstraints</code> CA=true với <code>maxPathLength 0</code> (chỉ được ký thẳng leaf, không được ký thêm CA trung gian), <code>KeyUsage</code> keyCertSign + cRLSign, và <code>SubjectKeyIdentifier</code>.</li>
+        <li>File khoá được ghi bằng <code>open(O_CREAT | O_EXCL, 0o600)</code>: không ghi đè file có sẵn, và chỉ chủ máy đọc được. Thư mục có quyền <code>0o700</code>.</li>
+        <li>Nút “Tin CA” chạy <code>security add-trusted-cert -r trustRoot -k login.keychain-db ca.pem</code>. Để kiểm lại, app tạo thử một leaf rồi gọi <code>SecTrustEvaluateWithError</code>.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">CertificateAuthority.swift · makeInMemory</span>
+<span class="c-blu">let</span> key = P256.Signing.PrivateKey()
+<span class="c-blu">let</span> certificate = <span class="c-blu">try</span> Certificate(
+    version: .v3,
+    serialNumber: Certificate.SerialNumber(),
+    publicKey: certificateKey.publicKey,
+    notValidBefore: now.addingTimeInterval(<span class="c-red">-86_400</span>),
+    notValidAfter: now.addingTimeInterval(86_400 * <span class="c-red">3650</span>),
+    issuer: name, subject: name,
+    signatureAlgorithm: .ecdsaWithSHA256,
+    extensions: <span class="c-blu">try</span> Certificate.Extensions {
+        Critical(BasicConstraints.isCertificateAuthority(maxPathLength: <span class="c-red">0</span>))
+        Critical(KeyUsage(keyCertSign: <span class="c-blu">true</span>, cRLSign: <span class="c-blu">true</span>))
+        SubjectKeyIdentifier(hash: certificateKey.publicKey)
+    },
+    issuerPrivateKey: certificateKey
+)
+
+<span class="c-dim">CertificateTrust.swift</span>
+[<span class="c-grn">"add-trusted-cert"</span>, <span class="c-grn">"-r"</span>, <span class="c-grn">"trustRoot"</span>, <span class="c-grn">"-k"</span>, loginKeychain.path, caFile.path]</code></pre>
+      <p class="src">Sources/Certificates/CertificateAuthority.swift · <code>makeInMemory</code>, <code>loadOrCreate</code>, <code>writePrivately</code> · Sources/SystemProxy/CertificateTrust.swift</p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span><code>pw-cli ca export /tmp/pw-ca.pem</code>, rồi <code>openssl x509 -in /tmp/pw-ca.pem -noout -subject -dates -ext basicConstraints,keyUsage</code>. Kết quả phải có <code>CA:TRUE, pathlen:0</code> và hai mốc ngày cách nhau 3650 ngày.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>“Đã tin trong Keychain” không có nghĩa mọi chương trình đều tin. Safari, Chrome và curl của macOS đọc Keychain. Python (<code>certifi</code>), Node.js và Firefox mặc định dùng kho cert riêng. iOS Simulator và điện thoại thật cũng có kho riêng. Cho các trường hợp này phải export CA rồi cài riêng.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 4.1</span><span>Ai đó copy được file <code>ca-key.pem</code> của bạn. Họ làm được gì, và vì sao <code>ca.pem</code> thì không nguy hiểm bằng?</span></summary>
+        <div class="sol"><p>Có <code>ca-key.pem</code>, họ ký được cert cho <b>bất kỳ</b> tên miền nào, và máy bạn sẽ tin các cert đó (vì CA đã nằm trong Keychain). Họ có thể giả ngân hàng hay email nếu đứng giữa được đường mạng của bạn. <code>ca.pem</code> chỉ chứa khoá công khai, ai cũng có thể có, không ký được gì. Vì vậy file khoá phải có quyền <code>0600</code>, và nên gỡ tin CA khi không dùng proxy nữa.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 4.2</span><span>Vì sao <code>notValidBefore</code> là “bây giờ trừ 1 ngày” chứ không phải “bây giờ”?</span></summary>
+        <div class="sol"><p>Thiết bị khác (simulator, máy test, máy ảo) có thể có đồng hồ chạy chậm hơn máy chạy proxy. Nếu cert bắt đầu có hiệu lực đúng “bây giờ” theo đồng hồ proxy, thiết bị chạy chậm sẽ thấy cert “chưa tới hạn” và từ chối. Lùi 1 ngày tạo ra khoảng an toàn.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 4.3</span><span>CA đã được tin trong Keychain. curl chạy được, nhưng một script Python dùng <code>requests</code> qua proxy lại báo <code>CERTIFICATE_VERIFY_FAILED</code>. Vì sao, và sửa thế nào?</span></summary>
+        <div class="sol"><p><code>requests</code> kiểm cert bằng bundle <code>certifi</code>, không đọc Keychain. Cách sửa: tạo một bundle gồm CA của proxy_woman và các CA công khai, rồi trỏ <code>REQUESTS_CA_BUNDLE</code> (hoặc <code>SSL_CERT_FILE</code>) tới file đó. Nếu chỉ dùng mỗi <code>/tmp/pw-ca.pem</code>, mọi host không đi qua MITM sẽ lỗi.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l05" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 05 — TẠO LEAF CERT THEO YÊU CẦU</span><button class="done-btn" type="button" data-done="l05">○ ĐÃ HIỂU</button></div>
+      <h3>Mỗi host một cert, tạo lúc cần, giữ trong cache</h3>
+      <p class="flag">Sau bài này: liệt kê được các trường bắt buộc của một leaf cert, và giải thích vì sao việc tạo cert phải chạy ngoài event loop.</p>
+      <div class="player" data-scene="l05"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li><b>Leaf cert</b> là cert cuối chuỗi, cert server đưa ra cho client. proxy_woman tạo leaf khi có SNI lần đầu, mỗi host một cert, không dùng wildcard.</li>
+        <li><code>issueLeaf</code> tạo một khoá P-256 mới cho mỗi leaf. Subject là <code>CN=host</code>, <b>SAN</b> (Subject Alternative Name, danh sách tên mà cert hợp lệ) là <code>dnsName(host)</code>, hoặc <code>ipAddress</code> nếu host là IP. Cert có <code>EKU serverAuth</code> và hạn 365 ngày.</li>
+        <li>Client hiện đại chỉ kiểm <b>SAN</b>, bỏ qua CN. Apple bắt buộc cert TLS phải có SAN và EKU serverAuth, và hạn tối đa 825 ngày. Leaf của proxy_woman đáp ứng cả ba điều kiện.</li>
+        <li>Có <b>hai cache LRU 512</b>. <code>CertificateAuthority.leafCache</code> giữ cert và khoá. <code>TLSInterceptor.serverContexts</code> giữ <code>NIOSSLContext</code> đã dựng sẵn.</li>
+        <li>Sinh khoá, ký cert và dựng context đều tốn CPU, nên chạy trên <code>NIOThreadPool</code>. Event loop phải luôn rảnh để phục vụ I/O của mọi kết nối khác.</li>
+        <li>Cache được ghi theo kiểu <b>kiểm lại trước khi ghi</b>: dựng xong thì xem trong cache đã có bản nào chưa. Có rồi thì dùng bản đó và bỏ bản mình vừa dựng. Nhờ vậy hai kết nối đến cùng lúc vẫn dùng chung một cert.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">CertificateAuthority.swift · issueLeaf</span>
+<span class="c-blu">let</span> alternativeName: GeneralName = Self.ipAddressBytes(host).map {
+    .ipAddress(ASN1OctetString(contentBytes: ArraySlice($0)))
+} ?? .dnsName(host)
+extensions: <span class="c-blu">try</span> Certificate.Extensions {
+    Critical(BasicConstraints.notCertificateAuthority)
+    Critical(KeyUsage(digitalSignature: <span class="c-blu">true</span>))
+    <span class="c-blu">try</span> ExtendedKeyUsage([<span class="c-red">.serverAuth</span>])
+    SubjectAlternativeNames([<span class="c-red">alternativeName</span>])
+    SubjectKeyIdentifier(hash: publicKey)
+    AuthorityKeyIdentifier(keyIdentifier: authorityKeyID)
+}
+<span class="c-blu">return</span> LeafCertificate(certificateChainDER: [leaf, root], privateKeyDER: leafKey.derRepresentation)
+
+<span class="c-dim">TLSInterceptor.swift · serverContext(for:on:)</span>
+<span class="c-blu">if let</span> cached = serverContexts.withLock({ $0.value(for: key) }) {
+    <span class="c-blu">return</span> eventLoop.makeSucceededFuture(cached)
+}
+<span class="c-blu">return</span> NIOThreadPool.singleton.<span class="c-red">runIfActive</span>(eventLoop: eventLoop) {
+    <span class="c-blu">try self</span>.makeServerContext(for: key)
+}</code></pre>
+      <p class="src">Sources/Certificates/CertificateAuthority.swift · <code>leafCertificate(for:)</code>, <code>issueLeaf</code> · Sources/ProxyEngine/TLSInterceptor.swift · <code>serverContext</code>, <code>makeServerContext</code></p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Với <code>--ssl-host example.com</code>, chạy <code>curl -v --cacert /tmp/pw-ca.pem -x http://127.0.0.1:9191 https://example.com/</code>. Output phải có: <code>subject: CN=example.com</code>, <code>subjectAltName: host "example.com" matched</code>, <code>issuer: CN=proxy_woman Root CA; O=proxy_woman</code>.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Khi cache đầy 512 host, entry cũ nhất bị đẩy ra. Lần sau host đó chỉ được cấp một leaf <b>mới</b>, với khoá khác. Chuyện này không gây lỗi, nhưng nếu so fingerprint giữa hai lần chạy thì sẽ thấy khác. Restart proxy cũng ra leaf mới, vì cache chỉ nằm trong RAM.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 5.1</span><span>Cache đang trống. Hai kết nối tới <code>api.example.com</code> đến gần như cùng lúc. Có bao nhiêu leaf được tạo, và hai kết nối dùng bao nhiêu leaf?</span></summary>
+        <div class="sol"><p>Cả hai có thể cùng tra cache, cùng không thấy, và cùng tạo leaf, nên có thể có <b>2 leaf được tạo</b>. Nhưng lúc ghi, ai ghi sau sẽ thấy đã có bản trong cache và dùng bản đó. Kết quả: hai kết nối dùng <b>1 leaf</b>, bản thừa bị bỏ. Ở tầng <code>serverContexts</code> cũng diễn ra y như vậy.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 5.2</span><span>Nếu gọi thẳng <code>makeServerContext</code> trên event loop thì có sao không? Proxy vẫn chạy được mà.</span></summary>
+        <div class="sol"><p>Mỗi event loop là một thread phục vụ rất nhiều kết nối. Trong vài mili giây đó (sinh khoá P-256, ký ECDSA, BoringSSL đọc khoá), mọi kết nối khác trên loop đó đều đứng: tunnel ngừng chép byte, request khác phải chờ. Lúc mở trình duyệt, hàng chục host mới xuất hiện cùng lúc, và độ trễ sẽ cộng dồn. Chuyển sang <code>NIOThreadPool</code> thì event loop chỉ phải chờ một future.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 5.3</span><span>Client gửi SNI rỗng, CONNECT tới <code>10.0.0.5</code>, và SSL list có <code>*</code>. Leaf có SAN kiểu gì? Nếu code ghi IP đó vào <code>dnsName</code> thì sao?</span></summary>
+        <div class="sol"><p>Không có SNI nên proxy dùng host của CONNECT, là <code>10.0.0.5</code>. <code>ipAddressBytes</code> nhận ra đây là IPv4, nên SAN có kiểu <code>iPAddress</code> với 4 byte <code>0A 00 00 05</code>. Nếu ghi IP vào <code>dnsName</code>, client sẽ báo sai host, vì theo chuẩn IP chỉ được khớp với SAN kiểu iPAddress.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l06" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 06 — MITM ĐẦY ĐỦ VÀ PINNING</span><button class="done-btn" type="button" data-done="l06">○ ĐÃ HIỂU</button></div>
+      <h3>Hai phiên TLS, một proxy ngồi giữa</h3>
+      <p class="flag">Sau bài này: vẽ lại được hai phiên TLS, biết request đã giải mã đi đường nào, và nhận ra một app đang dùng pinning.</p>
+      <div class="player" data-scene="l06"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li><b>MITM</b> (man-in-the-middle) nghĩa là proxy đóng vai server với client, và đóng vai client với server. Giữa hai phiên TLS, dữ liệu là bản rõ.</li>
+        <li><b>Phía server:</b> kết nối TCP đã mở từ lúc CONNECT. Proxy lắp lên đó <code>IdleStateHandler</code> (30s), <code>NIOSSLClientHandler</code> (gửi SNI thật, kiểm cert thật bằng root của hệ thống), các handler HTTP client, aggregator và <code>UpstreamResponseHandler</code>.</li>
+        <li><b>Phía client:</b> proxy lắp <code>NIOSSLServerHandler</code> dùng leaf, các handler HTTP server, và một <code>HTTPProxyHandler</code> <b>mới</b> ở <code>mode: .intercepted(origin)</code>. Kết nối phía server được giữ lại làm <code>persistentUpstream</code>.</li>
+        <li>Hai cuộc bắt tay chạy độc lập. Khi phía client xong, sự kiện <code>handshakeCompleted</code> ghi stage <code>tlsIntercept</code> (kèm ALPN), rồi gỡ guard và timer.</li>
+        <li>Bên trong TLS, request ở dạng đường dẫn: <code>GET /v1/me</code>. <code>handleIntercepted</code> ghép lại thành <code>https://host/v1/me</code> để hiển thị. Gặp absolute-form hoặc CONNECT thì trả <code>400</code>.</li>
+        <li>Nếu cert thật của server sai (hết hạn, sai host, tự ký, CA lạ), <code>TLSFailureDescription.upstream</code> đặt tên lỗi, và client nhận <code>502</code> với reason <code>upstreamTLSFailed</code>.</li>
+        <li><b>Pinning</b>: app tự so cert hoặc khoá của server với một giá trị ghi cứng trong app. Leaf giả không khớp, nên app huỷ kết nối dù CA đã được tin. Proxy ghi <code>clientRejectedCertificate</code>.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">HTTPProxyHandler+Connect.swift · decideInterception (rút gọn)</span>
+interceptor.serverContext(for: serverName, on: channel.eventLoop).whenComplete { result <span class="c-blu">in</span>
+    <span class="c-blu">try</span> Self.addUpstreamHandlers(to: peer.pipeline.syncOperations, ...,
+        tls: UpstreamTLSParameters(context: interceptor.upstreamContext, serverName: serverName, ...))
+    <span class="c-blu">let</span> upstream = UpstreamConnection(channel: peer, handler: ...)
+    <span class="c-blu">try</span> pipeline.addHandler(<span class="c-red">NIOSSLServerHandler(context: serverContext)</span>)
+    <span class="c-blu">try</span> Self.addHTTPServerHandlers(to: pipeline, makeHandler: { eofReader <span class="c-blu">in</span>
+        HTTPProxyHandler(..., mode: <span class="c-red">.intercepted(origin)</span>, persistentUpstream: upstream, ...)
+    }, ...)
+}
+
+<span class="c-dim">TLSFailureDescription.swift · client(_:)</span>
+<span class="c-blu">case</span> <span class="c-grn">"unknown_ca"</span>: <span class="c-blu">return</span> (.clientRejectedCertificate, <span class="c-grn">"client không tin CA (\(code))"</span>)
+<span class="c-blu">case</span> <span class="c-grn">"bad_certificate"</span>, <span class="c-grn">"certificate_unknown"</span>, ...: <span class="c-blu">return</span> (.clientRejectedCertificate, <span class="c-grn">"client từ chối cert (\(code))"</span>)</code></pre>
+      <p class="src">Sources/ProxyEngine/HTTPProxyHandler+Connect.swift · <code>decideInterception</code> · HTTPProxyHandler.swift · <code>handleIntercepted</code>, <code>userInboundEventTriggered</code>, <code>errorCaught</code> · TLSFailureDescription.swift</p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Log của <code>pw-cli</code> có dòng <code>GET https://example.com/ 200 88ms 577B decrypted [curl 265]</code>. Chữ <code>decrypted</code> cho biết request đã đi qua cả hai phiên TLS.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Khi giải mã, <b>proxy</b> mới là bên kiểm cert thật. Một site có cert lỗi, đi thẳng thì trình duyệt cho bấm “vẫn tiếp tục”, nhưng qua proxy_woman sẽ nhận <code>502</code>. Còn khi thấy <code>bad_certificate</code> hay <code>certificate_unknown</code> chỉ ở vài host, trong khi host khác giải mã bình thường, gần như chắc chắn là app đang dùng pinning.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 6.1</span><span>Server thật có cert hết hạn. Client có bắt tay xong với proxy không? Nếu có, lỗi hiện ra lúc nào và ở đâu?</span></summary>
+        <div class="sol"><p><b>Có.</b> Bắt tay phía client chỉ cần leaf, không phụ thuộc phía server. Bắt tay phía server thất bại, và <code>UpstreamResponseHandler.errorCaught</code> lưu lỗi đó lại (<code>terminalError</code>), đã được dịch thành <code>cert upstream hết hạn (upstream_cert_expired)</code>. Khi request đầu tiên tới, proxy phát hiện kết nối upstream đã hỏng, thử mở lại, lại lỗi, rồi trả <code>502</code> với reason <code>upstreamTLSFailed</code>.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 6.2</span><span>App ngân hàng báo “SSL error”. proxy_woman ghi <code>client từ chối cert (certificate_unknown)</code> cho <code>api.bank.com</code>, trong khi mọi host khác đều giải mã được. Nguyên nhân là gì, và có mấy cách xử lý?</span></summary>
+        <div class="sol"><p>Nguyên nhân là pinning: app so leaf giả với khoá đã ghim và từ chối. Có ba cách: (1) bỏ <code>api.bank.com</code> khỏi SSL list để nó đi tunnel, app chạy lại bình thường nhưng bạn không xem được nội dung; (2) dùng bản build debug của app có tắt pinning; (3) với app của chính team bạn, thêm cấu hình cho phép CA debug ở bản dev. Proxy không thể tự vượt qua pinning.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 6.3</span><span>Trong một tunnel đã giải mã tới <code>example.com</code>, client gửi <code>GET http://other.com/x HTTP/1.1</code>. proxy_woman làm gì, và vì sao luật này hợp lý?</span></summary>
+        <div class="sol"><p>URI không bắt đầu bằng <code>/</code>, nên <code>handleIntercepted</code> trả <code>400</code> với thông báo <code>notOriginFormInsideTLS</code>. Hợp lý vì kết nối upstream đã gắn với <code>example.com</code> (phiên TLS, SNI, cert đều thuộc host đó). Nếu cho phép absolute-form, client có thể lợi dụng tunnel để gửi request mang danh host này tới host khác.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <script>
+  window.SCENES = window.SCENES || {}
+  SCENES.l04 = {
+    title: 'Client kiểm chuỗi cert', h: 250,
+    nodes: [
+      { id: 'leaf', x: 20, y: 30, w: 260, h: 62, label: 'Leaf: CN=example.com', sub: 'issuer: proxy_woman Root CA' },
+      { id: 'root', x: 20, y: 160, w: 260, h: 62, label: 'proxy_woman Root CA', sub: 'CA:TRUE · pathlen 0' },
+      { id: 'cl', x: 340, y: 95, w: 210, h: 62, label: 'Client TLS', sub: 'đang kiểm chain' },
+      { id: 'kc', x: 610, y: 30, w: 250, h: 62, label: 'Keychain (login)', sub: 'trustRoot: proxy_woman' },
+      { id: 'al', x: 610, y: 160, w: 250, h: 62, label: 'Alert: unknown_ca', sub: 'khi CA chưa được tin' }
+    ],
+    wires: [['leaf', 'cl'], ['root', 'cl'], ['cl', 'kc'], ['cl', 'al']],
+    frames: [
+      { t: 'Proxy (đang đóng vai server) gửi một <b>chain</b> gồm 2 cert: leaf cho <code>example.com</code> và Root CA đã ký leaf đó.', wires: { 'leaf-cl': 'on', 'root-cl': 'on' }, msg: [{ from: 'leaf', to: 'cl', text: 'cert 1: leaf' }, { from: 'root', to: 'cl', text: 'cert 2: root' }] },
+      { t: 'Client kiểm leaf trước: tên có trong <b>SAN</b> không, có <b>EKU serverAuth</b> không, có còn hạn không.', hot: ['cl', 'leaf'], note: 'SAN            dnsName = example.com      ✓ khớp host\nEKU            serverAuth                 ✓\nBasicConstr.   CA:FALSE                   ✓\nhiệu lực       hôm qua → +365 ngày        ✓' },
+      { t: 'Kiểm chữ ký: leaf được ký bằng khoá của Root CA. <code>AuthorityKeyIdentifier</code> của leaf trùng với <code>SubjectKeyIdentifier</code> của root.', hot: ['root', 'leaf'], subs: { root: 'chữ ký leaf hợp lệ ✓' } },
+      { t: 'Câu hỏi cuối cùng: <b>Root CA này có nằm trong trust store không?</b>', hot: ['cl'], wires: { 'cl-kc': 'on' }, msg: { from: 'cl', to: 'kc', text: 'tin proxy_woman Root CA?' } },
+      { t: 'Có, vì đã chạy <code>security add-trusted-cert -r trustRoot</code>. Chain hợp lệ, bắt tay TLS tiếp tục.', ok: ['cl', 'kc'], wires: { 'leaf-cl': 'tls', 'root-cl': 'tls' }, msg: { from: 'kc', to: 'cl', text: 'trustRoot ✓', kind: 'good' } },
+      { t: 'Nếu chưa tin: client gửi alert <code>unknown_ca</code> rồi đóng. proxy_woman ghi lỗi “client không tin CA (unknown_ca)”.', hot: ['al'], dim: ['kc'], wires: { 'leaf-cl': 'cut', 'root-cl': 'cut', 'cl-kc': '', 'cl-al': 'on' }, msg: { from: 'cl', to: 'al', text: 'alert unknown_ca', kind: 'rust' } }
+    ]
+  }
+  SCENES.l05 = {
+    title: 'Tạo leaf và cache', h: 250,
+    nodes: [
+      { id: 'ev', x: 20, y: 40, w: 210, h: 62, label: 'Event loop', sub: 'phục vụ I/O, không được chặn' },
+      { id: 'ic', x: 330, y: 40, w: 220, h: 62, label: 'TLSInterceptor', sub: 'serverContexts · LRU 512' },
+      { id: 'tp', x: 650, y: 40, w: 210, h: 62, label: 'NIOThreadPool', sub: 'chạy việc nặng' },
+      { id: 'ctx', x: 330, y: 165, w: 220, h: 62, label: 'NIOSSLContext', sub: 'leaf + key · ALPN http/1.1' },
+      { id: 'ca', x: 650, y: 165, w: 210, h: 62, label: 'CertificateAuthority', sub: 'leafCache · LRU 512' }
+    ],
+    wires: [['ev', 'ic'], ['ic', 'tp'], ['tp', 'ca'], ['ca', 'ctx'], ['ctx', 'ic']],
+    frames: [
+      { t: 'SNI <code>api.example.com</code> vừa được đọc xong. Event loop xin một context TLS cho tên này.', hot: ['ev'], wires: { 'ev-ic': 'on' }, msg: { from: 'ev', to: 'ic', text: 'serverContext(for: api.example.com)' } },
+      { t: 'Tra <code>serverContexts</code>: chưa có. Đây là lần đầu proxy gặp host này.', hot: ['ic'], subs: { ic: 'cache miss' } },
+      { t: 'Việc tạo cert tốn CPU nên được đẩy sang thread pool. Event loop nhận về một future và quay lại phục vụ kết nối khác.', hot: ['tp'], wires: { 'ic-tp': 'on' }, msg: { from: 'ic', to: 'tp', text: 'runIfActive { makeServerContext }' } },
+      { t: '<code>leafCertificate(for:)</code> cũng chưa có trong <code>leafCache</code>, nên <code>issueLeaf</code> chạy: tạo khoá P-256 mới rồi ký bằng khoá của CA.', hot: ['ca'], wires: { 'tp-ca': 'on' }, msg: { from: 'tp', to: 'ca', text: 'leafCertificate(for:)' }, note: 'subject   CN=api.example.com\nSAN       dnsName: api.example.com\nEKU       serverAuth\nKeyUsage  digitalSignature\nhạn       hôm qua → +365 ngày\nký bởi    proxy_woman Root CA (ECDSA-SHA256)' },
+      { t: 'Kết quả là chain <code>[leaf, root]</code> kèm khoá riêng của leaf. Từ đó dựng <code>NIOSSLContext</code> ở chế độ server, ALPN <code>http/1.1</code>.', hot: ['ctx'], wires: { 'ca-ctx': 'on' }, msg: { from: 'ca', to: 'ctx', text: 'LeafCertificate', kind: 'rust' } },
+      { t: 'Ghi vào cache theo kiểu kiểm lại: nếu kết nối khác đã ghi trước thì dùng bản của nó.', hot: ['ic'], wires: { 'ctx-ic': 'on' }, subs: { ic: 'đã cache api.example.com' }, msg: { from: 'ctx', to: 'ic', text: 'insert (kiểm lại trước)' } },
+      { t: 'Future hoàn tất trên event loop. Proxy lắp <code>NIOSSLServerHandler</code> với context này.', ok: ['ev'], msg: { from: 'ic', to: 'ev', text: 'context sẵn sàng', kind: 'good' } },
+      { t: 'Kết nối sau tới cùng host: <b>cache hit</b>, trả về ngay bằng <code>makeSucceededFuture</code>, không đụng tới thread pool hay CA.', ok: ['ic'], dim: ['tp', 'ca', 'ctx'], wires: { 'ic-tp': '', 'tp-ca': '', 'ca-ctx': '', 'ctx-ic': '' }, msg: { from: 'ic', to: 'ev', text: 'cache hit', kind: 'good' } }
+    ]
+  }
+  SCENES.l06 = {
+    title: 'MITM: hai phiên TLS', h: 260,
+    nodes: [
+      { id: 'c', x: 20, y: 40, w: 150, h: 62, label: 'Client', sub: 'app / curl' },
+      { id: 'f', x: 197, y: 40, w: 150, h: 62, label: 'TLS server', sub: 'leaf giả' },
+      { id: 'h', x: 374, y: 40, w: 150, h: 62, label: 'ProxyHandler', sub: '.intercepted' },
+      { id: 'b', x: 551, y: 40, w: 150, h: 62, label: 'TLS client', sub: 'kiểm cert thật' },
+      { id: 's', x: 728, y: 40, w: 132, h: 62, label: 'Server', sub: 'api.example.com' },
+      { id: 'pin', x: 20, y: 175, w: 327, h: 62, label: 'Pinning', sub: 'app so khoá cert với giá trị ghim' },
+      { id: 'log', x: 374, y: 175, w: 327, h: 62, label: 'Flow', sub: 'stages + reason' }
+    ],
+    wires: [['c', 'f'], ['f', 'h'], ['h', 'b'], ['b', 's'], ['c', 'pin'], ['h', 'log']],
+    frames: [
+      { t: 'SNI khớp SSL list. Trên kết nối TCP đã mở sẵn tới server, proxy lắp <code>NIOSSLClientHandler</code>, rồi bắt tay với SNI thật.', hot: ['b'], wires: { 'b-s': 'on' }, msg: { from: 'b', to: 's', text: 'ClientHello SNI=api.example.com' } },
+      { t: 'Server trả <b>cert thật</b>. TLS client kiểm cert này bằng root CA của hệ thống, giống hệt một trình duyệt.', ok: ['b'], wires: { 'b-s': 'tls' }, msg: { from: 's', to: 'b', text: 'cert thật (CA công khai)', kind: 'good' } },
+      { t: 'Phía client: lắp <code>NIOSSLServerHandler</code> dùng leaf, các handler HTTP server, và một <code>HTTPProxyHandler</code> mới ở chế độ <code>.intercepted</code>.', hot: ['f', 'h'], wires: { 'c-f': 'on', 'f-h': 'on', 'h-b': 'on' }, msg: { from: 'f', to: 'c', text: 'ServerHello + leaf giả', kind: 'rust' } },
+      { t: 'Client tin leaf, vì Root CA đã nằm trong Keychain. Sự kiện <code>handshakeCompleted</code> tới: stage <code>tlsIntercept</code> passed (ALPN http/1.1), guard và timer được gỡ.', ok: ['c', 'f'], wires: { 'c-f': 'tls' }, subs: { f: 'handshake xong' } },
+      { t: 'Client gửi request. Trên dây nó vẫn được mã hoá…', msg: { from: 'c', to: 'f', text: '[TLS] 17 03 03 …', kind: 'warn' } },
+      { t: '…TLS server giải mã, và <code>HTTPProxyHandler</code> nhận được bản rõ: <code>GET /v1/me</code>. <code>handleIntercepted</code> ghép thành <code>https://api.example.com/v1/me</code>.', hot: ['h'], msg: { from: 'f', to: 'h', text: 'GET /v1/me' }, note: 'GET /v1/me HTTP/1.1\nHost: api.example.com\nAuthorization: Bearer eyJ…\nAccept: application/json' },
+      { t: 'Request đi tiếp qua <code>persistentUpstream</code>, được mã hoá lại bằng phiên TLS thứ hai.', msg: { from: 'h', to: 's', text: 'GET /v1/me' } },
+      { t: 'Response quay về dưới dạng bản rõ trong proxy. Proxy giữ bản sao body, rồi gửi lại cho client qua phiên TLS thứ nhất.', msg: [{ from: 's', to: 'h', text: '200 OK {"id":42}' }] },
+      { t: 'Client nhận response. Proxy ghi Flow với reason <code>decrypted</code>: accept → … → tlsIntercept → interceptors → upstream → record.', ok: ['log'], wires: { 'h-log': 'on' }, msg: [{ from: 'h', to: 'c', text: '200 OK', kind: 'good' }, { from: 'h', to: 'log', text: 'Flow: decrypted', kind: 'rust' }] },
+      { t: 'Trường hợp app có <b>pinning</b>: khoá của leaf giả không khớp khoá đã ghim. App gửi alert và đóng kết nối. Proxy ghi <code>clientRejectedCertificate</code>.', reset: true, hot: ['pin', 'c'], wires: { 'c-f': 'cut', 'c-pin': 'on', 'b-s': 'tls' }, msg: { from: 'c', to: 'f', text: 'alert certificate_unknown', kind: 'rust' } }
+    ]
+  }
+  </script>
+
   <div class="foot">
     Nội dung dựa trên Sources/ của proxy_woman tại commit 811fd21. Code trong bài được rút gọn để dễ đọc; tên hàm và file giữ nguyên để bạn tự mở ra đọc.
     Tiến độ và trạng thái flashcard chỉ lưu trong trình duyệt đang dùng (localStorage).
@@ -767,20 +1024,29 @@ connectGuard.phase = .handshaking</code></pre>
 
     const flyPacket = (m, done) => {
       const a = nodes[m.from], b = nodes[m.to]
-      const [p, q] = anchors(a, b)
-      const off = m.lane != null ? m.lane : (q.x >= p.x && Math.abs(q.x - p.x) > Math.abs(q.y - p.y) ? -15 : 15)
-      const vertical = Math.abs(q.x - p.x) <= Math.abs(q.y - p.y)
+      const ca = center(a), cb = center(b)
+      const vertical = Math.abs(cb.x - ca.x) < Math.abs(cb.y - ca.y) * 1.4
       const g = make('g', { class: 'pkt ' + (m.kind || 'ink') }, pktLayer)
-      const text = m.text
-      const w = Math.min(360, text.length * 6.5 + 18)
+      const w = Math.min(360, m.text.length * 6.5 + 18)
       make('rect', { x: -w / 2, y: -10, width: w, height: 20, rx: 2 }, g)
       const t = make('text', { x: 0, y: 4, 'text-anchor': 'middle' }, g)
-      t.textContent = text
+      t.textContent = m.text
+      let p, q
+      if (vertical) {
+        const [pa, qa] = anchors(a, b)
+        const dx = w / 2 + 8
+        p = { x: pa.x + dx, y: pa.y }
+        q = { x: qa.x + dx, y: qa.y }
+      } else if (cb.x >= ca.x) {
+        p = { x: ca.x, y: a.y - 14 }
+        q = { x: cb.x, y: b.y - 14 }
+      } else {
+        p = { x: ca.x, y: a.y + a.h + 14 }
+        q = { x: cb.x, y: b.y + b.h + 14 }
+      }
       const place = k => {
-        let x = p.x + (q.x - p.x) * k, y = p.y + (q.y - p.y) * k
-        if (vertical) x += off > 0 ? w / 2 + 6 : -(w / 2 + 6)
-        else y += off
-        x = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, x))
+        const x = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, p.x + (q.x - p.x) * k))
+        const y = p.y + (q.y - p.y) * k
         g.setAttribute('transform', 'translate(' + x + ',' + y + ')')
       }
       if (reduce) { place(1); done && done(); return }

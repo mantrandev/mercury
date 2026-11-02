@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>proxy_woman từ bên trong — khóa học</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23EDF0F4'/%3E%3Crect x='24' y='20' width='16' height='24' fill='%23FBE9E0' stroke='%23C1440E' stroke-width='4'/%3E%3Cpath d='M4 32h18M42 32h18M52 24l8 8-8 8' fill='none' stroke='%231B2A41' stroke-width='4'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#EDF0F4; --grid:#C9D2DC; --ink:#1B2A41; --ink-soft:#4A5A6E;
+    --rust:#C1440E; --rust-soft:#FBE9E0; --peach:#F4B08C; --white:#FFF;
+    --mut:#E7EAEF; --panel:#F4F6F8; --steel:#9AA6B4;
+    --good:#2E7D5B; --warn:#9A6A1F;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --hand:"Patrick Hand",ui-rounded,"Segoe Print",var(--mono);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;min-height:100%}
+  body{
+    font-family:var(--mono);background:var(--paper);color:var(--ink);padding:16px;
+    background-image:linear-gradient(var(--grid) .5px,transparent .5px),linear-gradient(90deg,var(--grid) .5px,transparent .5px);
+    background-size:24px 24px;
+  }
+  .sheet{width:100%;max-width:none;margin:0;border:1.5px solid var(--ink);outline:.5px solid var(--ink);
+         outline-offset:5px;padding:22px;background:rgba(237,240,244,.6)}
+  .content{width:100%;max-width:none;min-width:0}
+  h1{font-size:clamp(17px,3.4vw,24px);letter-spacing:.5px}
+  .sub{font-size:12px;color:var(--rust);font-weight:700;margin:4px 0 14px}
+  .meta{display:flex;flex-wrap:wrap;gap:5px 18px;font-size:10.5px;color:var(--ink-soft);
+        border-top:1px solid var(--grid);border-bottom:1px solid var(--grid);padding:9px 0;margin-bottom:16px}
+  .meta b{color:var(--ink);font-weight:700;letter-spacing:1px}
+  .meta .ok{color:var(--good)} .meta .hot{color:var(--rust)}
+  section{margin-top:22px}
+  h2{font-size:14px;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:9px;
+     padding-bottom:6px;border-bottom:1.2px solid var(--ink)}
+  h3{font-size:13.5px;margin:14px 0 7px}
+  p{font-size:12px;line-height:1.7;color:var(--ink-soft);margin:9px 0}
+  p b,li b,td b{color:var(--ink);font-weight:700}
+  a{color:var(--rust)}
+  .k{font-size:10px;font-weight:700;letter-spacing:2px;color:var(--ink-soft)}
+  .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+  .tab{font-family:var(--mono);font-size:11.5px;padding:8px 12px;cursor:pointer;
+       background:var(--white);border:1.2px solid var(--ink);color:var(--ink);transition:all .15s}
+  .tab:hover{box-shadow:3px 3px 0 var(--ink);transform:translateY(-2px)}
+  .tab.active{background:var(--ink);color:var(--white)}
+  .tab.active .n{color:var(--peach)}
+  .tab .n{font-weight:700;margin-right:6px}
+  .stage-wrap{border:1.2px solid var(--ink);background:var(--white);position:relative}
+  .stage-wrap svg{display:block;width:100%;height:auto}
+  .lanehdr{font-size:13px;font-weight:700;letter-spacing:1px}
+  .divider{stroke:var(--grid);stroke-width:1.2;stroke-dasharray:4 4}
+  .node rect{fill:var(--white);stroke:var(--ink);stroke-width:1.2;transition:all .3s}
+  .node .lbl{font-size:12px;font-weight:700;fill:var(--ink)}
+  .node .sub2{font-size:9.5px;fill:var(--ink-soft)}
+  .node.active rect{fill:var(--rust-soft);stroke:var(--rust);stroke-width:2}
+  .node.active .lbl{fill:var(--rust)}
+  .edge{stroke:var(--ink-soft);stroke-width:1.2;fill:none}
+  .panel{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  .desc,.mind{border:1.2px solid var(--ink);background:var(--white);padding:14px;min-height:120px}
+  .desc{border-color:var(--ink-soft)}
+  .mind{border-color:var(--rust)}
+  .mind .k{color:var(--rust)}
+  .desc h3,.mind h3{font-size:13.5px;margin:6px 0 8px}
+  .desc p{color:var(--ink-soft)} .mind p{color:var(--ink)}
+  .cost{margin-top:10px;font-size:11px;font-weight:700}
+  .desc .cost{color:var(--ink)} .mind .cost{color:var(--rust)}
+  .flag{margin-top:8px;font-size:11px;line-height:1.65;font-weight:700;padding:7px 10px;border:1px dashed;
+        color:var(--ink);border-color:var(--steel);background:var(--panel)}
+  .flag.hot{color:var(--rust);border-color:var(--rust);background:var(--rust-soft)}
+  .flag.ok{color:var(--good);border-color:var(--good);background:var(--white)}
+  .tiles{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+  .tile{flex:1 1 150px;border:1.2px solid var(--ink);background:var(--white);padding:11px 13px}
+  .tile .k{display:block;margin-bottom:4px}
+  .tile .v{font-size:21px;font-weight:700;color:var(--ink);line-height:1.2}
+  .tile .u{font-size:10.5px;color:var(--ink-soft)}
+  .tile.hot{border-color:var(--rust)} .tile.hot .v{color:var(--rust)}
+  .bar{margin-bottom:13px}
+  .bar .lbl{display:flex;justify-content:space-between;gap:12px;font-size:11.5px;margin-bottom:4px}
+  .bar .val{font-weight:700}
+  .bar .track{height:13px;background:var(--mut);border:1px solid var(--grid)}
+  .bar .fill{height:100%;background:var(--ink);transition:width .2s}
+  .bar.hot .fill{background:var(--rust)}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:11.5px}
+  thead th{text-align:left;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-soft);
+           font-weight:700;padding:0 12px 7px 0;border-bottom:1.2px solid var(--ink)}
+  tbody td{padding:9px 12px 9px 0;border-bottom:1px solid var(--grid);vertical-align:top;color:var(--ink-soft)}
+  tbody tr:hover td{background:var(--white);color:var(--ink)}
+  thead th:last-child,tbody td:last-child{padding-right:0}
+  .x{color:var(--rust);font-weight:700} .yes{color:var(--good);font-weight:700}
+  .filter-field{display:block;width:100%;font-family:var(--mono);font-size:12px;line-height:1.4;color:var(--ink);
+                background:var(--white);border:1.2px solid var(--ink);padding:12px 14px;margin:0 0 18px;outline:none;
+                transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+  .filter-field:focus{border-color:var(--rust);box-shadow:3px 3px 0 var(--ink);transform:translateY(-2px)}
+  .filter-field::placeholder{color:var(--steel)}
+  .interactive-table{border-collapse:separate;border-spacing:0 8px;margin:4px 0 12px}
+  .interactive-table thead th{padding:0 16px 8px}
+  .interactive-table tbody tr[data-interactive]{cursor:pointer;transition:box-shadow .15s ease,transform .15s ease}
+  .interactive-table tbody tr[data-interactive] td{padding:14px 16px;vertical-align:middle;background:rgba(255,255,255,.48);
+                                                     border-top:1px solid var(--grid);border-bottom:1px solid var(--grid)}
+  .interactive-table tbody tr[data-interactive] td:first-child{border-left:1px solid var(--grid)}
+  .interactive-table tbody tr[data-interactive] td:last-child{border-right:1px solid var(--grid)}
+  .interactive-table tbody tr[data-interactive]:not(.selected):hover{box-shadow:3px 3px 0 var(--ink);transform:translateY(-2px)}
+  .interactive-table tbody tr[data-interactive]:not(.selected):hover td{background:var(--white);border-color:var(--ink)}
+  .interactive-table tbody tr.selected td,.interactive-table tbody tr.selected:hover td{background:var(--rust-soft);color:var(--ink);border-color:var(--rust)}
+  .interactive-table tbody tr.selected:hover{box-shadow:none;transform:none}
+  .inline-detail-row td{padding:0;border-bottom:0;background:transparent!important}
+  .detail-reveal{display:grid;grid-template-rows:0fr;opacity:0;transform:translateY(-4px);
+                 transition:grid-template-rows .28s cubic-bezier(.2,.8,.2,1),opacity .18s ease,transform .28s cubic-bezier(.2,.8,.2,1)}
+  .detail-reveal-inner{min-height:0;overflow:hidden}
+  .inline-detail-row.open .detail-reveal{grid-template-rows:1fr;opacity:1;transform:translateY(0)}
+  [hidden]{display:none!important}
+  pre{background:var(--white);border:1.2px solid var(--ink-soft);padding:12px 14px;overflow-x:auto;margin:12px 0}
+  code{font-family:var(--mono);font-size:11.5px}
+  pre code{color:var(--ink);line-height:1.65}
+  p code,li code,td code{background:var(--white);border:1px solid var(--grid);padding:1px 5px;font-size:11px}
+  .c-red{color:var(--rust)} .c-grn{color:var(--good)} .c-amb{color:var(--warn)}
+  .c-blu{color:var(--ink-soft)} .c-dim{color:var(--steel)}
+  ol.steps{list-style:none;counter-reset:s;margin:12px 0}
+  ol.steps li{counter-increment:s;position:relative;padding-left:26px;margin-bottom:10px;
+              font-size:11.5px;line-height:1.65;color:var(--ink-soft)}
+  ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17px;height:17px;line-height:17px;
+       text-align:center;border-radius:50%;background:var(--ink);color:var(--white);font-size:10px;font-weight:700}
+  ol.steps li b{display:block;color:var(--ink)}
+  .legend{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  .lg{border:1.2px solid var(--steel);padding:12px}
+  .lg.hot{border-color:var(--rust)}
+  .lg h4{font-size:12px;letter-spacing:1px;margin-bottom:8px;color:var(--ink-soft)}
+  .lg.hot h4{color:var(--rust)}
+  .lg .item{font-size:11.5px;line-height:1.55;margin-bottom:7px;padding-left:22px;position:relative;color:var(--ink-soft)}
+  .lg .item b{position:absolute;left:0;top:0;width:16px;height:16px;line-height:16px;text-align:center;
+              border-radius:50%;font-size:10px;color:var(--white);background:var(--steel)}
+  .lg.hot .item b{background:var(--peach);color:var(--ink)}
+  .lg .item.on{color:var(--ink);font-weight:600}
+  .lg .item.on b{background:var(--rust);color:var(--white)}
+  .controls{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+  button{font-family:var(--mono);font-size:12px;padding:8px 16px;cursor:pointer;
+         background:var(--ink);color:var(--white);border:none;transition:all .15s}
+  button:hover{background:var(--rust)}
+  button.ghost{background:var(--white);color:var(--ink);border:1.2px solid var(--ink)}
+  button.ghost:hover{box-shadow:3px 3px 0 var(--ink)}
+  .dots{display:flex;gap:5px;margin-left:auto}
+  .dot{width:9px;height:9px;border:1px solid var(--ink);background:var(--white);cursor:pointer}
+  .dot.on{background:var(--rust);border-color:var(--rust)}
+  .dot.past{background:var(--ink-soft);border-color:var(--ink-soft)}
+  .foot{font-size:10px;color:var(--ink-soft);margin-top:16px;line-height:1.7;
+        border-top:1px solid var(--grid);padding-top:10px}
+  .card{border:1.2px solid var(--ink-soft);background:var(--white);padding:16px 18px;margin:14px 0}
+  .card > :last-child{margin-bottom:0}
+  .card-top{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  .dang{font-size:10px;font-weight:700;letter-spacing:2px;color:var(--rust);text-transform:uppercase;flex:1;min-width:0;padding-top:4px}
+  .card h3:first-of-type{margin-top:0}
+  .done-btn{font-size:10px;letter-spacing:1px;padding:5px 10px;background:var(--white);color:var(--ink-soft);
+            border:1.2px solid var(--grid);white-space:nowrap}
+  .done-btn:hover{background:var(--white);border-color:var(--ink);color:var(--ink);box-shadow:3px 3px 0 var(--ink);transform:translateY(-2px)}
+  .done-btn.on{background:var(--good);border-color:var(--good);color:var(--white)}
+  .done-btn.on:hover{background:var(--good);box-shadow:3px 3px 0 var(--ink)}
+  pre.mat{font-family:var(--mono);font-size:11.5px;line-height:1.65;color:var(--ink);white-space:pre}
+  .eq{display:block;font-family:var(--mono);font-size:12.5px;text-align:center;color:var(--ink);
+      background:var(--white);border:1.2px solid var(--rust);padding:11px 13px;margin:12px 0;overflow-x:auto;white-space:nowrap}
+  details.ex{border:1.2px solid var(--grid);background:var(--white);margin:12px 0}
+  details.ex[open]{border-color:var(--ink)}
+  details.ex > summary{cursor:pointer;list-style:none;padding:12px 14px;font-size:11.5px;line-height:1.6;
+                       display:flex;gap:10px;align-items:flex-start;color:var(--ink);transition:all .15s}
+  details.ex > summary::-webkit-details-marker{display:none}
+  details.ex > summary:hover{background:var(--panel)}
+  details.ex > summary::after{content:"SHOW SOLUTION";margin-left:auto;flex:none;align-self:center;
+      font-size:10px;letter-spacing:1.5px;color:var(--rust);border:1px solid var(--rust);padding:4px 8px;white-space:nowrap}
+  details.ex[open] > summary::after{content:"HIDE";color:var(--ink-soft);border-color:var(--steel)}
+  .exno{font-size:10px;letter-spacing:1px;color:var(--white);background:var(--ink-soft);padding:3px 6px;flex:none;white-space:nowrap}
+  .sol{padding:2px 14px 14px;border-top:1px solid var(--grid);font-size:11.5px;line-height:1.7;color:var(--ink-soft)}
+  .sol > :last-child{margin-bottom:0}
+  .sol b{color:var(--ink)}
+  .paper{border:1.2px solid var(--ink);background:var(--white);margin:16px 0}
+  .paper-head{padding:14px 16px;border-bottom:1.2px solid var(--ink);background:var(--panel)}
+  .paper-head .sch{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-soft);margin:0 0 5px}
+  .paper-head .ttl{font-family:var(--hand);font-size:19px;letter-spacing:.3px;margin:0;color:var(--ink)}
+  .paper-head .sub{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-soft);margin:6px 0 0;font-weight:400}
+  .paper-body{padding:2px 16px 16px}
+  .q{border-top:1px solid var(--grid);padding-top:14px;margin-top:14px}
+  .q:first-child{border-top:none}
+  .q-head{display:flex;gap:12px;align-items:baseline;margin-bottom:7px}
+  .q-no{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--rust);font-weight:700;white-space:nowrap}
+  .q-pt{font-size:10px;color:var(--steel);margin-left:auto;white-space:nowrap}
+  .q-body{font-size:11.5px;line-height:1.7;color:var(--ink-soft)}
+  .q-body > p:first-child{margin-top:0;color:var(--ink)}
+  .ans{margin-top:12px;padding:13px 15px;background:var(--white);border:1.2px solid var(--rust);overflow-x:auto}
+  .ans > :last-child{margin-bottom:0}
+  .ans .lab{display:block;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--rust);font-weight:700;margin-bottom:7px}
+  .ans p{color:var(--ink)}
+  .view{margin-top:4px}
+  .view > h2:first-child{margin-top:0}
+  .view .controls{margin-top:22px;padding-top:14px;border-top:1px solid var(--grid)}
+  .view .controls .pill{margin-left:auto;margin-right:auto;letter-spacing:1px}
+  .view .controls button[disabled]{opacity:.35;cursor:default;box-shadow:none;transform:none}
+  .app-shell{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:start;width:100%;min-width:0}
+  .sidebar-slot{width:320px;min-width:0;transition:width .22s cubic-bezier(.2,.8,.2,1)}
+  .sidebar{width:320px;max-height:calc(100vh - 54px);position:sticky;top:16px;overflow-y:auto;
+           background:var(--white);border:1.2px solid var(--ink);padding:10px;transform:translateX(0);
+           transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+  .app-shell.nav-collapsed{gap:0}
+  .app-shell.nav-collapsed .sidebar-slot{width:0}
+  .app-shell.nav-collapsed .sidebar{transform:translateX(calc(-100% - 18px))}
+  .app-main{width:100%;min-width:0}
+  .sidebar-top,.nav-progress-head,.nav-topline{display:flex;align-items:center;gap:10px}
+  .sidebar-top{justify-content:space-between;border-bottom:1.2px solid var(--ink);padding-bottom:8px;margin-bottom:10px}
+  .sidebar-close{padding:5px 9px;line-height:1}
+  .nav-progress{border:1px solid var(--grid);background:var(--panel);padding:10px;margin-bottom:10px}
+  .nav-progress-head{justify-content:space-between;font-size:11px;margin-bottom:7px}
+  .nav-progress-head strong{color:var(--rust)}
+  .nav-progress-track{height:9px;background:var(--mut);border:1px solid var(--grid)}
+  .nav-progress-fill{height:100%;width:var(--progress);background:var(--rust)}
+  .nav-section{border-bottom:1.2px solid var(--ink);padding:6px 0;margin:10px 0 8px}
+  .nav-item{display:flex;align-items:center;gap:8px;text-align:left;width:100%;padding:9px 10px;margin-bottom:6px;
+            background:var(--white);border:1.2px solid var(--grid);color:var(--ink)}
+  .nav-item:hover{background:var(--white);border-color:var(--ink);color:var(--ink)}
+  .nav-item.active{background:var(--ink);border-color:var(--ink);color:var(--white)}
+  .nav-item .ic{color:var(--rust)}
+  .nav-item.active .ic{color:var(--peach)}
+  .nav-group{border:1px solid var(--grid);background:var(--white);margin-bottom:6px}
+  .nav-group.open{border-color:var(--ink)}
+  .nav-group-toggle{display:flex;align-items:flex-start;gap:8px;text-align:left;width:100%;padding:16px 12px;
+                    background:transparent;border:0;color:var(--ink)}
+  .nav-group-toggle:hover{background:var(--panel);color:var(--ink)}
+  .nav-arrow{color:var(--rust);font-size:10px;line-height:1.6}
+  .nav-copy{min-width:0;flex:1}
+  .nav-name{display:block;color:var(--ink);font-size:12.5px;font-weight:700;line-height:1.4}
+  .nav-group.done .nav-name{color:var(--good)}
+  .nav-sub{display:block;color:var(--ink-soft);font-size:10.5px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nav-count{color:var(--steel);font-size:11px;font-weight:700;white-space:nowrap}
+  .nav-count.hot{color:var(--rust)}
+  .nav-count.ok{color:var(--good)}
+  .nav-children{display:none;border-top:1px solid var(--grid);padding:8px}
+  .nav-group.open .nav-children{display:block}
+  .nav-child{display:grid;grid-template-columns:12px auto minmax(0,1fr);align-items:baseline;gap:6px;text-align:left;
+             width:100%;padding:16px 12px;background:transparent;border:0;color:var(--ink-soft);line-height:1.6}
+  .nav-child:hover{background:var(--mut);color:var(--ink)}
+  .nav-child.active{background:var(--rust-soft);color:var(--ink)}
+  .nav-mark{color:var(--steel)}
+  .nav-child.done .nav-mark{color:var(--good)}
+  .nav-order{color:var(--ink);font-weight:700;white-space:nowrap}
+  .nav-child.active .nav-order{color:var(--rust)}
+  .nav-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nav-topline{margin-bottom:12px}
+  .pill{border:1px solid var(--grid);background:var(--white);padding:6px 9px;font-size:10.5px;color:var(--ink-soft)}
+  .nav-scrim{display:none}
+  body.nav-lock{overflow:hidden}
+  @media(max-width:900px){
+    .app-shell{display:block}
+    .sidebar-slot{width:0}
+    .sidebar{position:fixed;z-index:60;top:0;bottom:0;left:0;width:min(320px,calc(100vw - 40px));max-height:none;
+             transform:translateX(-100%)}
+    .app-shell.nav-collapsed .sidebar{transform:translateX(-100%)}
+    .app-shell.nav-open .sidebar{transform:translateX(0)}
+    .nav-scrim{display:block;position:fixed;z-index:55;inset:0;background:rgba(27,42,65,.45)}
+  }
+  @media(max-width:660px){body{padding:8px}.sheet{padding:14px}.panel,.legend{grid-template-columns:1fr}
+    .card{padding:13px 14px}.paper-body{padding:2px 12px 12px}pre.mat{font-size:10.3px}.eq{font-size:11px}
+    .interactive-table,.interactive-table tbody,.interactive-table tr,.interactive-table td{display:block;width:100%}
+    .interactive-table thead{display:none}
+    .interactive-table tbody tr[data-interactive]{border:1.2px solid var(--ink);background:var(--white);margin:10px 0;padding:12px}
+    .interactive-table tbody tr.selected{border-color:var(--rust)}
+    .interactive-table tbody tr[data-interactive] td{border:0!important;padding:6px 0;background:transparent!important}
+    .interactive-table tbody tr.inline-detail-row{border:0;background:transparent;padding:0;margin:0}
+    .interactive-table tbody tr.inline-detail-row.open{margin-bottom:16px}}
+  @media(prefers-reduced-motion:reduce){.tab,button,.filter-field,.interactive-table tbody tr[data-interactive],.detail-reveal,.sidebar-slot,.sidebar{transition:none}}
+  h1,h3,h4{font-family:var(--hand)}
+  h1{font-size:clamp(20px,3.6vw,28px)}
+  h3{font-size:16px}
+  h4{font-size:15px;margin:16px 0 6px}
+  .lead{font-size:12.5px;line-height:1.75;color:var(--ink);margin:10px 0}
+  .card ul{margin:8px 0 8px 18px}
+  .card li{font-size:12px;line-height:1.7;color:var(--ink-soft);margin:3px 0}
+  .flag .lab{display:block;font-size:10px;letter-spacing:2px;text-transform:uppercase;margin-bottom:3px}
+  .src{font-size:10.5px;color:var(--ink-soft);margin:-6px 0 12px}
+  .src code{font-size:10.5px}
+  details.ex > summary::after{content:"XEM LỜI GIẢI"}
+  details.ex[open] > summary::after{content:"ẨN"}
+  .player{border:1.2px solid var(--ink);background:var(--white);margin:14px 0}
+  .player-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--grid);background:var(--panel)}
+  .player-head .k{color:var(--rust)}
+  .player-time{font-size:10.5px;color:var(--ink-soft);white-space:nowrap}
+  .player svg{display:block;width:100%;height:auto}
+  .player .nd rect{fill:var(--white);stroke:var(--ink);stroke-width:1.2;transition:fill .3s,stroke .3s}
+  .player .nd{transition:opacity .3s}
+  .player .nd .lbl{font-size:12.5px;font-weight:700;fill:var(--ink)}
+  .player .nd .sub2{font-size:10px;fill:var(--ink-soft)}
+  .player .nd.hot rect{fill:var(--rust-soft);stroke:var(--rust);stroke-width:2}
+  .player .nd.hot .lbl{fill:var(--rust)}
+  .player .nd.ok rect{stroke:var(--good);stroke-width:2}
+  .player .nd.ok .lbl{fill:var(--good)}
+  .player .nd.dim{opacity:.28}
+  .player .wire{stroke:var(--grid);stroke-width:1.4;stroke-dasharray:4 4;fill:none;transition:stroke .3s}
+  .player .wire.on{stroke:var(--ink-soft);stroke-dasharray:none}
+  .player .wire.tls{stroke:var(--good);stroke-width:3;stroke-dasharray:none}
+  .player .wire.raw{stroke:var(--warn);stroke-width:2.2;stroke-dasharray:9 4}
+  .player .wire.cut{stroke:var(--rust);stroke-width:1.6;stroke-dasharray:2 5}
+  .player .pkt rect{stroke-width:1.2}
+  .player .pkt text{font-size:10.5px;font-weight:700}
+  .player .pkt.ink rect{fill:var(--ink);stroke:var(--ink)}
+  .player .pkt.ink text{fill:var(--white)}
+  .player .pkt.rust rect{fill:var(--rust-soft);stroke:var(--rust)}
+  .player .pkt.rust text{fill:var(--rust)}
+  .player .pkt.good rect{fill:var(--white);stroke:var(--good)}
+  .player .pkt.good text{fill:var(--good)}
+  .player .pkt.warn rect{fill:var(--white);stroke:var(--warn)}
+  .player .pkt.warn text{fill:var(--warn)}
+  .player-cap{min-height:62px;padding:11px 14px;border-top:1px solid var(--grid);font-size:12px;line-height:1.7;color:var(--ink)}
+  .player-cap .no{color:var(--rust);font-weight:700;margin-right:8px}
+  .player-cap code{background:var(--panel);border:1px solid var(--grid);padding:1px 5px;font-size:11px}
+  .player-note{margin:0 14px 12px;white-space:pre;overflow-x:auto;font-size:11px;line-height:1.6;background:var(--panel);border:1px dashed var(--steel);padding:8px 10px;color:var(--ink)}
+  .player-bar{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--grid);background:var(--panel)}
+  .player-bar button{padding:6px 11px;font-size:11px}
+  .player-track{flex:1;display:flex;gap:3px;min-width:60px}
+  .player-track i{flex:1;height:8px;background:var(--mut);border:1px solid var(--grid);cursor:pointer}
+  .player-track i.past{background:var(--ink-soft);border-color:var(--ink-soft)}
+  .player-track i.on{background:var(--rust);border-color:var(--rust)}
+  .deck{border:1.2px solid var(--ink);background:var(--white);padding:16px}
+  .deck-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:11px;color:var(--ink-soft)}
+  .deck-top b{color:var(--ink)}
+  .deck-top .pill.on{border-color:var(--rust);color:var(--rust)}
+  .fc{position:relative;min-height:230px;border:1.2px solid var(--ink-soft);background:var(--panel);padding:38px 24px 24px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;transition:box-shadow .15s,transform .15s}
+  .fc:hover{box-shadow:3px 3px 0 var(--ink);transform:translateY(-2px)}
+  .fc.back{border-color:var(--rust);background:var(--white)}
+  .fc-side{position:absolute;top:10px;left:12px;font-size:10px;letter-spacing:2px;color:var(--ink-soft)}
+  .fc-tag{position:absolute;top:10px;right:12px;font-size:10px;letter-spacing:1px;color:var(--rust)}
+  .fc-q{font-size:15px;line-height:1.6;color:var(--ink);font-weight:700}
+  .fc-a{font-size:12.5px;line-height:1.75;color:var(--ink)}
+  .fc-a code,.fc-q code{background:var(--white);border:1px solid var(--grid);padding:1px 5px;font-size:11.5px}
+  .fc-known{position:absolute;bottom:10px;right:12px;font-size:10px;letter-spacing:1.5px;color:var(--good);font-weight:700}
+  .deck .controls{margin-top:12px}
+  .deck button.ok-btn{background:var(--good)}
+  .deck button.ok-btn:hover{background:var(--ink)}
+  @media(prefers-reduced-motion:reduce){.fc,.player .nd,.player .nd rect,.player .wire{transition:none}}
+</style>
+</head>
+<body>
+<div class="sheet">
+<div class="app-shell" id="appShell">
+<div class="sidebar-slot">
+  <aside class="sidebar" id="sidebar" aria-label="Mục lục khóa học">
+    <div class="sidebar-top">
+      <span class="k">MỤC LỤC KHÓA HỌC</span>
+      <button class="ghost sidebar-close" id="navClose" type="button" aria-label="Đóng menu">×</button>
+    </div>
+    <div class="nav-progress">
+      <div class="nav-progress-head"><span>TIẾN ĐỘ</span><strong id="progText">0/0</strong></div>
+      <div class="nav-progress-track"><div class="nav-progress-fill" id="progFill" style="--progress:0%"></div></div>
+    </div>
+    <button class="nav-item" type="button" data-go="overview"><span class="ic">◇</span>Bản đồ khóa học</button>
+
+    <div class="nav-section"><span class="k">BÀI HỌC</span></div>
+    <div class="nav-group open">
+      <button class="nav-group-toggle" type="button" data-nav-group-toggle aria-expanded="true" aria-controls="mod1">
+        <span class="nav-arrow">▾</span>
+        <span class="nav-copy"><span class="nav-name">Module 1 · Nền tảng</span><span class="nav-sub">Bài 01–03 · HTTP, CONNECT, TLS</span></span>
+        <span class="nav-count" data-count="l01,l02,l03">0/3</span>
+      </button>
+      <div class="nav-children" id="mod1">
+        <button class="nav-child" type="button" data-go="l01"><span class="nav-mark">·</span><span class="nav-order">Bài 01</span><span class="nav-title">HTTP đi qua proxy</span></button>
+        <button class="nav-child" type="button" data-go="l02"><span class="nav-mark">·</span><span class="nav-order">Bài 02</span><span class="nav-title">CONNECT và tunnel</span></button>
+        <button class="nav-child" type="button" data-go="l03"><span class="nav-mark">·</span><span class="nav-order">Bài 03</span><span class="nav-title">ClientHello, SNI, ALPN</span></button>
+      </div>
+    </div>
+  </aside>
+</div>
+<div class="nav-scrim" id="navScrim" hidden></div>
+<main class="content app-main">
+
+  <div class="nav-topline">
+    <button class="ghost" id="navToggle" type="button" aria-controls="sidebar" aria-expanded="true">☰ MỤC LỤC</button>
+    <span class="pill">proxy_woman @ 811fd21</span>
+  </div>
+
+  <h1>proxy_woman từ bên trong — debugging proxy hoạt động thế nào</h1>
+  <div class="sub">Học cách một proxy như Proxyman nhìn thấy HTTPS: animation từng bước, code thật trong repo, bài tập có lời giải, flashcard.</div>
+  <div class="meta">
+    <span><b>NGUỒN</b> Sources/ tại commit 811fd21</span>
+    <span><b>CÁCH HỌC</b> xem animation → đọc → làm bài → bấm “ĐÃ HIỂU”</span>
+    <span><b>TIẾN ĐỘ</b> <span class="ok">lưu trong trình duyệt này</span></span>
+  </div>
+
+  <section class="view" data-view="overview" hidden>
+    <h2>Bản đồ khóa học</h2>
+    <p class="lead">Một debugging proxy đứng giữa app và server. Với HTTP thường, nó chỉ cần chuyển tiếp. Với HTTPS, nó phải <b>đóng vai server</b> trước mặt app, dùng cert do chính nó ký, và <b>đóng vai client</b> trước mặt server thật. Animation dưới đây là toàn bộ khóa học thu gọn trong 9 bước.</p>
+    <div class="player" data-scene="big"></div>
+
+    <div class="tiles">
+      <div class="tile"><span class="k">MODULE</span><span class="v">6</span> <span class="u">từ HTTP tới UI</span></div>
+      <div class="tile"><span class="k">BÀI HỌC</span><span class="v">12</span> <span class="u">mỗi bài 1 animation</span></div>
+      <div class="tile"><span class="k">BÀI TẬP</span><span class="v">36+</span> <span class="u">có lời giải ẩn</span></div>
+      <div class="tile hot"><span class="k">LAB</span><span class="v">pw-cli</span> <span class="u">chạy thật trên máy</span></div>
+    </div>
+
+    <h3>Lộ trình</h3>
+    <table>
+      <thead><tr><th>Module</th><th>Câu hỏi sẽ trả lời được</th><th>File chính</th></tr></thead>
+      <tbody>
+        <tr><td><b>1 · Nền tảng</b></td><td>Proxy nhận request ra sao? CONNECT là gì? SNI nằm ở đâu?</td><td><code>HTTPProxyHandler</code>, <code>+Connect</code>, <code>GlueHandler</code></td></tr>
+        <tr><td><b>2 · HTTPS MITM</b></td><td>Vì sao app tin cert giả? Cert được tạo lúc nào? Pinning làm gì?</td><td><code>CertificateAuthority</code>, <code>TLSInterceptor</code></td></tr>
+        <tr><td><b>3 · SwiftNIO</b></td><td>Channel pipeline là gì? Proxy “thay ruột” kết nối thế nào? Giữ kết nối upstream ra sao?</td><td><code>addHTTPServerHandlers</code>, <code>switchToRawBytes</code></td></tr>
+        <tr><td><b>4 · macOS</b></td><td>Bật system proxy bằng gì? Biết request đến từ app nào bằng cách nào?</td><td><code>NetworkSetup</code>, <code>ClientAppResolver</code></td></tr>
+        <tr><td><b>5 · Từ byte tới UI</b></td><td>Flow được ghi, gom lô, lọc và hiển thị thế nào?</td><td><code>FlowEvent</code>, <code>WorkspaceModel</code>, <code>FlowStore</code></td></tr>
+        <tr><td><b>6 · Đi tiếp</b></td><td>Muốn có WebSocket, HTTP/2, Map Local thì sửa ở đâu?</td><td><code>.interceptors</code> stage, <code>TLSInterceptor</code></td></tr>
+      </tbody>
+    </table>
+
+    <h3>Cách dùng trang này</h3>
+    <ol class="steps">
+      <li><b>Xem animation trước.</b> Mỗi animation tự chạy khi cuộn tới. Bấm ◀ ▶ để đi từng bước, bấm vào thanh tiến độ để nhảy tới bước bất kỳ.</li>
+      <li><b>Đọc phần “Ý chính” và “Trong code”.</b> Code được trích nguyên văn từ repo. Mở file đó trong editor để đọc cả hàm.</li>
+      <li><b>Làm bài tập trước khi mở lời giải.</b> Viết câu trả lời ra giấy, rồi mới bấm “XEM LỜI GIẢI”.</li>
+      <li><b>Bấm “ĐÃ HIỂU”</b> khi làm đúng hết bài tập. Thanh tiến độ trong mục lục sẽ cập nhật.</li>
+      <li><b>Ôn flashcard mỗi ngày</b> và làm lab với <code>pw-cli</code> để thấy mọi thứ chạy thật.</li>
+    </ol>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l01" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 01 — HTTP ĐI QUA PROXY</span><button class="done-btn" type="button" data-done="l01">○ ĐÃ HIỂU</button></div>
+      <h3>Proxy nhận request kiểu gì, và sửa gì trước khi gửi tiếp</h3>
+      <p class="flag">Sau bài này: giải thích được vì sao request gửi tới proxy có URL đầy đủ, và header nào proxy bắt buộc phải xoá.</p>
+      <div class="player" data-scene="l01"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>Khi app dùng proxy, request HTTP gửi <b>URL đầy đủ</b> (absolute-form): <code>GET http://example.com/a HTTP/1.1</code>. Server bình thường chỉ nhận <b>đường dẫn</b> (origin-form): <code>GET /a</code>. Proxy cần URL đầy đủ để biết phải nối tới host nào.</li>
+        <li>proxy_woman đọc URL bằng <code>ProxyTarget(absoluteURI:)</code>. Nếu không phải absolute-form, nó trả <code>400</code> và ghi stage <code>detectProtocol</code> là failed.</li>
+        <li><b>Hop-by-hop header</b> là header chỉ có nghĩa cho một chặng kết nối, ví dụ <code>connection</code>, <code>keep-alive</code>, <code>transfer-encoding</code>, <code>upgrade</code>. Proxy phải xoá chúng, và xoá cả mọi tên header được liệt kê trong <code>Connection:</code>.</li>
+        <li>Trước khi gửi upstream, proxy đặt lại <code>Host</code>, tính lại <code>content-length</code> (vì body đã được gom đủ), và thêm <code>connection: close</code> cho HTTP thường.</li>
+        <li>Mỗi request sinh 2 event: <code>.started</code> khi bắt đầu, <code>.completed</code> khi xong. Reason là <code>plainHTTP</code>.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">HTTPProxyHandler.swift</span>
+<span class="c-blu">private static let</span> hopByHopHeaders = [
+    <span class="c-grn">"connection"</span>, <span class="c-grn">"proxy-connection"</span>, <span class="c-grn">"keep-alive"</span>, <span class="c-grn">"proxy-authorization"</span>, <span class="c-grn">"proxy-authenticate"</span>,
+    <span class="c-grn">"te"</span>, <span class="c-grn">"trailer"</span>, <span class="c-grn">"transfer-encoding"</span>, <span class="c-grn">"upgrade"</span>,
+]
+
+<span class="c-blu">private static func</span> upstreamHead(for request: ..., target: ProxyTarget, keepAlive: Bool) -&gt; HTTPRequestHead {
+    <span class="c-blu">var</span> headers = request.head.headers
+    removeHopByHop(from: &amp;headers)
+    headers.replaceOrAdd(name: <span class="c-grn">"host"</span>, value: target.authority)
+    <span class="c-blu">if</span> bodyBytes &gt; 0 { headers.replaceOrAdd(name: <span class="c-grn">"content-length"</span>, value: String(bodyBytes)) }
+    <span class="c-blu">if</span> !keepAlive { headers.add(name: <span class="c-grn">"connection"</span>, value: <span class="c-grn">"close"</span>) }
+    <span class="c-blu">return</span> HTTPRequestHead(version: .http1_1, method: request.head.method, uri: <span class="c-red">target.originForm</span>, headers: headers)
+}
+
+<span class="c-blu">private static func</span> removeHopByHop(from headers: <span class="c-blu">inout</span> HTTPHeaders) {
+    <span class="c-blu">let</span> listed = headers[canonicalForm: <span class="c-grn">"connection"</span>].map(String.init)
+    (hopByHopHeaders + listed).forEach { headers.remove(name: $0) }
+}</code></pre>
+      <p class="src">Sources/ProxyEngine/HTTPProxyHandler.swift · <code>handle(_:context:)</code>, <code>upstreamHead</code>, <code>removeHopByHop</code>, <code>respond(with:to:context:)</code></p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Chạy <code>curl -v -x http://127.0.0.1:9191 http://example.com/</code>. Dòng đầu curl gửi phải là <code>GET http://example.com/ HTTP/1.1</code>, không phải <code>GET /</code>.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span><code>transfer-encoding: chunked</code> bị xoá. Nếu proxy không thêm <code>content-length</code>, client sẽ không biết body dài bao nhiêu. proxy_woman làm được việc này vì nó gom cả body vào bộ nhớ trước, tối đa 64 MB. Đổi lại, nó không stream được response.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 1.1</span><span>Client gửi tới proxy:<br><code>GET http://api.test:8080/v1/items?q=1 HTTP/1.1</code><br><code>Host: api.test:8080</code> · <code>Proxy-Connection: keep-alive</code> · <code>Connection: keep-alive, X-Trace</code> · <code>X-Trace: abc</code> · <code>Accept: */*</code><br>Viết request mà proxy_woman gửi lên upstream.</span></summary>
+        <div class="sol">
+<pre><code>GET /v1/items?q=1 HTTP/1.1
+host: api.test:8080
+Accept: */*
+connection: close</code></pre>
+          <p><b>Vì sao:</b> URI chuyển sang origin-form. <code>Proxy-Connection</code> và <code>Connection</code> nằm trong danh sách hop-by-hop. <code>X-Trace</code> bị xoá vì có tên trong <code>Connection:</code>. <code>connection: close</code> được thêm vì với HTTP thường <code>keepAlive</code> là <code>false</code>.</p>
+          <p><b>Kiểm lại:</b> đếm số header còn lại phải đúng 3: host, Accept, connection.</p>
+        </div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 1.2</span><span>Một client gửi thẳng <code>GET /hello HTTP/1.1</code> tới cổng proxy, không có URL đầy đủ. Proxy trả gì, và Flow ghi những stage nào?</span></summary>
+        <div class="sol"><p>Proxy trả <code>400 Bad Request</code>, body bắt đầu bằng <code>proxy_woman: </code>, có header <code>connection: close</code>, rồi đóng kết nối. Flow có reason <code>badRequest</code>, với stage <code>accept</code> passed → <code>detectProtocol</code> failed. Lỗi bị bắt ngay trong <code>handle(_:context:)</code>, khi <code>ProxyTarget(absoluteURI:)</code> trả về <code>nil</code>.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 1.3</span><span>Với HTTP thường, proxy gửi <code>connection: close</code> lên upstream. Với request đã giải mã từ HTTPS, nó giữ kết nối. Vì sao lại khác nhau?</span></summary>
+        <div class="sol"><p>Trên một kết nối client, các request HTTP thường có thể đi tới nhiều host khác nhau, vì mỗi request mang URL đầy đủ của riêng nó. Giữ kết nối upstream theo từng host sẽ cần một pool. Ngược lại, một tunnel HTTPS đã giải mã chỉ nói chuyện với đúng một origin, nên giữ một kết nối là đủ (<code>persistentUpstream</code>). Trong code: <code>keepAlive: upstreamTLS != nil</code>.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l02" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 02 — CONNECT VÀ TUNNEL</span><button class="done-btn" type="button" data-done="l02">○ ĐÃ HIỂU</button></div>
+      <h3>HTTPS đi qua proxy mà proxy không đọc được gì</h3>
+      <p class="flag">Sau bài này: kể lại được 5 bước của một tunnel, và hiểu vì sao proxy_woman hiện chữ “Tunnel” cho host không nằm trong SSL list.</p>
+      <div class="player" data-scene="l02"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>Với HTTPS, client không đưa URL cho proxy. Nó gửi <code>CONNECT host:443</code>, nghĩa là “mở giúp tôi một đường ống TCP tới host này”.</li>
+        <li>Proxy nối TCP tới server, trả <code>200 Connection Established</code>, rồi chỉ <b>chép byte hai chiều</b>. Mọi thứ sau đó đều đã được TLS mã hoá, nên proxy không đọc được.</li>
+        <li><code>handleConnect</code> từ chối authority có userinfo (<code>user@host</code>), mặc định port 443, rồi so <b>host trong CONNECT</b> với SSL list. Host không khớp sẽ thành tunnel, reason <code>tunneledNotInSSLList</code>.</li>
+        <li><code>openUpstream</code> nối tới server với timeout 10s và đặt <code>autoRead = false</code>: chưa đọc byte nào của server cho tới khi đường ống được lắp xong.</li>
+        <li><code>establishTunnel</code> ghi <code>200</code>, rồi gọi <code>switchToRawBytes</code> để gỡ hết các handler HTTP khỏi pipeline phía client, và lắp một cặp <code>GlueHandler</code>.</li>
+        <li><code>GlueHandler</code> chuyển byte sang handler kia. Nếu phía bên kia đang đầy (not writable), nó tạm dừng đọc (<code>pendingRead</code>). Cơ chế này gọi là backpressure. <code>TunnelRecorder</code> đếm byte và ghi Flow khi cả hai phía đã đóng.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">HTTPProxyHandler+Connect.swift</span>
+<span class="c-blu">private func</span> establishTunnel(_ exchange: Exchange, peer: Channel, ...) {
+    context.write(wrapOutboundOut(.head(Self.connectEstablished)), promise: <span class="c-blu">nil</span>)
+    context.writeAndFlush(wrapOutboundOut(.end(<span class="c-blu">nil</span>))).assumeIsolated().whenComplete { result <span class="c-blu">in</span>
+        <span class="c-blu">let</span> glue = <span class="c-blu">self</span>.makeGlue(exchange, since: tunnelStart)
+        <span class="c-blu">try</span> peer.pipeline.syncOperations.addHandler(glue.upstream)
+        <span class="c-blu">try</span> <span class="c-blu">self</span>.<span class="c-red">switchToRawBytes</span>(context: context, handlers: [glue.client])
+        <span class="c-blu">try</span> peer.syncOptions?.setOption(.autoRead, value: <span class="c-blu">true</span>)
+        peer.read()
+    }
+}
+
+<span class="c-dim">GlueHandler.swift</span>
+<span class="c-blu">func</span> channelRead(context: ChannelHandlerContext, data: NIOAny) {
+    <span class="c-blu">let</span> buffer = unwrapInboundIn(data)
+    recorder.count(buffer.readableBytes, fromClient: isClientSide)
+    partner?.partnerWrite(buffer)
+}
+<span class="c-blu">func</span> read(context: ChannelHandlerContext) {
+    <span class="c-blu">if let</span> partner, partner.partnerWritable { context.read() } <span class="c-blu">else</span> { pendingRead = <span class="c-blu">true</span> }
+}</code></pre>
+      <p class="src">Sources/ProxyEngine/HTTPProxyHandler+Connect.swift · <code>handleConnect</code>, <code>openUpstream</code>, <code>establishTunnel</code> · Sources/ProxyEngine/GlueHandler.swift</p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Chạy <code>pw-cli start --port 9191</code> (không có <code>--ssl-host</code>), rồi chạy <code>curl -x http://127.0.0.1:9191 https://www.iana.org/</code>. Log in ra một dòng dạng <code>CONNECT www.iana.org:443 200 495ms 587B up 10016B down tunnel [curl 238]</code>.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>“Tunnel” không phải là lỗi. Nó chỉ có nghĩa là host không nằm trong SSL list nên proxy không giải mã. Muốn xem nội dung, thêm host vào SSL list. Lưu ý: số byte của tunnel gồm cả handshake TLS và cert, không chỉ body.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 2.1</span><span>Vì sao kết nối upstream được mở với <code>autoRead = false</code>, và chỉ bật lại sau khi đã lắp <code>GlueHandler</code>?</span></summary>
+        <div class="sol"><p>Nếu server gửi byte ngay khi nối (có giao thức gửi banner trước), các byte đó sẽ được đọc vào pipeline trong lúc chưa có handler nào chuyển chúng đi, và bị mất. Tắt autoRead giữ byte lại trong socket buffer của kernel. Khi đường ống đã lắp xong, gọi <code>peer.read()</code> mới bắt đầu chảy.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 2.2</span><span>Client gửi <code>CONNECT user:pw@example.com:443</code>. Kết quả là gì, và vì sao lại chặn?</span></summary>
+        <div class="sol"><p>Proxy trả <code>400</code> với thông báo <code>connectUserInfo</code>, ghi stage <code>connect</code> failed (detail <code>userinfo</code>), và <code>rawURL</code> chỉ giữ phần sau dấu <code>@</code>. Lý do: authority có userinfo không hợp lệ với CONNECT, và nếu không cắt bỏ thì mật khẩu sẽ lộ ra log và UI.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 2.3</span><span>Server thật không chạy (cổng đóng). Còn trường hợp server không trả lời, để connect bị treo. Client nhận status gì trong mỗi trường hợp?</span></summary>
+        <div class="sol"><p>Cổng đóng nghĩa là connect bị từ chối ngay: <code>502 Bad Gateway</code>, reason <code>upstreamUnreachable</code>. Connect bị treo quá 10s: <code>504 Gateway Timeout</code>, reason <code>upstreamTimeout</code>. Cả hai đều được quyết định trong nhánh <code>.failure</code> của <code>openUpstream</code>, dựa vào <code>isTimeout(error)</code>.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l03" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 03 — CLIENTHELLO, SNI, ALPN</span><button class="done-btn" type="button" data-done="l03">○ ĐÃ HIỂU</button></div>
+      <h3>Gói đầu tiên của TLS cho proxy biết client muốn nói chuyện với ai</h3>
+      <p class="flag">Sau bài này: biết SNI nằm ở đâu, vì sao proxy cần nó, và vì sao request đã giải mã luôn là HTTP/1.1.</p>
+      <div class="player" data-scene="l03"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>TLS bắt đầu bằng <b>ClientHello</b>, gói đầu tiên client gửi, và gói này <b>chưa được mã hoá</b>. Nó chứa <b>SNI</b> (Server Name Indication, tên host client muốn tới) và <b>ALPN</b> (danh sách giao thức client nói được, ví dụ <code>h2</code>, <code>http/1.1</code>).</li>
+        <li>Proxy cần SNI để biết phải tạo cert cho tên nào. Thường SNI trùng với host trong CONNECT, nhưng không phải lúc nào cũng vậy.</li>
+        <li>Sau khi trả <code>200</code>, <code>awaitClientHello</code> lắp 3 handler: <code>IdleStateHandler</code> (hết hạn đọc sau 10s), <code>ClientHelloGuard</code> và <code>SNIHandler</code>.</li>
+        <li><code>SNIHandler</code> (của NIOTLS) <b>đọc lén</b> ClientHello mà không lấy byte đi. Byte vẫn còn nguyên để TLS handler phía sau bắt tay.</li>
+        <li>Kết quả là <code>.hostname(name)</code>, hoặc <code>.fallback</code> khi không có SNI. Khi fallback, proxy dùng host của CONNECT và stage <code>readSNI</code> ghi skipped.</li>
+        <li><code>decideInterception</code> so tên đó với SSL list <b>thêm một lần</b>. Không khớp thì lắp glue thành tunnel. Khớp thì vào MITM (Bài 06).</li>
+        <li>ALPN: proxy_woman đặt <code>["http/1.1"]</code> cho cả hai chiều. curl đề nghị <code>h2,http/1.1</code>, proxy chọn <code>http/1.1</code>. Đây là lý do khi giải mã thì không có HTTP/2.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">HTTPProxyHandler+Connect.swift · decideInterception</span>
+<span class="c-blu">switch</span> sni {
+<span class="c-blu">case</span> .hostname(<span class="c-blu">let</span> name):
+    serverName = name
+    exchange.stages.append(PipelineStage(kind: .readSNI, outcome: .passed, detail: name, ...))
+<span class="c-blu">case</span> .fallback:
+    serverName = host
+    exchange.stages.append(PipelineStage(kind: .readSNI, outcome: .skipped, detail: <span class="c-grn">"no SNI, using CONNECT host"</span>, ...))
+}
+<span class="c-blu">guard let</span> pattern = patterns.match(serverName) <span class="c-blu">else</span> {
+    <span class="c-dim">... lắp GlueHandler, thành tunnel ...</span>
+}
+exchange.stages.append(PipelineStage(kind: .sslDecision, outcome: .passed, detail: <span class="c-grn">"matched \(pattern)"</span>))
+connectGuard.phase = .handshaking</code></pre>
+      <p class="src">Sources/ProxyEngine/HTTPProxyHandler+Connect.swift · <code>awaitClientHello</code>, <code>decideInterception</code> · Sources/ProxyEngine/ClientHelloGuard.swift · Sources/ProxyEngine/TLSInterceptor.swift</p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Chạy <code>curl -v --cacert /tmp/pw-ca.pem -x http://127.0.0.1:9191 https://example.com/</code> với <code>--ssl-host example.com</code>. Output có hai dòng <code>ALPN: curl offers h2,http/1.1</code> và <code>ALPN: server accepted http/1.1</code>.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Tunnel giữ được HTTP/2, vì proxy không đụng vào byte. Giải mã thì luôn hạ xuống HTTP/1.1. Nếu một app chạy khác đi khi bật giải mã, hãy nghĩ tới chênh lệch này trước tiên.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 3.1</span><span>SSL list chỉ có <code>example.com</code>. Client gửi <code>CONNECT 93.184.215.14:443</code> (một IP), rồi gửi ClientHello có SNI <code>example.com</code>. Proxy có giải mã không?</span></summary>
+        <div class="sol"><p><b>Không.</b> <code>handleConnect</code> so host trong CONNECT trước: <code>patterns.match("93.184.215.14")</code> trả <code>nil</code>, nên <code>interception = nil</code> và proxy dựng tunnel ngay, <b>không bao giờ đọc SNI</b>. Muốn giải mã, SSL list phải có pattern khớp với IP đó, hoặc dùng <code>*</code>.</p><p><b>Kiểm lại:</b> Flow sẽ có stage <code>sslDecision</code> skipped với detail <code>93.184.215.14 not in SSL Proxying list</code>.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 3.2</span><span>Client nhận <code>200 Connection Established</code> rồi im lặng, không gửi gì. Sau 10 giây chuyện gì xảy ra?</span></summary>
+        <div class="sol"><p><code>IdleStateHandler</code> bắn sự kiện read-idle. <code>ClientHelloGuard</code> nhận được, gọi <code>fail(.clientCancelled, helloTimedOut)</code>, đóng kết nối upstream đã mở sẵn, rồi đóng kết nối client. Flow ghi stage <code>readSNI</code> failed, vì lúc đó phase vẫn là <code>awaitingHello</code>.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 3.3</span><span>Vì sao <code>SNIHandler</code> chỉ được đọc lén ClientHello, không được lấy byte đi?</span></summary>
+        <div class="sol"><p>Handler lắp sau nó, <code>NIOSSLServerHandler</code>, phải nhận <b>toàn bộ</b> ClientHello thì mới bắt tay TLS được. Nếu SNIHandler lấy mất byte, BoringSSL sẽ thấy một luồng byte bắt đầu giữa chừng và báo lỗi. SNIHandler giữ buffer lại, quyết định xong thì tự gỡ mình ra và chuyển nguyên buffer cho handler kế tiếp.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <script>
+  window.SCENES = window.SCENES || {}
+  SCENES.big = {
+    title: 'Toàn cảnh một request HTTPS', h: 250,
+    nodes: [
+      { id: 'app', x: 20, y: 40, w: 190, h: 62, label: 'App', sub: 'Safari / app iOS' },
+      { id: 'px', x: 340, y: 40, w: 200, h: 62, label: 'proxy_woman', sub: '127.0.0.1:9091' },
+      { id: 'sv', x: 670, y: 40, w: 190, h: 62, label: 'api.example.com', sub: 'server thật' },
+      { id: 'ca', x: 230, y: 170, w: 190, h: 62, label: 'Root CA', sub: 'ca.pem + ca-key.pem' },
+      { id: 'ui', x: 460, y: 170, w: 190, h: 62, label: 'UI', sub: 'FlowStore + bảng flow' }
+    ],
+    wires: [['app', 'px'], ['px', 'sv'], ['ca', 'px'], ['px', 'ui']],
+    frames: [
+      { t: 'System proxy của macOS đang trỏ về proxy_woman. App muốn gọi <code>https://api.example.com/v1/me</code>, nên nó gửi <b>CONNECT</b> tới proxy thay vì gửi thẳng tới server.', hot: ['app'], wires: { 'app-px': 'on' }, msg: { from: 'app', to: 'px', text: 'CONNECT api.example.com:443' } },
+      { t: 'Proxy mở kết nối TCP tới server thật <b>trước</b>, để nếu server không tới được thì báo lỗi được ngay.', hot: ['px'], wires: { 'px-sv': 'on' }, msg: { from: 'px', to: 'sv', text: 'TCP connect :443' } },
+      { t: 'Proxy trả <code>200 Connection Established</code>. App nghĩ từ giờ nó đang có một đường ống thẳng tới server.', msg: { from: 'px', to: 'app', text: '200 Connection Established', kind: 'good' } },
+      { t: 'App bắt đầu TLS bằng <b>ClientHello</b>, gói này chưa mã hoá. Proxy đọc SNI <code>api.example.com</code> và thấy tên này nằm trong SSL list.', hot: ['px'], subs: { px: 'SNI khớp SSL list' }, msg: { from: 'app', to: 'px', text: 'ClientHello · SNI=api.example.com', kind: 'rust' } },
+      { t: 'Proxy nhờ Root CA <b>ký ngay một cert</b> mang tên <code>api.example.com</code>. App tin cert này vì Root CA đã được thêm vào Keychain.', hot: ['ca'], wires: { 'ca-px': 'on' }, msg: { from: 'ca', to: 'px', text: 'leaf cert: CN=api.example.com', kind: 'rust' } },
+      { t: 'Có <b>hai phiên TLS riêng</b>: app ↔ proxy dùng cert giả, proxy ↔ server dùng cert thật. Proxy ngồi giữa và thấy được bản rõ.', ok: ['px'], wires: { 'app-px': 'tls', 'px-sv': 'tls' }, subs: { px: 'MITM: 2 phiên TLS' }, msg: [{ from: 'px', to: 'app', text: 'TLS (leaf giả)', kind: 'good' }, { from: 'px', to: 'sv', text: 'TLS (cert thật)', kind: 'good' }] },
+      { t: 'Request đã giải mã: proxy đọc được <code>GET /v1/me</code>, ghi lại, rồi gửi tiếp lên server qua phiên TLS thứ hai.', hot: ['px'], msg: [{ from: 'app', to: 'px', text: 'GET /v1/me' }] },
+      { t: 'Server trả response. Proxy giữ một bản sao, rồi mã hoá lại bằng phiên TLS phía app và gửi đi.', msg: [{ from: 'sv', to: 'px', text: '200 OK {"id":42}' }, { from: 'px', to: 'app', text: '200 OK {"id":42}' }] },
+      { t: 'Proxy phát <code>FlowEvent.completed</code>. UI gom event thành lô rồi thêm một dòng vào bảng flow. Toàn bộ khóa học là để hiểu kỹ 8 bước vừa rồi.', hot: ['ui'], wires: { 'px-ui': 'on' }, msg: { from: 'px', to: 'ui', text: 'FlowEvent.completed', kind: 'rust' } }
+    ]
+  }
+  SCENES.l01 = {
+    title: 'HTTP thường đi qua proxy', h: 200,
+    nodes: [
+      { id: 'c', x: 20, y: 60, w: 200, h: 62, label: 'curl -x', sub: 'client' },
+      { id: 'p', x: 340, y: 60, w: 200, h: 62, label: 'proxy_woman', sub: 'HTTPProxyHandler' },
+      { id: 's', x: 660, y: 60, w: 200, h: 62, label: 'example.com:80', sub: 'server' }
+    ],
+    wires: [['c', 'p'], ['p', 's']],
+    frames: [
+      { t: 'curl gửi request tới proxy với <b>URL đầy đủ</b> (absolute-form).', hot: ['c'], wires: { 'c-p': 'on' }, msg: { from: 'c', to: 'p', text: 'GET http://example.com/a' }, note: 'GET http://example.com/a HTTP/1.1\nHost: example.com\nProxy-Connection: keep-alive\nAccept: */*' },
+      { t: 'Các handler HTTP gom đủ request. <code>ProxyTarget(absoluteURI:)</code> tách ra host <code>example.com</code>, port <code>80</code>, đường dẫn <code>/a</code>.', hot: ['p'], subs: { p: 'parse URL đầy đủ' }, note: 'host        = example.com\nport        = 80\nauthority   = example.com\noriginForm  = /a' },
+      { t: 'Proxy xoá hop-by-hop header, đặt <code>Host</code>, thêm <code>connection: close</code>, rồi gửi request dạng <b>đường dẫn</b> (origin-form) lên server.', hot: ['p'], wires: { 'p-s': 'on' }, msg: { from: 'p', to: 's', text: 'GET /a HTTP/1.1' }, note: 'GET /a HTTP/1.1\nhost: example.com\nAccept: */*\nconnection: close' },
+      { t: 'Server trả response. Aggregator ở phía upstream gom đủ body rồi mới đưa lên.', msg: { from: 's', to: 'p', text: '200 OK · chunked' } },
+      { t: 'Proxy xoá <code>transfer-encoding</code>, thêm <code>content-length</code> tính từ body đã gom, rồi trả về client.', hot: ['p'], msg: { from: 'p', to: 'c', text: '200 OK · content-length: 1256', kind: 'good' }, note: 'HTTP/1.1 200 OK\ncontent-type: text/html\ncontent-length: 1256' },
+      { t: 'Flow hoàn tất với reason <code>plainHTTP</code>. Thứ tự stage: accept → detectProtocol → interceptors (skipped, vì chưa có rule) → upstream → record.', ok: ['p'], subs: { p: 'FlowEvent.completed' } }
+    ]
+  }
+  SCENES.l02 = {
+    title: 'CONNECT tunnel', h: 200,
+    nodes: [
+      { id: 'c', x: 20, y: 60, w: 200, h: 62, label: 'Client', sub: 'curl https://…' },
+      { id: 'p', x: 340, y: 60, w: 200, h: 62, label: 'proxy_woman', sub: 'handleConnect' },
+      { id: 's', x: 660, y: 60, w: 200, h: 62, label: 'www.iana.org:443', sub: 'server' }
+    ],
+    wires: [['c', 'p'], ['p', 's']],
+    frames: [
+      { t: 'Client muốn HTTPS nên xin proxy mở đường ống: <code>CONNECT www.iana.org:443</code>.', hot: ['c'], wires: { 'c-p': 'on' }, msg: { from: 'c', to: 'p', text: 'CONNECT www.iana.org:443' } },
+      { t: '<code>parseAuthority</code> tách host và port. Host không khớp SSL list, nên stage <code>sslDecision</code> ghi skipped và proxy sẽ <b>không giải mã</b>.', hot: ['p'], subs: { p: 'không có trong SSL list' } },
+      { t: 'Proxy nối TCP tới server với timeout 10s và <code>autoRead = false</code>: chưa đọc gì của server lúc này.', wires: { 'p-s': 'on' }, msg: { from: 'p', to: 's', text: 'TCP connect (autoRead off)' } },
+      { t: 'Nối được. Proxy trả <code>200 Connection Established</code> cho client.', msg: { from: 'p', to: 'c', text: '200 Connection Established', kind: 'good' } },
+      { t: '<code>switchToRawBytes</code>: gỡ hết handler HTTP, lắp một cặp <code>GlueHandler</code> ở hai đầu, rồi bật autoRead. Từ giờ proxy chỉ chép byte.', hot: ['p'], wires: { 'c-p': 'raw', 'p-s': 'raw' }, subs: { p: 'GlueHandler ⇄ GlueHandler' } },
+      { t: 'Byte TLS của client đi thẳng qua proxy. Proxy chỉ đếm số byte, không hiểu nội dung.', msg: { from: 'c', to: 's', text: '16 03 01 … (đã mã hoá)', kind: 'warn' } },
+      { t: 'Chiều ngược lại cũng vậy. Nếu một phía không nhận kịp, <code>GlueHandler</code> tạm dừng đọc phía kia (backpressure).', msg: { from: 's', to: 'c', text: '17 03 03 … (đã mã hoá)', kind: 'warn' } },
+      { t: 'Cả hai phía đóng. <code>TunnelRecorder</code> phát Flow: <code>587B up 10016B down</code>, reason <code>tunneledNotInSSLList</code>.', ok: ['p'], wires: { 'c-p': '', 'p-s': '' }, subs: { p: 'Flow: tunnel' } }
+    ]
+  }
+  SCENES.l03 = {
+    title: 'Đọc SNI từ ClientHello', h: 250,
+    nodes: [
+      { id: 'c', x: 20, y: 40, w: 170, h: 62, label: 'Client', sub: 'gửi ClientHello' },
+      { id: 't', x: 230, y: 40, w: 190, h: 62, label: 'IdleStateHandler', sub: 'read timeout 10s' },
+      { id: 'g', x: 460, y: 40, w: 190, h: 62, label: 'ClientHelloGuard', sub: 'phase: awaitingHello' },
+      { id: 'n', x: 690, y: 40, w: 170, h: 62, label: 'SNIHandler', sub: 'đọc lén, không ăn byte' },
+      { id: 'd', x: 460, y: 165, w: 190, h: 62, label: 'decideInterception', sub: 'match(serverName)?' },
+      { id: 'tun', x: 230, y: 165, w: 190, h: 62, label: 'Tunnel', sub: 'GlueHandler' },
+      { id: 'mitm', x: 690, y: 165, w: 170, h: 62, label: 'MITM', sub: 'Bài 06' }
+    ],
+    wires: [['c', 't'], ['t', 'g'], ['g', 'n'], ['n', 'd'], ['d', 'tun'], ['d', 'mitm']],
+    frames: [
+      { t: 'Ngay sau khi trả <code>200</code>, proxy gỡ các handler HTTP và lắp 3 handler mới để chờ ClientHello.', hot: ['t', 'g', 'n'], wires: { 'c-t': 'on', 't-g': 'on', 'g-n': 'on' } },
+      { t: 'Client gửi <b>ClientHello</b>, chưa mã hoá. Bên trong có SNI và ALPN.', hot: ['c'], msg: { from: 'c', to: 't', text: 'ClientHello' }, note: 'TLS record 0x16 (handshake)\n  ClientHello\n    cipher_suites: …\n    ext server_name (SNI): example.com\n    ext ALPN: h2, http/1.1' },
+      { t: 'Byte đi qua timer và guard (hai handler này chỉ theo dõi) rồi tới <code>SNIHandler</code>. Nó tìm extension server_name và đọc ra <code>example.com</code>.', hot: ['n'], subs: { n: 'SNI = example.com' }, msg: { from: 'g', to: 'n', text: 'bytes', kind: 'warn' } },
+      { t: 'Có tên rồi. Stage <code>readSNI</code> passed. Proxy so tên với SSL list thêm một lần.', hot: ['d'], wires: { 'n-d': 'on' }, msg: { from: 'n', to: 'd', text: '.hostname("example.com")', kind: 'rust' } },
+      { t: 'Không khớp thì lắp glue, kết nối thành tunnel, và byte ClientHello được chuyển nguyên vẹn tới server thật.', hot: ['tun'], wires: { 'd-tun': 'on' }, msg: { from: 'd', to: 'tun', text: 'không khớp' } },
+      { t: 'Khớp thì guard chuyển sang <code>phase = .handshaking</code>, proxy lấy cert cho tên này, và lắp TLS server handler (Bài 06).', hot: ['mitm'], subs: { g: 'phase: handshaking' }, wires: { 'd-tun': '', 'd-mitm': 'on' }, msg: { from: 'd', to: 'mitm', text: 'matched example.com', kind: 'good' } },
+      { t: 'Nhánh lỗi: nếu client không gửi gì trong 10s, timer bắn read-idle, guard ghi <code>helloTimedOut</code>, rồi đóng cả hai đầu.', hot: ['t', 'g'], dim: ['n', 'd', 'tun', 'mitm'], wires: { 'c-t': 'cut', 'd-mitm': '' }, subs: { g: 'fail(.clientCancelled)' } }
+    ]
+  }
+  </script>
+
+  <div class="foot">
+    Nội dung dựa trên Sources/ của proxy_woman tại commit 811fd21. Code trong bài được rút gọn để dễ đọc; tên hàm và file giữ nguyên để bạn tự mở ra đọc.
+    Tiến độ và trạng thái flashcard chỉ lưu trong trình duyệt đang dùng (localStorage).
+  </div>
+
+</main>
+</div>
+</div>
+<script>
+;(() => {
+  const SCENES = window.SCENES || {}
+  const NS = 'http://www.w3.org/2000/svg'
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const W = 880
+  const make = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag)
+    for (const k in attrs) e.setAttribute(k, attrs[k])
+    if (parent) parent.appendChild(e)
+    return e
+  }
+  const center = n => ({ x: n.x + n.w / 2, y: n.y + n.h / 2 })
+  const anchors = (a, b) => {
+    const ca = center(a), cb = center(b)
+    const dx = cb.x - ca.x, dy = cb.y - ca.y
+    if (Math.abs(dx) >= Math.abs(dy) * 1.4) {
+      const s = Math.sign(dx)
+      return [{ x: ca.x + s * a.w / 2, y: ca.y }, { x: cb.x - s * b.w / 2, y: cb.y }]
+    }
+    const s = Math.sign(dy)
+    return [{ x: ca.x, y: ca.y + s * a.h / 2 }, { x: cb.x, y: cb.y - s * b.h / 2 }]
+  }
+  const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
+
+  document.querySelectorAll('.player[data-scene]').forEach(root => {
+    const sc = SCENES[root.dataset.scene]
+    if (!sc) return
+    const H = sc.h || 240
+    const frames = sc.frames
+    root.innerHTML = ''
+    const head = document.createElement('div')
+    head.className = 'player-head'
+    head.innerHTML = '<span class="k">▶ ANIMATION · ' + sc.title + '</span><span class="player-time"></span>'
+    root.appendChild(head)
+    const time = head.querySelector('.player-time')
+    const svg = make('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': sc.title }, root)
+    const wireLayer = make('g', {}, svg)
+    const nodeLayer = make('g', {}, svg)
+    const pktLayer = make('g', {}, svg)
+    const nodes = {}, wires = {}
+    sc.nodes.forEach(n => {
+      const g = make('g', { class: 'nd' }, nodeLayer)
+      make('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: 2 }, g)
+      const l = make('text', { class: 'lbl', x: n.x + 12, y: n.y + (n.h > 44 ? 24 : n.h / 2 + 4) }, g)
+      l.textContent = n.label
+      const s = make('text', { class: 'sub2', x: n.x + 12, y: n.y + 42 }, g)
+      s.textContent = n.sub || ''
+      if (n.h <= 44) s.setAttribute('display', 'none')
+      nodes[n.id] = { ...n, g, s }
+    })
+    ;(sc.wires || []).forEach(([a, b]) => {
+      const [p, q] = anchors(nodes[a], nodes[b])
+      wires[a + '-' + b] = make('path', { class: 'wire', d: 'M' + p.x + ' ' + p.y + ' L' + q.x + ' ' + q.y }, wireLayer)
+    })
+    const cap = document.createElement('div')
+    cap.className = 'player-cap'
+    root.appendChild(cap)
+    const note = document.createElement('div')
+    note.className = 'player-note'
+    root.appendChild(note)
+    const bar = document.createElement('div')
+    bar.className = 'player-bar'
+    bar.innerHTML = '<button type="button" data-a="play">▶ Chạy</button><button class="ghost" type="button" data-a="prev">◀</button><button class="ghost" type="button" data-a="next">▶</button><div class="player-track"></div><button class="ghost" type="button" data-a="again">↺</button>'
+    root.appendChild(bar)
+    const track = bar.querySelector('.player-track')
+    frames.forEach((_, k) => {
+      const t = document.createElement('i')
+      t.title = 'Bước ' + (k + 1)
+      t.addEventListener('click', () => { pause(); go(k) })
+      track.appendChild(t)
+    })
+    const playBtn = bar.querySelector('[data-a="play"]')
+    let i = -1, playing = false, timer = null, raf = null, started = false
+
+    const flyPacket = (m, done) => {
+      const a = nodes[m.from], b = nodes[m.to]
+      const [p, q] = anchors(a, b)
+      const off = m.lane != null ? m.lane : (q.x >= p.x && Math.abs(q.x - p.x) > Math.abs(q.y - p.y) ? -15 : 15)
+      const vertical = Math.abs(q.x - p.x) <= Math.abs(q.y - p.y)
+      const g = make('g', { class: 'pkt ' + (m.kind || 'ink') }, pktLayer)
+      const text = m.text
+      const w = Math.min(360, text.length * 6.5 + 18)
+      make('rect', { x: -w / 2, y: -10, width: w, height: 20, rx: 2 }, g)
+      const t = make('text', { x: 0, y: 4, 'text-anchor': 'middle' }, g)
+      t.textContent = text
+      const place = k => {
+        let x = p.x + (q.x - p.x) * k, y = p.y + (q.y - p.y) * k
+        if (vertical) x += off > 0 ? w / 2 + 6 : -(w / 2 + 6)
+        else y += off
+        x = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, x))
+        g.setAttribute('transform', 'translate(' + x + ',' + y + ')')
+      }
+      if (reduce) { place(1); done && done(); return }
+      const start = performance.now(), dur = m.dur || 1100
+      const step = now => {
+        const k = Math.max(0, Math.min(1, (now - start) / dur))
+        place(ease(k))
+        if (k < 1) raf = requestAnimationFrame(step)
+        else done && done()
+      }
+      place(0)
+      raf = requestAnimationFrame(step)
+    }
+
+    const go = k => {
+      if (raf) cancelAnimationFrame(raf)
+      i = Math.max(0, Math.min(frames.length - 1, k))
+      const wireState = {}, subs = {}
+      for (let j = 0; j <= i; j++) {
+        const f = frames[j]
+        if (f.reset) { for (const w in wireState) delete wireState[w]; for (const s in subs) delete subs[s] }
+        Object.assign(wireState, f.wires || {})
+        Object.assign(subs, f.subs || {})
+      }
+      const f = frames[i]
+      for (const w in wires) wires[w].setAttribute('class', 'wire ' + (wireState[w] || ''))
+      for (const id in nodes) {
+        const n = nodes[id]
+        const cls = (f.hot || []).includes(id) ? 'hot' : (f.ok || []).includes(id) ? 'ok' : (f.dim || []).includes(id) ? 'dim' : ''
+        n.g.setAttribute('class', 'nd ' + cls)
+        n.s.textContent = subs[id] != null ? subs[id] : (n.sub || '')
+      }
+      cap.innerHTML = '<span class="no">' + (i + 1) + '/' + frames.length + '</span>' + f.t
+      note.textContent = f.note || ''
+      note.hidden = !f.note
+      time.textContent = 'bước ' + (i + 1) + ' / ' + frames.length
+      track.querySelectorAll('i').forEach((t, j) => { t.className = j < i ? 'past' : j === i ? 'on' : '' })
+      pktLayer.innerHTML = ''
+      const msgs = f.msg ? (Array.isArray(f.msg) ? f.msg : [f.msg]) : []
+      msgs.forEach(m => flyPacket(m))
+    }
+    const dwell = f => Math.max(3200, f.t.replace(/<[^>]+>/g, '').length * 48 + (f.note ? 1400 : 0))
+    const tick = () => {
+      clearTimeout(timer)
+      if (!playing) return
+      timer = setTimeout(() => {
+        if (i >= frames.length - 1) { pause(); return }
+        go(i + 1)
+        tick()
+      }, dwell(frames[i]))
+    }
+    const play = () => {
+      started = true
+      if (i >= frames.length - 1) go(0)
+      playing = true
+      playBtn.textContent = '⏸ Dừng'
+      tick()
+    }
+    const pause = () => {
+      playing = false
+      clearTimeout(timer)
+      playBtn.textContent = i >= frames.length - 1 ? '↺ Xem lại' : '▶ Chạy'
+    }
+    playBtn.addEventListener('click', () => playing ? pause() : play())
+    bar.querySelector('[data-a="prev"]').addEventListener('click', () => { pause(); go(i - 1) })
+    bar.querySelector('[data-a="next"]').addEventListener('click', () => { pause(); go(i + 1) })
+    bar.querySelector('[data-a="again"]').addEventListener('click', () => { go(0); play() })
+    go(0)
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(entries => {
+        entries.forEach(e => {
+          if (e.isIntersecting && !started && !reduce) play()
+          if (!e.isIntersecting && playing) pause()
+        })
+      }, { threshold: .45 }).observe(root)
+    }
+  })
+})()
+
+;(() => {
+  const shell = document.getElementById('appShell')
+  const sidebar = document.getElementById('sidebar')
+  const toggle = document.getElementById('navToggle')
+  const close = document.getElementById('navClose')
+  const scrim = document.getElementById('navScrim')
+  const mobile = window.matchMedia('(max-width: 900px)')
+  if (!shell || !sidebar || !toggle || !close || !scrim) return
+
+  const isOpen = () => mobile.matches ? shell.classList.contains('nav-open') : !shell.classList.contains('nav-collapsed')
+  const setOpen = open => {
+    shell.classList.toggle('nav-open', open && mobile.matches)
+    shell.classList.toggle('nav-collapsed', !open && !mobile.matches)
+    toggle.setAttribute('aria-expanded', String(open))
+    sidebar.setAttribute('aria-hidden', String(!open))
+    sidebar.inert = !open
+    scrim.hidden = !open || !mobile.matches
+    document.body.classList.toggle('nav-lock', open && mobile.matches)
+  }
+
+  toggle.addEventListener('click', () => setOpen(!isOpen()))
+  close.addEventListener('click', () => setOpen(false))
+  scrim.addEventListener('click', () => setOpen(false))
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && isOpen()) setOpen(false)
+  })
+  mobile.addEventListener('change', () => setOpen(!mobile.matches))
+  sidebar.querySelectorAll('.nav-item,.nav-child').forEach(item => {
+    item.addEventListener('click', () => {
+      if (mobile.matches) setOpen(false)
+    })
+  })
+  sidebar.querySelectorAll('[data-nav-group-toggle]').forEach(button => {
+    button.addEventListener('click', () => {
+      const group = button.closest('.nav-group')
+      if (!group) return
+      const open = group.classList.toggle('open')
+      button.setAttribute('aria-expanded', String(open))
+      const arrow = button.querySelector('.nav-arrow')
+      if (arrow) arrow.textContent = open ? '▾' : '▸'
+    })
+  })
+  setOpen(!mobile.matches)
+
+  const views = {}
+  document.querySelectorAll('.view[data-view]').forEach(v => { views[v.dataset.view] = v })
+  const ORDER = Object.keys(views)
+  if (ORDER.length) {
+    const label = id => {
+      const b = sidebar.querySelector('[data-go="' + id + '"]')
+      if (!b) return id
+      const o = b.querySelector('.nav-order'), t = b.querySelector('.nav-title')
+      return (o ? o.textContent + ' \u00B7 ' : '') + (t ? t.textContent : b.textContent.trim())
+    }
+    let current = null
+    const show = (id, push) => {
+      if (!views[id]) id = ORDER[0]
+      if (id === current) return
+      current = id
+      for (const k in views) views[k].hidden = k !== id
+      sidebar.querySelectorAll('[data-go]').forEach(btn => {
+        const on = btn.dataset.go === id
+        btn.classList.toggle('active', on)
+        if (!on) return
+        const grp = btn.closest('.nav-group')
+        if (grp && !grp.classList.contains('open')) {
+          grp.classList.add('open')
+          const t = grp.querySelector('[data-nav-group-toggle]')
+          if (t) { t.setAttribute('aria-expanded', 'true'); const ar = t.querySelector('.nav-arrow'); if (ar) ar.textContent = '\u25BE' }
+        }
+      })
+      const i = ORDER.indexOf(id), v = views[id]
+      const prev = v.querySelector('[data-step="-1"]'), next = v.querySelector('[data-step="1"]'), pos = v.querySelector('[data-pos]')
+      if (prev) { prev.disabled = i <= 0; prev.textContent = i > 0 ? '\u25C0 ' + label(ORDER[i - 1]) : '\u25C0 Start' }
+      if (next) { next.disabled = i >= ORDER.length - 1; next.textContent = i < ORDER.length - 1 ? label(ORDER[i + 1]) + ' \u25B6' : 'End \u25B6' }
+      if (pos) pos.textContent = (i + 1) + ' / ' + ORDER.length
+      if (push) { try { history.replaceState(null, '', '#' + id) } catch (e) {} }
+      const main = document.querySelector('.app-main')
+      if (main) main.scrollIntoView({ block: 'start', behavior: 'auto' })
+    }
+    sidebar.querySelectorAll('[data-go]').forEach(btn => {
+      btn.addEventListener('click', () => { show(btn.dataset.go, true); if (mobile.matches) setOpen(false) })
+    })
+    document.querySelectorAll('[data-step]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const i = ORDER.indexOf(current) + parseInt(btn.dataset.step, 10)
+        if (i >= 0 && i < ORDER.length) show(ORDER[i], true)
+      })
+    })
+    window.addEventListener('hashchange', () => show(location.hash.slice(1), false))
+    show(location.hash.slice(1) || ORDER[0], false)
+  }
+})()
+
+;(() => {
+  const DONE_KEY = 'blueprint-done-v1:' + location.pathname
+  const doneBtns = document.querySelectorAll('.done-btn')
+  if (doneBtns.length) {
+    let done = {}
+    try { done = JSON.parse(localStorage.getItem(DONE_KEY) || '{}') || {} } catch (e) { done = {} }
+    const render = () => {
+      let hit = 0
+      doneBtns.forEach(b => {
+        const on = !!done[b.dataset.done]
+        if (on) hit++
+        b.classList.toggle('on', on)
+        b.textContent = (on ? '\u25CF' : '\u25CB') + ' ' + b.textContent.replace(/^[\u25CF\u25CB]\s*/, '')
+        b.setAttribute('aria-pressed', String(on))
+      })
+      document.querySelectorAll('.sidebar .nav-child[data-go]').forEach(c => {
+        const on = !!done[c.dataset.go]
+        c.classList.toggle('done', on)
+        const m = c.querySelector('.nav-mark')
+        if (m) m.textContent = on ? '\u2713' : '\u00B7'
+      })
+      document.querySelectorAll('.sidebar [data-count]').forEach(el => {
+        const ids = (el.dataset.count || '').split(',').filter(Boolean)
+        const c = ids.filter(i => done[i]).length
+        el.textContent = c + '/' + ids.length
+        el.classList.toggle('ok', ids.length > 0 && c === ids.length)
+        el.classList.toggle('hot', c > 0 && c < ids.length)
+      })
+      const pt = document.getElementById('progText'), pf = document.getElementById('progFill')
+      if (pt) pt.textContent = hit + '/' + doneBtns.length
+      if (pf) pf.style.setProperty('--progress', Math.round(hit / doneBtns.length * 100) + '%')
+    }
+    doneBtns.forEach(b => b.addEventListener('click', () => {
+      done[b.dataset.done] = !done[b.dataset.done]
+      try { localStorage.setItem(DONE_KEY, JSON.stringify(done)) } catch (e) {}
+      render()
+    }))
+    render()
+  }
+})()
+</script>
+</body>
+</html>

@@ -1056,7 +1056,7 @@ Nguyên tắc: màu chỉ dành cho trạng thái bất thường và hành đ�
 
 - Cửa sổ Rules có nhóm Script: toggle, tên, pattern, các hàm có trong script. Chuột phải bảng flow có "Script cho URL này".
 - Sheet sửa: phần khớp request giống Breakpoint. Editor JavaScript font mono có tô màu từ khoá, chuỗi, comment, số (NSTextView, không dùng thư viện ngoài). Có nút "Dùng mẫu". Mẫu gồm `onRequest(context, request)` và `onResponse(context, request, response)`, kèm ví dụ thêm/xoá header và sửa body JSON.
-- Chưa có "Chạy thử" vì engine chưa có API.
+- "Chạy thử" ở dưới editor: chạy script trên flow đang chọn trong bảng chính (bỏ qua CONNECT) bằng `runScript`. Không có flow thì nút bị tắt, kèm gợi ý. Kết quả: tóm tắt thay đổi, các phần đổi (request line, header, body, status) dạng diff trước/sau chỉ gồm dòng khác, log, lỗi màu `warning`.
 - Pane Response có tab "Script log" khi flow có `scriptLogs` hoặc lỗi script. Dòng bắt đầu bằng error/warn tô `warning`. `script_error` hiện badge `warning` "Script lỗi", không tính là lỗi đỏ.
 
 ## Thử URL trong sheet rule

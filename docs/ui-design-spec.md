@@ -1033,3 +1033,28 @@ Nguyên tắc: màu chỉ dành cho trạng thái bất thường và hành đ�
 - SOCKS5: toggle trong popover của capsule, hiện địa chỉ nghe. Không đặt cổng thì engine nghe ở cổng proxy + 1.
 - Badge cạnh capsule (`warning`): tên preset đang throttle ("3G", "3G +1"), "Qua proxy". Bấm badge mở đúng tab.
 - Lưu ở `~/Library/Application Support/proxy_woman/network.json`. Mỗi lần đổi gọi `updateNetworkSettings`. Nạp lại và áp khi khởi động.
+
+## Body viewer (F26)
+
+- Tab Body có menu chọn cách xem: Text, JSON, GraphQL, MessagePack, Protobuf (thô), gRPC, Hex, Ảnh. Mục tự chọn ghi thêm "· tự chọn".
+- Tự chọn theo Content-Type: `application/grpc*` → gRPC; `*protobuf*` → Protobuf; `*msgpack*` → MessagePack; JSON có trường `query` là GraphQL, hoặc `application/graphql` → GraphQL.
+- GraphQL: tên operation, query đã format (2 khoảng trắng mỗi cấp), Variables dạng JSON. Hỗ trợ batch.
+- MessagePack, Protobuf thô (field number, varint, fixed32/64, chuỗi, message lồng, group) và gRPC (frame 5 byte, trailer gRPC-Web, frame nén giải bằng `grpc-encoding`) đều hiện bằng cây giống JSON.
+- Body tới 64 KB được giải mã ngay. Lớn hơn thì giải mã ở nền. Cây tối đa 4 MB.
+
+## Thiết bị (Công cụ → Thiết bị…)
+
+- Tab **iOS Simulator**: "Simulator dùng proxy của Mac, nên chỉ cần bật system proxy." Có thẻ trạng thái system proxy và nút bật. Danh sách simulator đang chạy lấy từ `xcrun simctl list devices booted -j`. Mỗi dòng có nút "Cài CA vào Simulator", chạy `xcrun simctl keychain <udid> add-root-cert <ca.pem>`, rồi hiện "Đã cài CA" hoặc "Lỗi".
+- Tab **iPhone / iPad** và **Android**:
+  - Thẻ "Cho phép thiết bị ngoài": toggle, "Hỏi khi có thiết bị mới", danh sách IP/CIDR được phép.
+  - IP LAN của Mac, cổng, mã QR tới `http://pw.cert/`.
+  - Các bước đặt proxy rồi cài CA. Android ghi thêm phần `network_security_config`.
+- Thiết bị mới xin kết nối: banner `info` trên bảng "Thiết bị <ip> muốn kết nối" với nút Từ chối / Cho phép. Cho phép thì thêm IP vào danh sách. Lưu ở `~/Library/Application Support/proxy_woman/remote-access.json`.
+- Flow từ thiết bị ngoài: cột Client "Thiết bị <ip>" kèm icon `iphone`. Sidebar Ứng dụng gom theo IP. `remote_not_allowed` hiện badge `warning` "Chưa cho phép", không tính là lỗi.
+
+## Script (F37)
+
+- Cửa sổ Rules có nhóm Script: toggle, tên, pattern, các hàm có trong script. Chuột phải bảng flow có "Script cho URL này".
+- Sheet sửa: phần khớp request giống Breakpoint. Editor JavaScript font mono có tô màu từ khoá, chuỗi, comment, số (NSTextView, không dùng thư viện ngoài). Có nút "Dùng mẫu". Mẫu gồm `onRequest(context, request)` và `onResponse(context, request, response)`, kèm ví dụ thêm/xoá header và sửa body JSON.
+- Chưa có "Chạy thử" vì engine chưa có API.
+- Pane Response có tab "Script log" khi flow có `scriptLogs` hoặc lỗi script. Dòng bắt đầu bằng error/warn tô `warning`. `script_error` hiện badge `warning` "Script lỗi", không tính là lỗi đỏ.

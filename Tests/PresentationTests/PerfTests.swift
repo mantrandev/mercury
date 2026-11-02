@@ -121,8 +121,30 @@ struct PerfTests {
                 print(String(format: "PERFCASE %@ visible=%d %.2fms", tokens.map(\.label).joined(separator: "+"), model.visible.count, elapsed.milliseconds))
             }
         }
+        let searches = ["header:content-type=json", "body:\"id\":42", "regex:/items/\\d+5\\?", "size>10", "duration>5ms", "host:cdn body:1 size<1kb", "method:get status:5xx", "acme", ""]
+        var searchTimes: [Double] = []
+        var searchModelTimes: [Double] = []
+        for _ in 0..<2 {
+            for text in searches {
+                var modelPart = 0.0
+                let elapsed = clock.measure {
+                    modelPart = clock.measure {
+                        model.filter = FilterState(tokens: [], searchText: text)
+                        model.recomputeVisible()
+                    }.milliseconds
+                    hosting.layoutSubtreeIfNeeded()
+                    window.displayIfNeeded()
+                }
+                searchModelTimes.append(modelPart)
+                searchTimes.append(elapsed.milliseconds)
+                print(String(format: "PERFCASE search %@ visible=%d %.2fms model=%.2fms", text, model.visible.count, elapsed.milliseconds, modelPart))
+            }
+        }
         report("filter model only", filterModelTimes)
         report("filter+table", filterTimes)
+        report("search model only", searchModelTimes)
+        report("search+table", searchTimes)
+        report("all filters+table", filterTimes + searchTimes)
         #expect(model.totalCount == 10_000)
         window.close()
     }

@@ -3,6 +3,7 @@ import SwiftUI
 
 public struct MainWindow: View {
     @Bindable var model: WorkspaceModel
+    @Environment(\.openWindow) private var openWindow
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var inspectorPresented: Bool
     @State private var inspectorDecided: Bool
@@ -46,6 +47,7 @@ public struct MainWindow: View {
             }
             .toolbar {
                 ToolbarItemGroup(placement: .navigation) {
+                    if !model.isReadOnly {
                     Button {
                         model.toggleRecording()
                     } label: {
@@ -61,6 +63,7 @@ public struct MainWindow: View {
                     }
                     .keyboardShortcut(.delete, modifiers: [.command, .shift])
                     .help("Xoá phiên (⌘⇧⌫)")
+                    }
                 }
                 ToolbarItem(placement: .principal) {
                     HStack(spacing: PWSpace.s2) {
@@ -78,8 +81,24 @@ public struct MainWindow: View {
                 }
             }
         }
-        .searchable(text: $model.filter.searchText, placement: .toolbar, prompt: "Lọc: host: method: status:")
-        .navigationTitle("proxy_woman")
+        .searchable(text: $model.filter.searchText, placement: .toolbar, prompt: "Lọc: host: header: body: regex: size> duration>")
+        .sheet(item: $model.commentDraft) { draft in
+            CommentEditor(draft: draft) { text in
+                model.setComment(draft.id, text)
+                model.commentDraft = nil
+            } onCancel: {
+                model.commentDraft = nil
+            }
+        }
+        .focusedSceneValue(\.workspace, model)
+        .onAppear {
+            let open = openWindow
+            model.openRules = { open(id: RulesWindow.windowID) }
+            model.openBreakpoints = { open(id: BreakpointWindow.windowID) }
+            model.compose?.openWindow = { open(id: ComposeWindow.windowID) }
+            model.compare?.openWindow = { open(id: CompareWindow.windowID) }
+        }
+        .navigationTitle(model.documentName ?? "proxy_woman")
         .background(WindowTitleHider())
         .confirmationDialog(Text(verbatim: "Xoá \(CountFormat.string(clearCount)) flow trong phiên?"), isPresented: $confirmClear) {
             Button("Xoá phiên", role: .destructive) { model.clearSession() }
@@ -119,7 +138,10 @@ struct SelectedFlowDetail: View {
             splitPanes: splitPanes,
             showPipeline: showPipeline,
             enableDecryption: { host in Task { await model.enableDecryption(for: host) } },
-            enableDecryptionForApp: { key in Task { await model.enableDecryption(forApp: key) } }
+            enableDecryptionForApp: { key in Task { await model.enableDecryption(forApp: key) } },
+            onCopy: { kind in FlowClipboard.copy(kind, records: model.selectedRecord.map { [$0] } ?? [], model: model) },
+            readOnly: model.isReadOnly,
+            webSocketMessages: model.selectedRecord.map { $0.isWebSocket ? model.messages(for: $0.id) : [] } ?? []
         )
     }
 }
@@ -156,5 +178,40 @@ struct WindowTitleHider: NSViewRepresentable {
             guard let window, window.titleVisibility != .hidden else { return }
             window.titleVisibility = .hidden
         }
+    }
+}
+
+struct CommentEditor: View {
+    let draft: CommentDraft
+    let onSave: (String) -> Void
+    let onCancel: () -> Void
+    @State private var text = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PWSpace.s3) {
+            Text("Ghi chú cho flow").font(.headline)
+            TextEditor(text: $text)
+                .font(.system(size: 13))
+                .frame(width: 380, height: 120)
+                .overlay(RoundedRectangle(cornerRadius: PWRadius.control).strokeBorder(PWColor.borderSubtle))
+            HStack {
+                Spacer()
+                Button("Huỷ", action: onCancel).keyboardShortcut(.cancelAction)
+                Button("Lưu") { onSave(text) }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(PWSpace.s4)
+        .onAppear { text = draft.text }
+    }
+}
+
+public struct WorkspaceFocusKey: FocusedValueKey {
+    public typealias Value = WorkspaceModel
+}
+
+extension FocusedValues {
+    public var workspace: WorkspaceModel? {
+        get { self[WorkspaceFocusKey.self] }
+        set { self[WorkspaceFocusKey.self] = newValue }
     }
 }

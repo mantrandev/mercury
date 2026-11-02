@@ -1,0 +1,165 @@
+import Domain
+import Foundation
+import NIOCore
+import NIOHTTP1
+import os
+
+extension HTTPProxyHandler {
+    func relay(_ relay: ResponseRelay, didReceive response: NIOHTTP1.HTTPResponseHead, context: ChannelHandlerContext) {
+        let exchange = relay.exchange
+        let retryNote = relay.attempt > 0 ? ", thử lại 1 lần sau khi kết nối cũ bị đóng" : ""
+        guard clientActive else {
+            relay.state = .finished
+            relay.upstream?.channel.close(promise: nil)
+            return
+        }
+        if response.status == .switchingProtocols, !exchange.isWebSocket {
+            relay.state = .finished
+            if currentRelay === relay {
+                currentRelay = nil
+                clearUpstream()
+            }
+            relay.upstream?.channel.close(promise: nil)
+            exchange.stages.append(PipelineStage(kind: .upstream, outcome: .failed, detail: FailureMessage.unexpectedUpgrade, duration: ContinuousClock.now - relay.started))
+            fail(exchange, status: .badGateway, reason: .upstreamUnreachable, message: FailureMessage.unexpectedUpgrade, context: context)
+            return
+        }
+        if response.status == .switchingProtocols, exchange.isWebSocket, let upstream = relay.upstream {
+            relay.state = .upgraded
+            upstream.handler.detach()
+            relay.upstream = nil
+            clearUpstream()
+            currentRelay = nil
+            exchange.stages.append(PipelineStage(
+                kind: .upstream,
+                outcome: .passed,
+                detail: "\(relay.target.authority) 101 Switching Protocols",
+                duration: ContinuousClock.now - relay.started
+            ))
+            upgradeWebSocket(NIOHTTPClientResponseFull(head: response, body: nil), exchange: exchange, upstream: upstream.channel, context: context)
+            return
+        }
+        exchange.stages.append(PipelineStage(
+            kind: .upstream,
+            outcome: .passed,
+            detail: relay.target.authority + retryNote,
+            duration: ContinuousClock.now - relay.started
+        ))
+        if rules.snapshot.firstBreakpoint(url: exchange.rawURL, method: exchange.request.head.method.rawValue, phase: .response) != nil {
+            relay.state = .buffering(head: response, body: ByteBuffer())
+            return
+        }
+        let request = exchange.request
+        var keepAlive = request.head.isKeepAlive
+        var headers = response.headers
+        Self.removeHopByHop(from: &headers)
+        let code = response.status.code
+        let sendsBody = Self.allowsBody(status: response.status, method: request.head.method)
+        if (100..<200).contains(code) || code == 204 {
+            headers.remove(name: "content-length")
+        } else if sendsBody, !headers.contains(name: "content-length"), request.head.version.minor == 0 {
+            keepAlive = false
+        }
+        if !keepAlive {
+            headers.add(name: "connection", value: "close")
+        }
+        let head = NIOHTTP1.HTTPResponseHead(version: request.head.version, status: response.status, headers: headers)
+        context.writeAndFlush(wrapOutboundOut(.head(head)), promise: nil)
+        relay.state = .streaming(original: response, keepAlive: keepAlive, sendsBody: sendsBody)
+    }
+
+    func relay(_ relay: ResponseRelay, didReceive body: ByteBuffer, context: ChannelHandlerContext) {
+        switch relay.state {
+        case .streaming(_, _, let sendsBody):
+            relay.capture.append(body)
+            guard sendsBody, clientActive else { return }
+            context.writeAndFlush(wrapOutboundOut(.body(.byteBuffer(body))), promise: nil)
+            if !context.channel.isWritable {
+                relay.upstream?.handler.pause()
+            }
+        case .buffering(let head, var collected):
+            relay.capture.append(body)
+            if collected.readableBytes + body.readableBytes > maxBodyBytes {
+                relay.state = .finished
+                relay.upstream?.channel.close(promise: nil)
+                fail(relay.exchange, status: .badGateway, reason: successReason, message: FailureMessage.bodyTooLarge, context: context)
+                return
+            }
+            var chunk = body
+            collected.writeBuffer(&chunk)
+            relay.state = .buffering(head: head, body: collected)
+        default:
+            break
+        }
+    }
+
+    func relay(_ relay: ResponseRelay, didEndWith trailers: HTTPHeaders?, context: ChannelHandlerContext) {
+        let exchange = relay.exchange
+        let state = relay.state
+        relay.state = .finished
+        if currentRelay === relay {
+            currentRelay = nil
+            clearUpstream()
+        }
+        switch state {
+        case .streaming(let original, let keepAlive, _):
+            context.writeAndFlush(wrapOutboundOut(.end(trailers))).assumeIsolated().whenComplete { result in
+                switch result {
+                case .success:
+                    let flow = exchange.flow(
+                        connectionID: self.connectionID,
+                        response: original,
+                        reason: self.successReason,
+                        responseData: (relay.capture.data, relay.capture.total)
+                    )
+                    Self.logger.notice("\(exchange.request.head.method.rawValue, privacy: .public) \(exchange.rawURL, privacy: .public) \(original.status.code) \(flow.durationMilliseconds)ms \(relay.capture.total)B")
+                    self.complete(flow)
+                case .failure(let error):
+                    self.complete(exchange.flow(
+                        connectionID: self.connectionID,
+                        response: original,
+                        reason: .clientCancelled,
+                        failure: self.cancellationMessage(FailureMessage.clientWriteFailed(error)),
+                        responseData: (relay.capture.data, relay.capture.total)
+                    ))
+                }
+                if !keepAlive {
+                    context.close(promise: nil)
+                }
+            }
+        case .buffering(let head, let body):
+            respond(with: NIOHTTPClientResponseFull(head: head, body: body), to: exchange, context: context)
+        default:
+            break
+        }
+    }
+
+    func relay(_ relay: ResponseRelay, didFail error: Error, beforeHead: Bool, context: ChannelHandlerContext) {
+        let exchange = relay.exchange
+        let state = relay.state
+        relay.state = .finished
+        if currentRelay === relay {
+            currentRelay = nil
+            clearUpstream()
+        }
+        switch state {
+        case .awaitingHead, .buffering:
+            retryOrFinish(relay, error: error, context: context)
+        case .streaming(let original, _, _):
+            dropPersistentUpstream()
+            let reason: FlowReason = clientActive ? (Self.isTimeout(error) ? .upstreamTimeout : .upstreamUnreachable) : .clientCancelled
+            let message = clientActive ? FailureMessage.upstream(error) : cancellationMessage(FailureMessage.clientClosedBeforeResponse)
+            exchange.stages.append(PipelineStage(kind: .upstream, outcome: .failed, detail: message))
+            complete(exchange.flow(
+                connectionID: connectionID,
+                response: original,
+                reason: reason,
+                failure: message,
+                responseData: (relay.capture.data, relay.capture.total)
+            ))
+            context.close(promise: nil)
+        case .upgraded, .finished:
+            break
+        }
+    }
+}

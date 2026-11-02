@@ -18,8 +18,8 @@ struct ProxyTarget: Equatable {
     }
 
     init?(absoluteURI uri: String) {
-        let scheme = "http://"
-        guard uri.prefix(scheme.count).lowercased() == scheme else { return nil }
+        let lowered = uri.prefix(8).lowercased()
+        guard let scheme = ["http://", "ws://"].first(where: { lowered.hasPrefix($0) }) else { return nil }
         let rest = uri.dropFirst(scheme.count)
         let authorityEnd = rest.firstIndex { "/?#".contains($0) } ?? rest.endIndex
         var authorityText = rest[..<authorityEnd]

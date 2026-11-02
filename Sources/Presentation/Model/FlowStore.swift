@@ -71,6 +71,18 @@ public struct FlowStore: Sendable {
         return .inserted(flow.id)
     }
 
+    public mutating func setPaused(_ id: UUID, _ paused: Bool) {
+        guard let index = index(of: id) else { return }
+        records[index].setPaused(paused)
+    }
+
+    public mutating func annotate(_ id: UUID, _ change: (inout FlowAnnotation) -> Void) {
+        guard let index = index(of: id) else { return }
+        var annotation = records[index].annotation
+        change(&annotation)
+        records[index].annotate(annotation)
+    }
+
     public mutating func removeAll() {
         records.removeAll()
         numbers.removeAll()

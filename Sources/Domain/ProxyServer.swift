@@ -5,8 +5,23 @@ public protocol ProxyServer: Sendable {
     func start(host: String, port: Int) async throws -> Int
     func stop() async throws
     func updateSSLHostPatterns(_ patterns: [String]) async
+    func updateRules(_ ruleSet: RuleSet) async
+    var breakpointHits: AsyncStream<BreakpointHit> { get }
+    func resolveBreakpoint(_ id: UUID, _ decision: BreakpointDecision) async
+    var webSocketMessages: AsyncStream<(flowID: UUID, message: WebSocketMessage)> { get }
 }
 
 extension ProxyServer {
     public func updateSSLHostPatterns(_ patterns: [String]) async {}
+    public func updateRules(_ ruleSet: RuleSet) async {}
+
+    public var breakpointHits: AsyncStream<BreakpointHit> {
+        AsyncStream { $0.finish() }
+    }
+
+    public func resolveBreakpoint(_ id: UUID, _ decision: BreakpointDecision) async {}
+
+    public var webSocketMessages: AsyncStream<(flowID: UUID, message: WebSocketMessage)> {
+        AsyncStream { $0.finish() }
+    }
 }

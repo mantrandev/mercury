@@ -54,13 +54,15 @@ enum FlowCellRenderer {
 
     static func tooltip(_ column: FlowColumn, _ record: FlowRecord) -> String? {
         switch column {
-        case .glyph: PWSemantic.tlsGlyph(record)?.tooltip
+        case .glyph: [PWSemantic.tlsGlyph(record)?.tooltip, PWSemantic.ruleGlyph(record)?.tooltip].compactMap { $0 }.joined(separator: "\n")
         case .status: PWSemantic.status(record).tooltip
         case .url:
             if let reason = PWSemantic.pathReason(record) { reason }
             else if record.isTunnel { record.displayURL + " · " + PWSemantic.reasonSummary(record.flow) }
             else { record.displayURL }
         case .client: record.flow.client.map { $0.name + " (pid " + String($0.pid) + ")" }
+        case .comment: record.annotation.comment
+        case .number: record.annotation.pinned ? "Đã ghim" : nil
         default: nil
         }
     }
@@ -73,6 +75,7 @@ enum FlowCellRenderer {
         case .status: PWSemantic.status(record).label
         case .url: record.displayURL
         case .client: record.appName ?? "Không rõ"
+        case .comment: record.annotation.comment ?? ""
         case .time: timeText(record)
         case .size: sizeText(record)
         }
@@ -84,6 +87,7 @@ enum FlowCellRenderer {
     }
 
     static func sizeText(_ record: FlowRecord) -> String {
+        if record.isWebSocket { return String(record.flow.webSocketMessages.count) + " msg" }
         if record.isConnect || (record.flow.response == nil && record.flow.responseBodyBytes == 0) { return emptyValue }
         return ByteFormat.string(record.flow.responseBodyBytes)
     }
@@ -93,10 +97,19 @@ enum FlowCellRenderer {
         let dim = inverted ? NSColor.white.withAlphaComponent(0.75) : PWNSColor.textTertiary
         switch column {
         case .number:
+            if record.annotation.pinned {
+                drawSymbol("pin.fill", size: 9, color: inverted ? .white : PWNSColor.accentText, centeredIn: NSRect(x: bounds.minX, y: bounds.minY, width: 12, height: bounds.height))
+            }
             drawText(string(String(record.number), numberFont, dim), in: bounds, alignment: .right)
+        case .comment:
+            drawText(string(record.annotation.comment ?? "", textFont, color(PWNSColor.textSecondary)), in: bounds, alignment: .left)
         case .glyph:
+            let half = bounds.width / 2
             if let glyph = PWSemantic.tlsGlyph(record) {
-                drawSymbol(glyph.symbol, size: 11, color: color(glyph.color), centeredIn: bounds)
+                drawSymbol(glyph.symbol, size: 11, color: color(glyph.color), centeredIn: NSRect(x: bounds.minX, y: bounds.minY, width: half, height: bounds.height))
+            }
+            if let rule = PWSemantic.ruleGlyph(record) {
+                drawSymbol(rule.symbol, size: 11, color: color(rule.color), centeredIn: NSRect(x: bounds.minX + half, y: bounds.minY, width: half, height: bounds.height))
             }
         case .method:
             drawText(string(record.flow.request.method.uppercased(), methodFont, color(PWSemantic.methodColor(record.flow.request.method))), in: bounds, alignment: .left)
@@ -114,7 +127,7 @@ enum FlowCellRenderer {
         case .client:
             drawClient(record, in: bounds, inverted: inverted)
         case .time:
-            let slow = record.isCompleted && !record.isTunnel && record.flow.durationMilliseconds >= 1000
+            let slow = record.isCompleted && !record.isTunnel && !record.isWebSocket && record.flow.durationMilliseconds >= 1000
             let text = NSMutableAttributedString()
             if !record.isCompleted {
                 text.append(string(emptyValue, numberFont, dim))

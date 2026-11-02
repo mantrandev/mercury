@@ -6,12 +6,28 @@ import Testing
 actor FakeProxyServer: ProxyServer {
     nonisolated let events: AsyncStream<FlowEvent>
     nonisolated let continuation: AsyncStream<FlowEvent>.Continuation
+    nonisolated let hits: AsyncStream<BreakpointHit>
+    nonisolated let hitContinuation: AsyncStream<BreakpointHit>.Continuation
+    private(set) var resolutions: [BreakpointDecision] = []
+    private(set) var resolvedIDs: [UUID] = []
+
+    nonisolated var breakpointHits: AsyncStream<BreakpointHit> { hits }
+    nonisolated let webSocketStream: AsyncStream<(flowID: UUID, message: WebSocketMessage)>
+    nonisolated let webSocketContinuation: AsyncStream<(flowID: UUID, message: WebSocketMessage)>.Continuation
+    nonisolated var webSocketMessages: AsyncStream<(flowID: UUID, message: WebSocketMessage)> { webSocketStream }
+
+    func resolveBreakpoint(_ id: UUID, _ decision: BreakpointDecision) async {
+        resolvedIDs.append(id)
+        resolutions.append(decision)
+    }
     private(set) var startCount = 0
     private(set) var stopCount = 0
     private(set) var patternUpdates: [[String]] = []
 
     init() {
         (events, continuation) = AsyncStream.makeStream(of: FlowEvent.self)
+        (hits, hitContinuation) = AsyncStream.makeStream(of: BreakpointHit.self)
+        (webSocketStream, webSocketContinuation) = AsyncStream.makeStream(of: (flowID: UUID, message: WebSocketMessage).self)
     }
 
     func start(host: String, port: Int) async throws -> Int {

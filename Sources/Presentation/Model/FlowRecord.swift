@@ -1,12 +1,13 @@
 import Domain
 import Foundation
 
-public enum FlowScheme: String, Sendable, CaseIterable {
+public enum FlowScheme: String, Sendable, CaseIterable, Codable {
     case http
     case https
+    case websocket
 }
 
-public enum ContentKind: String, Sendable, CaseIterable {
+public enum ContentKind: String, Sendable, CaseIterable, Codable {
     case json
     case form
     case image
@@ -21,12 +22,45 @@ public enum StatusClass: String, Sendable, CaseIterable {
     case serverError
 }
 
+public enum FlowMark: String, CaseIterable, Sendable, Identifiable {
+    case red, orange, yellow, green, blue, purple
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .red: "Đỏ"
+        case .orange: "Cam"
+        case .yellow: "Vàng"
+        case .green: "Xanh lá"
+        case .blue: "Xanh dương"
+        case .purple: "Tím"
+        }
+    }
+}
+
+public struct FlowAnnotation: Equatable, Sendable {
+    public var pinned: Bool
+    public var mark: FlowMark?
+    public var comment: String?
+
+    public init(pinned: Bool = false, mark: FlowMark? = nil, comment: String? = nil) {
+        self.pinned = pinned
+        self.mark = mark
+        self.comment = comment
+    }
+
+    public var isEmpty: Bool { !pinned && mark == nil && (comment ?? "").isEmpty }
+}
+
 public struct FlowRecord: Identifiable, Sendable, Equatable {
     public let id: UUID
     public let number: Int
     public private(set) var flow: Flow
     public private(set) var isCompleted: Bool
     public private(set) var revision = 0
+    public private(set) var annotation = FlowAnnotation()
+    public private(set) var isPaused = false
 
     public private(set) var host: String
     public private(set) var port: Int?
@@ -37,6 +71,8 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
     public private(set) var rootDomain: String
     public private(set) var pathAndQuery: String
     public private(set) var searchText: String
+    public private(set) var headerLines: [String] = []
+    public private(set) var bodyText = ""
     public private(set) var methodLower: String
     public private(set) var statusText: String
     public private(set) var scheme: FlowScheme
@@ -45,6 +81,9 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
     public private(set) var isTunnel: Bool
     public private(set) var isDecrypted: Bool
     public private(set) var isError: Bool
+    public private(set) var isModified: Bool = false
+    public private(set) var isWebSocket: Bool = false
+    public private(set) var isBlocked: Bool = false
     public private(set) var storedBodyBytes: Int
 
     public init(number: Int, flow: Flow, isCompleted: Bool) {
@@ -80,6 +119,18 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
         refresh()
     }
 
+    mutating func setPaused(_ paused: Bool) {
+        guard paused != isPaused else { return }
+        isPaused = paused
+        revision += 1
+    }
+
+    mutating func annotate(_ annotation: FlowAnnotation) {
+        guard annotation != self.annotation else { return }
+        self.annotation = annotation
+        revision += 1
+    }
+
     public static func == (lhs: FlowRecord, rhs: FlowRecord) -> Bool {
         lhs.id == rhs.id && lhs.revision == rhs.revision && lhs.number == rhs.number
     }
@@ -99,7 +150,10 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
         scheme = (isConnect || parts.scheme == "https" || flow.reason == .decrypted) ? .https : .http
         isTunnel = flow.reason == .tunneledNotInSSLList
         isDecrypted = flow.reason == .decrypted
-        isError = flow.failureCode != Self.proxyStoppedCode && (flow.failure != nil || Self.errorReasons.contains(flow.reason))
+        isBlocked = flow.failureCode == Self.blockedCode
+        isModified = !flow.appliedRules.isEmpty
+        isWebSocket = flow.response?.statusCode == 101 || HeaderLookup.value("Upgrade", in: request.headers)?.lowercased() == "websocket"
+        isError = flow.failureCode != Self.proxyStoppedCode && !isBlocked && (flow.failure != nil || Self.errorReasons.contains(flow.reason))
         statusClass = isConnect ? nil : flow.response.map { Self.statusClass(for: $0.statusCode) }
         contentKind = Self.contentKind(request: request.headers, response: flow.response?.headers ?? [])
         storedBodyBytes = flow.requestBody.count + flow.responseBody.count
@@ -107,9 +161,32 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
         methodLower = method.lowercased()
         statusText = status
         searchText = "\(method) \(displayURL.lowercased()) \(request.url.absoluteString.lowercased()) \(status)"
+        let responseHeaders = flow.response?.headers ?? []
+        headerLines = (request.headers + responseHeaders).map { $0.name.lowercased() + ":" + $0.value.trimmingCharacters(in: .whitespaces).lowercased() }
+        let requestText = Self.searchableBody(flow.requestBody, headers: request.headers)
+        let responseText = Self.searchableBody(flow.responseBody, headers: responseHeaders)
+        bodyText = requestText.isEmpty ? responseText : (responseText.isEmpty ? requestText : requestText + "\n" + responseText)
+    }
+
+    public static let bodySearchLimit = 16 * 1024
+    static let bodySearchDecodeLimit = 512 * 1024
+    static let binaryTypePrefixes = ["image/", "audio/", "video/", "font/"]
+    static let binaryTypeMarkers = ["octet-stream", "protobuf", "grpc", "zip", "pdf"]
+
+    static func searchableBody(_ data: Data, headers: [HTTPHeader]) -> String {
+        guard !data.isEmpty else { return "" }
+        let type = HeaderLookup.value("Content-Type", in: headers)?.lowercased() ?? ""
+        if binaryTypePrefixes.contains(where: type.hasPrefix) || binaryTypeMarkers.contains(where: type.contains) { return "" }
+        var bytes = data
+        if let encoding = HeaderLookup.value("Content-Encoding", in: headers), encoding.lowercased() != "identity" {
+            guard data.count <= bodySearchDecodeLimit, let decoded = try? BodyDecoder.decode(data, headers: headers) else { return "" }
+            bytes = decoded
+        }
+        return String(decoding: bytes.prefix(bodySearchLimit), as: UTF8.self).lowercased()
     }
 
     static let proxyStoppedCode = "proxy_stopped"
+    static let blockedCode = "blocked_by_rule"
 
     static let errorReasons: Set<FlowReason> = [
         .clientRejectedCertificate, .upstreamTLSFailed, .upstreamUnreachable,

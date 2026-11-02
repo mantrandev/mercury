@@ -37,6 +37,16 @@ enum PWSemantic {
         flow.failureCode == FailureCode.proxyStopped
     }
 
+    static func statusStyle(_ code: Int) -> BadgeStyle {
+        switch FlowRecord.statusClass(for: code) {
+        case .informational: BadgeStyle(foreground: PWNSColor.slate, background: PWNSColor.slateTint)
+        case .success: BadgeStyle(foreground: PWNSColor.success, background: PWNSColor.successTint)
+        case .redirect: BadgeStyle(foreground: PWNSColor.redirect, background: PWNSColor.redirectTint)
+        case .clientError: BadgeStyle(foreground: PWNSColor.warning, background: PWNSColor.warningTint)
+        case .serverError: BadgeStyle(foreground: PWNSColor.error, background: PWNSColor.errorTint)
+        }
+    }
+
     static func methodColor(_ method: String) -> NSColor {
         method.uppercased() == "DELETE" ? PWNSColor.error : PWNSColor.textSecondary
     }
@@ -46,6 +56,13 @@ enum PWSemantic {
         let errorStyle = BadgeStyle(foreground: PWNSColor.error, background: PWNSColor.errorTint)
         let slateStyle = BadgeStyle(foreground: PWNSColor.slate, background: PWNSColor.slateTint)
         let tooltip = failureText(flow) ?? reasonSummary(flow)
+        if record.isPaused {
+            return StatusPresentation(label: "Đang dừng", symbol: "pause.circle.fill", style: BadgeStyle(foreground: PWNSColor.warning, background: PWNSColor.warningTint), tooltip: "Đang dừng ở breakpoint, chờ bạn quyết định")
+        }
+        if record.isBlocked {
+            let label = flow.response.map { "Chặn " + String($0.statusCode) } ?? "Bị chặn"
+            return StatusPresentation(label: label, symbol: "nosign", style: BadgeStyle(foreground: PWNSColor.warning, background: PWNSColor.warningTint), tooltip: flow.failure ?? "Bị chặn bởi rule")
+        }
         if isProxyStopped(flow) {
             return StatusPresentation(label: "Đã dừng", symbol: nil, style: slateStyle, tooltip: flow.failure ?? "Proxy đã dừng", plainInTable: true, tableLabel: "đã dừng")
         }
@@ -69,6 +86,9 @@ enum PWSemantic {
             return StatusPresentation(label: "Lỗi", symbol: "bolt.slash.fill", style: errorStyle, tooltip: tooltip)
         default:
             break
+        }
+        if record.isWebSocket, let response = flow.response {
+            return StatusPresentation(label: "WS " + String(response.statusCode), symbol: "arrow.left.arrow.right", style: slateStyle, tooltip: "WebSocket, " + HTTPStatusText.phrase(for: response.statusCode))
         }
         if let response = flow.response {
             let code = response.statusCode
@@ -112,6 +132,18 @@ enum PWSemantic {
             }
             return nil
         }
+    }
+
+    static func ruleGlyph(_ record: FlowRecord) -> GlyphPresentation? {
+        guard record.isModified || record.isBlocked || record.isPaused else { return nil }
+        let names = record.flow.appliedRules.map { $0.ruleName + ($0.summary.isEmpty ? "" : ": " + $0.summary) }.joined(separator: "\n")
+        if record.isBlocked {
+            return GlyphPresentation(symbol: "nosign", color: PWNSColor.warning, tooltip: names.isEmpty ? "Bị chặn bởi rule" : names)
+        }
+        if record.isPaused || record.flow.appliedRules.contains(where: { $0.kind == .breakpoint }) {
+            return GlyphPresentation(symbol: "pause.fill", color: PWNSColor.warning, tooltip: names.isEmpty ? "Đang dừng ở breakpoint" : names)
+        }
+        return GlyphPresentation(symbol: "pencil", color: PWNSColor.warning, tooltip: names)
     }
 
     static func pathReason(_ record: FlowRecord) -> String? {
@@ -213,7 +245,7 @@ enum PWSemantic {
         guard stage.outcome == .skipped else { return stage.outcome }
         switch stage.kind {
         case .sslDecision: return .passed
-        case .interceptors where stage.detail == nil || stage.detail == "no rules": return .passed
+        case .interceptors where stage.detail == nil || stage.detail == "no rules" || stage.detail == "0 rule": return .passed
         default: return .skipped
         }
     }
@@ -235,7 +267,10 @@ enum PWSemantic {
             return decrypt
                 ? DecisionChip(text: "Có", foreground: accent.0, background: accent.1)
                 : DecisionChip(text: "Không", foreground: slate.0, background: slate.1)
-        case .interceptors where displayOutcome(stage) == .passed && (stage.detail == nil || stage.detail == "no rules"):
+        case .interceptors where !flow.appliedRules.isEmpty && stage.outcome == .passed:
+            let blocked = flow.appliedRules.contains { $0.kind == .block }
+            return DecisionChip(text: blocked ? "Chặn" : "Đã sửa", foreground: PWColor.warning, background: PWColor.warningTint)
+        case .interceptors where displayOutcome(stage) == .passed && (stage.detail == nil || stage.detail == "no rules" || stage.detail == "0 rule"):
             return DecisionChip(text: "0 rule", foreground: slate.0, background: slate.1)
         default:
             return nil
@@ -250,7 +285,7 @@ enum PWSemantic {
         case .accept:
             let address = detail.split(separator: "/").last.map(String.init) ?? detail
             return client.map { address + " · " + ClientDisplay.name($0) } ?? address
-        case .interceptors where detail == "no rules":
+        case .interceptors where detail == "no rules" || detail == "0 rule":
             return "Không có rule nào bật"
         case .sslDecision:
             if detail.hasPrefix("matched ") { return "Khớp mục \(detail.dropFirst(8)) trong SSL list" }

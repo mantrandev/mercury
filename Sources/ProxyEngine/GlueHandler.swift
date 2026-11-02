@@ -6,17 +6,20 @@ final class TunnelRecorder {
     private(set) var bytesFromUpstream = 0
     private var openSides = 2
     private let onFinish: (TunnelRecorder) -> Void
+    private let onData: ((ByteBuffer, Bool) -> Void)?
 
-    init(onFinish: @escaping (TunnelRecorder) -> Void) {
+    init(onData: ((ByteBuffer, Bool) -> Void)? = nil, onFinish: @escaping (TunnelRecorder) -> Void) {
+        self.onData = onData
         self.onFinish = onFinish
     }
 
-    func count(_ bytes: Int, fromClient: Bool) {
+    func observe(_ buffer: ByteBuffer, fromClient: Bool) {
         if fromClient {
-            bytesFromClient += bytes
+            bytesFromClient += buffer.readableBytes
         } else {
-            bytesFromUpstream += bytes
+            bytesFromUpstream += buffer.readableBytes
         }
+        onData?(buffer, fromClient)
     }
 
     func sideClosed() {
@@ -64,7 +67,7 @@ final class GlueHandler: ChannelDuplexHandler, RemovableChannelHandler {
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         let buffer = unwrapInboundIn(data)
-        recorder.count(buffer.readableBytes, fromClient: isClientSide)
+        recorder.observe(buffer, fromClient: isClientSide)
         partner?.partnerWrite(buffer)
     }
 

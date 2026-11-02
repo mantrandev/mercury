@@ -1,6 +1,7 @@
 import AppKit
 import Certificates
 import Domain
+import Persistence
 import Presentation
 import ProxyEngine
 import SwiftUI
@@ -9,9 +10,13 @@ import SystemProxy
 @main
 struct ProxyWomanApp: App {
     static let patternsKey = "pw.sslHostPatterns"
+    static let savedFiltersKey = "pw.savedFilters"
 
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model: WorkspaceModel
+    @State private var rules: RulesModel
+    @State private var compose: ComposeModel
+    @State private var compare: CompareModel
 
     init() {
         let model = WorkspaceModel()
@@ -30,6 +35,16 @@ struct ProxyWomanApp: App {
         model.onPatternsChanged = { patterns in
             UserDefaults.standard.set(patterns.joined(separator: "\n"), forKey: Self.patternsKey)
         }
+        model.savedFilters = defaults.data(forKey: Self.savedFiltersKey).map(SavedFilter.decode) ?? []
+        model.onSavedFiltersChanged = { filters in
+            UserDefaults.standard.set(SavedFilter.encode(filters), forKey: Self.savedFiltersKey)
+        }
+        let compose = ComposeModel()
+        model.attach(compose)
+        _compose = State(initialValue: compose)
+        let compare = CompareModel()
+        model.compare = compare
+        _compare = State(initialValue: compare)
         let port = Self.listenPort()
         model.start(patterns: patterns, host: "127.0.0.1", port: port) { patterns in
             NIOProxyServer(sslProxying: authority.map { SSLProxyingConfiguration(hostPatterns: patterns, certificates: $0) })
@@ -44,6 +59,18 @@ struct ProxyWomanApp: App {
             probe: { host, port in await EndpointProbe.isReachable(host: host, port: port) }
         )
         model.systemProxy = systemProxy
+        model.archiver = Self.archiver
+        let ruleStore = RuleSetStore(url: RuleSetStore.defaultURL)
+        let initialRules = (try? ruleStore.load()) ?? RuleSet()
+        let rules = RulesModel(
+            ruleSet: initialRules,
+            mapLocalDirectory: RuleSetStore.mapLocalDirectory,
+            persist: { try ruleStore.save($0) },
+            apply: { [weak model] ruleSet in await model?.updateRules(ruleSet) }
+        )
+        model.rulesModel = rules
+        Task { await model.updateRules(initialRules) }
+        _rules = State(initialValue: rules)
         QuitHandler.shared.action = { await systemProxy.prepareForQuit() }
         Task { await systemProxy.onLaunch() }
         _model = State(initialValue: model)
@@ -58,6 +85,19 @@ struct ProxyWomanApp: App {
         }
         return 9091
     }
+
+    static let archiver = SessionArchiver(
+        encode: { items in
+            try HARCodec.encode(items.map { item in
+                HARItem(flow: item.flow, responseContent: item.decodedResponse, pinned: item.annotation.pinned, color: item.annotation.mark?.rawValue, comment: item.annotation.comment)
+            })
+        },
+        decode: { data in
+            try HARCodec.decode(data).map { item in
+                SessionItem(flow: item.flow, annotation: FlowAnnotation(pinned: item.pinned, mark: item.color.flatMap(FlowMark.init(rawValue:)), comment: item.comment))
+            }
+        }
+    )
 
     static func bypassList() -> [String] {
         guard let text = UserDefaults.standard.string(forKey: SystemProxyModel.bypassDefaultsKey) else {
@@ -83,6 +123,35 @@ struct ProxyWomanApp: App {
     var body: some Scene {
         WindowGroup {
             MainWindow(model: model)
+        }
+        .defaultSize(width: 1440, height: 900)
+        .windowToolbarStyle(.unified)
+        .commands { WorkspaceCommands(compose: compose) }
+
+        Window("Breakpoint", id: BreakpointWindow.windowID) {
+            BreakpointWindow(model: model)
+        }
+        .defaultSize(width: 720, height: 640)
+
+        Window("Rules", id: RulesWindow.windowID) {
+            RulesWindow(rules: rules)
+        }
+        .defaultSize(width: 760, height: 620)
+
+        Window("Compose", id: ComposeWindow.windowID) {
+            ComposeWindow(compose: compose)
+        }
+        .defaultSize(width: 980, height: 640)
+
+        Window("So sánh", id: CompareWindow.windowID) {
+            CompareWindow(compare: compare)
+        }
+        .defaultSize(width: 1200, height: 760)
+
+        WindowGroup("Phiên", id: "session", for: URL.self) { $url in
+            if let url {
+                SessionWindow(url: url, archiver: Self.archiver, compose: compose, compare: compare)
+            }
         }
         .defaultSize(width: 1440, height: 900)
         .windowToolbarStyle(.unified)

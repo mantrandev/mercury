@@ -40,6 +40,19 @@ extension HTTPProxyHandler {
         }
         exchange.stages.append(PipelineStage(kind: .connect, outcome: .passed, detail: endpoint))
         Self.connectLogger.notice("CONNECT \(endpoint, privacy: .public)")
+        let snapshot = rules.snapshot
+        let hostURLs = RuleEngine.hostURLs(host: target.host, port: target.port)
+        if !snapshot.allowsHost(hostURLs: hostURLs) {
+            events.suppress(exchange.id)
+        }
+        if let blockRule = snapshot.firstHostBlockRule(hostURLs: hostURLs), case .block(let behavior) = blockRule.action {
+            events.yield(.started(exchange.flow(connectionID: connectionID, response: nil, reason: .badRequest, completed: false)))
+            applyBlock(blockRule, behavior: behavior, to: exchange, context: context)
+            return
+        }
+        exchange.tunnelRuleNote = snapshot.firstHostRule(hostURLs: hostURLs).map {
+            PipelineStage(kind: .interceptors, outcome: .skipped, detail: "rule \($0.name) không áp được cho tunnel (chưa giải mã)")
+        }
         var interception: (interceptor: TLSInterceptor, patterns: HostPatternList)?
         if case .forwardProxy(let configured?) = mode, case let patterns = configured.patterns, !patterns.isEmpty {
             if patterns.match(target.host) != nil {
@@ -49,6 +62,9 @@ extension HTTPProxyHandler {
             }
         }
         if interception == nil {
+            if let note = exchange.tunnelRuleNote {
+                exchange.stages.append(note)
+            }
             events.yield(.started(exchange.flow(connectionID: connectionID, response: nil, reason: .tunneledNotInSSLList, completed: false)))
         }
         openUpstream(exchange, host: target.host, port: target.port, interception: interception, context: context)
@@ -241,6 +257,9 @@ extension HTTPProxyHandler {
 
         guard let pattern = patterns.match(serverName) else {
             exchange.stages.append(PipelineStage(kind: .sslDecision, outcome: .skipped, detail: "\(serverName) not in SSL Proxying list"))
+            if let note = exchange.tunnelRuleNote {
+                exchange.stages.append(note)
+            }
             events.yield(.started(exchange.flow(connectionID: connectionID, response: Self.connectEstablished, reason: .tunneledNotInSSLList, completed: false)))
             let glue = makeGlue(exchange, since: sniStart)
             do {
@@ -279,7 +298,8 @@ extension HTTPProxyHandler {
                         context: interceptor.upstreamContext,
                         serverName: serverName,
                         customRoots: interceptor.customRoots
-                    )
+                    ),
+                    keepAlive: true
                 )
                 try peer.syncOptions?.setOption(.autoRead, value: true)
                 peer.read()
@@ -304,6 +324,9 @@ extension HTTPProxyHandler {
                     makeHandler: { eofReader in
                         HTTPProxyHandler(
                             events: self.events,
+                            rules: self.rules,
+                            mapRemoteTLS: self.mapRemoteTLS,
+                            breakpoints: self.breakpoints,
                             maxBodyBytes: self.maxBodyBytes,
                             timeouts: self.timeouts,
                             lifecycle: self.lifecycle,

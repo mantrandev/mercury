@@ -12,14 +12,17 @@ struct FlowDetailArea: View {
     let showPipeline: () -> Void
     var enableDecryption: (String) -> Void = { _ in }
     var enableDecryptionForApp: (String) -> Void = { _ in }
+    var onCopy: (CopyKind) -> Void = { _ in }
+    var readOnly = false
+    var webSocketMessages: [WebSocketMessage] = []
     @State private var singleSide: MessageSide = .response
     @AppStorage("pw.detail.paneFraction") private var paneFraction = 0.5
 
     var body: some View {
         if let record {
-            let actions = TunnelActions(enableHost: enableDecryption, enableApp: enableDecryptionForApp)
+            let actions = TunnelActions(enableHost: enableDecryption, enableApp: enableDecryptionForApp, readOnly: readOnly)
             VStack(spacing: 0) {
-                FlowURLBar(record: record, showPipeline: showPipeline)
+                FlowURLBar(record: record, showPipeline: showPipeline, onCopy: onCopy)
                 Divider()
                 if record.isError {
                     InlineBanner(
@@ -37,11 +40,11 @@ struct FlowDetailArea: View {
                         MessagePane(side: .request, record: record, actions: actions)
                             .frame(maxHeight: .infinity)
                     } trailing: {
-                        MessagePane(side: .response, record: record, actions: actions)
+                        MessagePane(side: .response, record: record, actions: actions, webSocketMessages: webSocketMessages)
                             .frame(maxHeight: .infinity)
                     }
                 } else {
-                    MessagePane(side: singleSide, record: record, actions: actions, sidePicker: $singleSide)
+                    MessagePane(side: singleSide, record: record, actions: actions, webSocketMessages: webSocketMessages, sidePicker: $singleSide)
                 }
             }
             .background(PWColor.bgSurface)
@@ -56,6 +59,7 @@ struct FlowDetailArea: View {
 struct TunnelActions {
     var enableHost: (String) -> Void
     var enableApp: (String) -> Void
+    var readOnly = false
 }
 
 struct TunnelEmptyState: View {
@@ -82,7 +86,7 @@ struct TunnelEmptyState: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
-            if !compact {
+            if !compact && !actions.readOnly {
                 Button {
                     actions.enableHost(record.host)
                 } label: {
@@ -118,6 +122,7 @@ struct TunnelEmptyState: View {
 struct FlowURLBar: View {
     let record: FlowRecord
     let showPipeline: () -> Void
+    var onCopy: (CopyKind) -> Void = { _ in }
 
     var body: some View {
         HStack(spacing: PWSpace.s2) {
@@ -144,6 +149,16 @@ struct FlowURLBar: View {
         }
         .padding(.horizontal, PWSpace.s4)
         .frame(height: PWMetrics.urlBarHeight)
+        .contentShape(Rectangle())
+        .contextMenu {
+            if !record.isConnect {
+                Button("Copy cURL") { onCopy(.curl) }
+            }
+            Button("Copy URL") { onCopy(.url) }
+            Button("Copy request headers") { onCopy(.requestHeaders) }
+            Button("Copy response body") { onCopy(.responseBody) }
+                .disabled(record.flow.response == nil)
+        }
     }
 
     private var urlText: Text {
@@ -172,6 +187,7 @@ enum MessageTab: String, CaseIterable, Identifiable {
     case body = "Body"
     case cookie = "Cookie"
     case raw = "Raw"
+    case messages = "Messages"
 
     var id: String { rawValue }
 }
@@ -180,11 +196,20 @@ struct MessagePane: View {
     let side: MessageSide
     let record: FlowRecord
     let actions: TunnelActions
+    var webSocketMessages: [WebSocketMessage] = []
     var sidePicker: Binding<MessageSide>?
-    @State private var tab: MessageTab = .headers
+    @State private var tab: MessageTab?
+
+    private var showsMessages: Bool { side == .response && record.isWebSocket }
 
     private var tabs: [MessageTab] {
-        side == .request ? MessageTab.allCases : MessageTab.allCases.filter { $0 != .query }
+        let base: [MessageTab] = side == .request ? [.headers, .query, .body, .cookie, .raw] : [.headers, .body, .cookie, .raw]
+        return showsMessages ? [.messages] + base : base
+    }
+
+    private var currentTab: MessageTab {
+        if let tab, tabs.contains(tab) { return tab }
+        return showsMessages ? .messages : .headers
     }
 
     private var headers: [HTTPHeader]? {
@@ -209,7 +234,7 @@ struct MessagePane: View {
                         .foregroundStyle(PWColor.textSecondary)
                 }
                 ForEach(tabs) { item in
-                    TabButton(title: item.rawValue, selected: tab == item) { tab = item }
+                    TabButton(title: item.rawValue, selected: currentTab == item) { tab = item }
                 }
                 Spacer(minLength: 0)
             }
@@ -227,12 +252,14 @@ struct MessagePane: View {
     private var content: some View {
         if record.isTunnel && side == .response {
             TunnelEmptyState(record: record, compact: false, actions: actions)
-        } else if record.isTunnel && tab == .body {
+        } else if record.isTunnel && currentTab == .body {
             TunnelEmptyState(record: record, compact: true, actions: actions)
         } else if side == .response && record.flow.response == nil {
             EmptyPaneText(text: record.isCompleted ? "Không có response" : "Đang chờ response")
         } else {
-            switch tab {
+            switch currentTab {
+            case .messages:
+                WebSocketMessagesView(messages: webSocketMessages)
             case .headers:
                 HeaderGrid(rows: (headers ?? []).enumerated().map { KeyValue(id: $0.offset, key: $0.element.name, value: $0.element.value) }, emptyText: "Không có header")
             case .query:

@@ -1,6 +1,6 @@
 import Foundation
 
-public struct HTTPHeader: Sendable, Equatable {
+public struct HTTPHeader: Sendable, Equatable, Codable {
     public var name: String
     public var value: String
 

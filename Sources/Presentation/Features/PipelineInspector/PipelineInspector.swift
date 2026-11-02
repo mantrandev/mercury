@@ -201,6 +201,9 @@ struct PipelineInspector: View {
                 .padding(.horizontal, PWSpace.s4)
                 .padding(.bottom, PWSpace.s4)
                 .padding(.top, PWMetrics.toolbarHeight + PWSpace.s3)
+                if !record.annotation.isEmpty {
+                    annotationBlock(record.annotation)
+                }
                 PWDivider()
                 connectionSection(record: record, indices: connectionIndices, stages: stages, layouts: layouts)
                 PWDivider()
@@ -219,6 +222,33 @@ struct PipelineInspector: View {
                 .padding(.vertical, PWSpace.s3)
             }
         }
+    }
+
+    private func annotationBlock(_ annotation: FlowAnnotation) -> some View {
+        VStack(alignment: .leading, spacing: PWSpace.s1) {
+            HStack(spacing: PWSpace.s2) {
+                if annotation.pinned {
+                    Label("Đã ghim", systemImage: "pin.fill").foregroundStyle(PWColor.accentText)
+                }
+                if let mark = annotation.mark {
+                    HStack(spacing: 4) {
+                        Circle().fill(Color(nsColor: SessionFiles.markColor(mark))).frame(width: 8, height: 8)
+                        Text(verbatim: mark.title)
+                    }
+                    .foregroundStyle(PWColor.textSecondary)
+                }
+            }
+            .font(.system(size: 11))
+            if let comment = annotation.comment {
+                Text(verbatim: comment)
+                    .font(.system(size: 12))
+                    .foregroundStyle(PWColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+        }
+        .padding(.horizontal, PWSpace.s4)
+        .padding(.bottom, PWSpace.s3)
     }
 
     private func connectionSection(record: FlowRecord, indices: [Int], stages: [PipelineStage], layouts: [StepLayout]) -> some View {

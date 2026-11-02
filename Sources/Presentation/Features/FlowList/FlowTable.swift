@@ -2,7 +2,9 @@ import AppKit
 import SwiftUI
 
 enum FlowColumn: String, CaseIterable {
-    case number, glyph, method, status, url, client, time, size
+    case number, glyph, method, status, url, client, comment, time, size
+
+    static let toggleable: [FlowColumn] = [.client, .comment, .time, .size]
 
     var title: String {
         switch self {
@@ -12,6 +14,7 @@ enum FlowColumn: String, CaseIterable {
         case .status: "Status"
         case .url: "URL"
         case .client: "Client"
+        case .comment: "Ghi chú"
         case .time: "Time"
         case .size: "Size"
         }
@@ -20,11 +23,12 @@ enum FlowColumn: String, CaseIterable {
     var widths: (min: CGFloat, ideal: CGFloat, max: CGFloat) {
         switch self {
         case .number: (36, 44, 64)
-        case .glyph: (28, 28, 28)
+        case .glyph: (40, 40, 40)
         case .method: (56, 64, 72)
         case .status: (56, 72, 80)
         case .url: (200, 320, 10_000)
         case .client: (88, 128, 200)
+        case .comment: (80, 160, 400)
         case .time: (56, 64, 96)
         case .size: (56, 64, 96)
         }
@@ -55,11 +59,21 @@ final class FlowRowView: NSTableRowView {
         didSet { if oldValue != isAlternate { needsDisplay = true } }
     }
 
+    var mark: NSColor? {
+        didSet { if oldValue != mark { needsDisplay = true } }
+    }
+
     private var windowFocused: Bool { window?.isKeyWindow ?? false }
 
     override func drawBackground(in dirtyRect: NSRect) {
         (isAlternate ? PWNSColor.surfaceAlt : PWNSColor.surface).setFill()
         dirtyRect.fill()
+        if let mark {
+            mark.withAlphaComponent(0.12).setFill()
+            bounds.fill(using: .sourceOver)
+            mark.setFill()
+            NSRect(x: 0, y: 0, width: 2, height: bounds.height).fill()
+        }
     }
 
     override func drawSelection(in dirtyRect: NSRect) {
@@ -94,24 +108,37 @@ final class FlowRowView: NSTableRowView {
     }
 }
 
+final class FlowNSTableView: NSTableView {
+    var onCopy: (() -> Void)?
+
+    @objc func copy(_ sender: Any?) {
+        onCopy?()
+    }
+
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        if item.action == #selector(copy(_:)) { return selectedRow >= 0 }
+        return super.validateUserInterfaceItem(item)
+    }
+}
+
 struct FlowTableView: NSViewRepresentable {
+    let model: WorkspaceModel
     let rows: [FlowRecord]
     @Binding var selection: UUID?
     let scrollRequest: Int
     let onAtBottomChange: (Bool) -> Void
-    var onEnableDecryption: (String) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let table = NSTableView()
+        let table = FlowNSTableView()
         table.style = .plain
         table.rowHeight = PWMetrics.rowHeight
         table.intercellSpacing = NSSize(width: 8, height: 0)
         table.usesAlternatingRowBackgroundColors = false
         table.gridStyleMask = []
         table.backgroundColor = PWNSColor.surface
-        table.allowsMultipleSelection = false
+        table.allowsMultipleSelection = true
         table.allowsEmptySelection = true
         table.allowsColumnReordering = false
         table.columnAutoresizingStyle = .noColumnAutoresizing
@@ -126,8 +153,11 @@ struct FlowTableView: NSViewRepresentable {
             tableColumn.headerCell.attributedStringValue = column.headerTitle
             tableColumn.headerCell.alignment = column.headerAlignment
             tableColumn.headerToolTip = column == .glyph ? "Đường đi" : nil
+            tableColumn.isHidden = column == .comment
             table.addTableColumn(tableColumn)
         }
+        table.autosaveName = "pw.flowTable.columns"
+        table.autosaveTableColumns = true
         if let header = table.headerView {
             header.frame = NSRect(x: 0, y: 0, width: header.frame.width, height: 24)
         }
@@ -175,6 +205,10 @@ struct FlowTableView: NSViewRepresentable {
             let menu = NSMenu()
             menu.delegate = self
             table.menu = menu
+            let headerMenu = NSMenu()
+            headerMenu.delegate = self
+            table.headerView?.menu = headerMenu
+            (table as? FlowNSTableView)?.onCopy = { [weak self] in self?.copy(.url, clicked: nil) }
             scroll.contentView.postsBoundsChangedNotifications = true
             let center = NotificationCenter.default
             center.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
@@ -208,6 +242,7 @@ struct FlowTableView: NSViewRepresentable {
                 reloadKeepingPosition(old: old)
             }
             syncSelection(selection)
+            refreshRowViews()
             scrolled()
         }
 
@@ -297,6 +332,9 @@ struct FlowTableView: NSViewRepresentable {
 
         private func syncSelection(_ selection: UUID?) {
             guard let table else { return }
+            if let selection, table.selectedRowIndexes.count > 1, table.selectedRowIndexes.contains(where: { rows.indices.contains($0) && rows[$0].id == selection }) {
+                return
+            }
             var target: Int?
             if let selection {
                 if let cache = selectedCache, cache.id == selection {
@@ -308,13 +346,22 @@ struct FlowTableView: NSViewRepresentable {
             }
             syncing = true
             if let target {
-                if table.selectedRow != target {
+                if table.selectedRow != target || table.selectedRowIndexes.count != 1 {
                     table.selectRowIndexes(IndexSet(integer: target), byExtendingSelection: false)
+                    table.scrollRowToVisible(target)
                 }
             } else if table.selectedRow != -1 {
                 table.deselectAll(nil)
             }
             syncing = false
+        }
+
+        private func refreshRowViews() {
+            table?.enumerateAvailableRowViews { rowView, row in
+                guard let rowView = rowView as? FlowRowView, rows.indices.contains(row) else { return }
+                rowView.isAlternate = row % 2 == 1
+                rowView.mark = rows[row].annotation.mark.map(SessionFiles.markColor)
+            }
         }
 
         func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
@@ -327,6 +374,7 @@ struct FlowTableView: NSViewRepresentable {
                 return created
             }()
             view.isAlternate = row % 2 == 1
+            view.mark = rows.indices.contains(row) ? rows[row].annotation.mark.map(SessionFiles.markColor) : nil
             return view
         }
 
@@ -346,6 +394,8 @@ struct FlowTableView: NSViewRepresentable {
             let row = table.selectedRow
             let id = rows.indices.contains(row) ? rows[row].id : nil
             if let id { selectedCache = (id, rows[row].number) }
+            let ids = Set(table.selectedRowIndexes.compactMap { rows.indices.contains($0) ? rows[$0].id : nil })
+            if let model = parent?.model, model.selectedIDs != ids { model.selectedIDs = ids }
             if parent?.selection != id { parent?.selection = id }
         }
 
@@ -356,8 +406,9 @@ struct FlowTableView: NSViewRepresentable {
 
         @objc func fitColumns() {
             guard let table, let scroll, let url = table.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier(FlowColumn.url.rawValue)) else { return }
-            let others = table.tableColumns.filter { $0 !== url }.reduce(CGFloat(0)) { $0 + $1.width }
-            let spacing = table.intercellSpacing.width * CGFloat(table.numberOfColumns)
+            let visibleColumns = table.tableColumns.filter { !$0.isHidden }
+            let others = visibleColumns.filter { $0 !== url }.reduce(CGFloat(0)) { $0 + $1.width }
+            let spacing = table.intercellSpacing.width * CGFloat(visibleColumns.count)
             let target = max(url.minWidth, floor(scroll.contentView.bounds.width - others - spacing))
             if abs(url.width - target) > 0.5 { url.width = target }
         }
@@ -381,30 +432,108 @@ struct FlowTableView: NSViewRepresentable {
 
         func menuNeedsUpdate(_ menu: NSMenu) {
             menu.removeAllItems()
-            guard let table, rows.indices.contains(table.clickedRow) else { return }
+            guard let table, let model = parent?.model else { return }
+            if menu === table.headerView?.menu {
+                for column in FlowColumn.toggleable {
+                    guard let tableColumn = table.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier(column.rawValue)) else { continue }
+                    let item = ClosureMenuItem(column.title) { [weak self] in
+                        tableColumn.isHidden.toggle()
+                        self?.fitColumns()
+                    }
+                    item.state = tableColumn.isHidden ? .off : .on
+                    menu.addItem(item)
+                }
+                return
+            }
+            guard rows.indices.contains(table.clickedRow) else { return }
             let record = rows[table.clickedRow]
-            let copy = NSMenuItem(title: "Copy URL", action: #selector(copyURL(_:)), keyEquivalent: "")
-            copy.target = self
-            copy.representedObject = record.displayURL
-            menu.addItem(copy)
-            if record.isTunnel {
+            let ids = model.targetIDs(clicked: record.id)
+            let count = ids.count
+            menu.addItem(ClosureMenuItem("Copy cURL", key: "c", modifiers: [.command, .shift]) { [weak self] in self?.copy(.curl, clicked: record.id) })
+            menu.addItem(ClosureMenuItem("Copy URL") { [weak self] in self?.copy(.url, clicked: record.id) })
+            menu.addItem(ClosureMenuItem("Copy request headers") { [weak self] in self?.copy(.requestHeaders, clicked: record.id) })
+            let body = ClosureMenuItem("Copy response body") { [weak self] in self?.copy(.responseBody, clicked: record.id) }
+            body.isEnabled = record.flow.response != nil
+            menu.addItem(body)
+            if model.compose != nil || model.compare != nil {
                 menu.addItem(.separator())
-                let enable = NSMenuItem(title: "Bật giải mã cho " + record.host, action: #selector(enableDecryption(_:)), keyEquivalent: "")
-                enable.target = self
-                enable.representedObject = record.host
-                menu.addItem(enable)
+                let resend = ClosureMenuItem(count > 1 ? "Gửi lại " + String(count) + " flow" : "Gửi lại", key: "r") { model.repeatFlows(ids) }
+                resend.isEnabled = model.compose != nil && !record.isConnect
+                menu.addItem(resend)
+                let composeItem = ClosureMenuItem("Soạn từ flow này…") { model.composeFrom(record.id) }
+                composeItem.isEnabled = model.compose != nil && !record.isConnect
+                menu.addItem(composeItem)
+                let compareItem = ClosureMenuItem("So sánh 2 flow") { model.compareFlows(ids) }
+                compareItem.isEnabled = model.canCompare(ids)
+                menu.addItem(compareItem)
+            }
+            menu.addItem(.separator())
+            let pinned = ids.allSatisfy { model.store.record(id: $0)?.annotation.pinned == true }
+            menu.addItem(ClosureMenuItem(pinned ? "Bỏ ghim" : "Ghim", key: "d") { model.togglePin(ids) })
+            let markMenu = NSMenu()
+            for mark in FlowMark.allCases {
+                let item = ClosureMenuItem(mark.title) { model.setMark(ids, mark) }
+                item.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(paletteColors: [SessionFiles.markColor(mark)]))
+                item.state = record.annotation.mark == mark ? .on : .off
+                markMenu.addItem(item)
+            }
+            markMenu.addItem(.separator())
+            markMenu.addItem(ClosureMenuItem("Bỏ màu") { model.setMark(ids, nil) })
+            let markItem = NSMenuItem(title: "Tô màu", action: nil, keyEquivalent: "")
+            markItem.submenu = markMenu
+            menu.addItem(markItem)
+            menu.addItem(ClosureMenuItem(record.annotation.comment == nil ? "Thêm ghi chú…" : "Sửa ghi chú…") { model.beginComment(record.id) })
+            if let rules = model.rulesModel, !model.isReadOnly {
+                menu.addItem(.separator())
+                let local = ClosureMenuItem("Map Local từ flow này") {
+                    do {
+                        let rule = try rules.mapLocal(from: record)
+                        model.flash("Đã tạo rule " + rule.name + ". Request kế tiếp sẽ nhận response này.")
+                        model.openRules?()
+                    } catch {
+                        model.flash("Không tạo được Map Local: " + error.localizedDescription)
+                    }
+                }
+                local.isEnabled = record.flow.response != nil && !record.isConnect
+                menu.addItem(local)
+                let remote = ClosureMenuItem("Map Remote…") {
+                    rules.beginNew(.mapRemote, prefill: RulesModel.urlWithoutQuery(record), method: record.flow.request.method)
+                    model.openRules?()
+                }
+                remote.isEnabled = !record.isConnect
+                menu.addItem(remote)
+                let breakpoint = ClosureMenuItem("Breakpoint cho URL này") {
+                    rules.beginBreakpoint(for: record)
+                    model.openRules?()
+                }
+                breakpoint.isEnabled = !record.isConnect
+                menu.addItem(breakpoint)
+                menu.addItem(ClosureMenuItem("Chặn " + record.host) {
+                    rules.blockHost(record.host)
+                    model.flash("Đã chặn " + record.host + ". Áp dụng cho request mới.")
+                })
+                menu.addItem(ClosureMenuItem("Chỉ ghi " + record.host) {
+                    rules.recordOnlyHost(record.host)
+                    model.flash("Chỉ ghi " + record.host + ". Traffic khác vẫn đi qua nhưng không được ghi.")
+                })
+            }
+            menu.addItem(.separator())
+            menu.addItem(ClosureMenuItem(count > 1 ? "Xuất HAR " + String(count) + " flow…" : "Xuất HAR flow này…") {
+                if !model.selectedIDs.contains(record.id) { model.selectedIDs = [record.id] }
+                SessionFiles.export(model, scope: .selected, suggestedName: SessionFiles.defaultName())
+            })
+            if record.isTunnel && !model.isReadOnly {
+                menu.addItem(.separator())
+                menu.addItem(ClosureMenuItem("Bật giải mã cho " + record.host) {
+                    Task { await model.enableDecryption(for: record.host) }
+                })
             }
         }
 
-        @objc func copyURL(_ sender: NSMenuItem) {
-            guard let url = sender.representedObject as? String else { return }
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(url, forType: .string)
-        }
-
-        @objc func enableDecryption(_ sender: NSMenuItem) {
-            guard let host = sender.representedObject as? String else { return }
-            parent?.onEnableDecryption(host)
+        func copy(_ kind: CopyKind, clicked: UUID?) {
+            guard let model = parent?.model else { return }
+            let records = model.targetIDs(clicked: clicked).compactMap { model.store.record(id: $0) }
+            FlowClipboard.copy(kind, records: records, model: model)
         }
 
         func scrollToBottom() {
@@ -421,14 +550,12 @@ struct FlowTable: View {
     var body: some View {
         VStack(spacing: 0) {
             FlowTableView(
+                model: model,
                 rows: model.visible,
                 selection: $model.selection,
                 scrollRequest: scrollRequest,
                 onAtBottomChange: { atBottom in
                     if atBottom { model.acknowledgeNewFlows() }
-                },
-                onEnableDecryption: { host in
-                    Task { await model.enableDecryption(for: host) }
                 }
             )
             if model.newFlowCount > 0 {

@@ -31,6 +31,7 @@ struct QuickFilterBar: View {
             schemeChip("Tất cả", nil)
             schemeChip("HTTP", .http)
             schemeChip("HTTPS", .https)
+            schemeChip("WS", .websocket)
         }
     }
 
@@ -123,6 +124,18 @@ struct FlowListArea: View {
                 .task(id: notice) {
                     try? await Task.sleep(for: .seconds(5))
                     if model.notice == notice { model.dismissNotice() }
+                }
+                Divider()
+            }
+            let issues = model.filter.searchIssues
+            if !issues.isEmpty {
+                InlineBanner(
+                    symbol: "exclamationmark.magnifyingglass",
+                    text: Text(verbatim: "Không hiểu điều kiện lọc: " + issues.joined(separator: ", ") + ". Ví dụ: size>10kb, duration>500ms, regex:^https://api, header:content-type=json"),
+                    foreground: PWColor.warning,
+                    background: PWColor.warningTint
+                ) {
+                    EmptyView()
                 }
                 Divider()
             }

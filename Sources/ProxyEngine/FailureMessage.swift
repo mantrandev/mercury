@@ -17,6 +17,8 @@ enum FailureMessage {
         "client_tls_failed",
         "upstream_cert_wrong_host", "upstream_cert_expired", "upstream_cert_not_yet_valid",
         "upstream_cert_self_signed", "upstream_cert_unknown_ca", "upstream_cert_invalid", "upstream_tls_failed",
+        "blocked_by_rule", "map_local_file_missing", "map_local_outside_directory", "no_tls_context",
+        "aborted_by_breakpoint", "map_remote_loop", "body_too_large", "unexpected_upgrade",
     ]
 
     static let proxyStopped = "proxy đã dừng (proxy_stopped)"
@@ -30,6 +32,25 @@ enum FailureMessage {
     static let notAbsoluteURI = "request thiếu URL tuyệt đối (origin_form)"
     static let notOriginFormInsideTLS = "request trong TLS phải ở dạng origin-form (not_origin_form)"
     static let connectUserInfo = "đích CONNECT không hợp lệ (userinfo)"
+
+    static func blocked(by rule: String) -> String {
+        "bị chặn bởi rule \(rule) (blocked_by_rule)"
+    }
+
+    static func mapLocalMissing(_ path: String) -> String {
+        "Map Local không tìm thấy file: \(path) (map_local_file_missing)"
+    }
+
+    static func mapLocalOutsideDirectory(_ path: String) -> String {
+        "Map Local trỏ ra ngoài thư mục: \(path) (map_local_outside_directory)"
+    }
+
+    static let unexpectedUpgrade = "upstream trả 101 khi không được yêu cầu (unexpected_upgrade)"
+    static let bodyTooLarge = "body quá lớn để giữ lại cho breakpoint (body_too_large)"
+    static let mapRemoteLoop = "Map Remote trỏ về chính proxy (map_remote_loop)"
+    static let abortedByBreakpoint = "bị huỷ tại breakpoint (aborted_by_breakpoint)"
+    static let clientClosedAtBreakpoint = "client đóng kết nối khi đang dừng ở breakpoint (client_closed)"
+    static let noTLSContext = "không có cấu hình TLS cho upstream (no_tls_context)"
 
     static func invalidConnectTarget(_ target: String) -> String {
         "đích CONNECT không hợp lệ: \(target) (invalid_connect_target)"

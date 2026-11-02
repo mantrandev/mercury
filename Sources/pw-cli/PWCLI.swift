@@ -9,10 +9,11 @@ struct PWCLI {
     struct StartOptions {
         var port: Int
         var sslHosts: [String]
+        var rulesPath: String?
     }
 
     static let usage = """
-    usage: pw-cli start --port <n> [--ssl-host <pattern>]... [--ssl-all]
+    usage: pw-cli start --port <n> [--ssl-host <pattern>]... [--ssl-all] [--rules <file.json>]
            pw-cli ca export <path>
     """
 
@@ -39,7 +40,15 @@ struct PWCLI {
                 fail("failed to load CA: \(error)", code: 1)
             }
         }
-        let server = NIOProxyServer(sslProxying: sslProxying)
+        var ruleSet = RuleSet()
+        if let rulesPath = options.rulesPath {
+            do {
+                ruleSet = try JSONDecoder().decode(RuleSet.self, from: Data(contentsOf: URL(fileURLWithPath: rulesPath)))
+            } catch {
+                fail("failed to load rules: \(error)", code: 1)
+            }
+        }
+        let server = NIOProxyServer(sslProxying: sslProxying, rules: ruleSet)
         let boundPort: Int
         do {
             boundPort = try await server.start(host: "127.0.0.1", port: options.port)
@@ -47,6 +56,20 @@ struct PWCLI {
             fail("failed to start: \(error)", code: 1)
         }
         writeLine("listening on 127.0.0.1:\(boundPort)", to: .standardOutput)
+        if ruleSet.breakpoints.contains(where: \.isEnabled) {
+            writeLine("warning: breakpoint không hỗ trợ trong CLI, request khớp sẽ đi tiếp không sửa", to: .standardError)
+            Task {
+                for await hit in server.breakpointHits {
+                    await server.resolveBreakpoint(hit.id, .continueUnchanged)
+                }
+            }
+        }
+        for issue in ruleSet.validationIssues() {
+            writeLine("warning: bỏ qua \(issue)", to: .standardError)
+        }
+        if !ruleSet.rules.isEmpty || ruleSet.allowListEnabled {
+            writeLine("rules: \(ruleSet.rules.filter { $0.isEnabled && $0.validationIssue == nil }.count) enabled, allow list \(ruleSet.allowListEnabled ? "on" : "off")", to: .standardOutput)
+        }
         if !options.sslHosts.isEmpty {
             writeLine("ssl proxying: \(options.sslHosts.joined(separator: ", "))", to: .standardOutput)
         }
@@ -83,6 +106,7 @@ struct PWCLI {
     static func parseStart(_ arguments: ArraySlice<String>) -> StartOptions? {
         var port: Int?
         var sslHosts: [String] = []
+        var rulesPath: String?
         var remaining = arguments[...]
         while let flag = remaining.popFirst() {
             switch flag {
@@ -94,11 +118,14 @@ struct PWCLI {
                 sslHosts.append(value)
             case "--ssl-all":
                 sslHosts.append("*")
+            case "--rules":
+                guard let value = remaining.popFirst(), !value.isEmpty else { return nil }
+                rulesPath = value
             default:
                 return nil
             }
         }
-        return port.map { StartOptions(port: $0, sslHosts: sslHosts) }
+        return port.map { StartOptions(port: $0, sslHosts: sslHosts, rulesPath: rulesPath) }
     }
 
     static func fail(_ message: String, code: Int32) -> Never {

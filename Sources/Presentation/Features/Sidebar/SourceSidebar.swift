@@ -10,6 +10,7 @@ struct SidebarRow<Icon: View>: View {
     var fontSize: CGFloat = 13
     var disclosure: Bool?
     var onDisclosure: () -> Void = {}
+    var showsCount = true
     @ViewBuilder var icon: Icon
     let action: () -> Void
 
@@ -45,9 +46,11 @@ struct SidebarRow<Icon: View>: View {
                     .foregroundStyle(selected ? PWColor.textOnAccent : PWColor.error)
                     .help(String("\(errorCount) flow lỗi"))
                 }
-                Text(verbatim: CountFormat.string(count))
-                    .font(.system(size: 11).monospacedDigit())
-                    .foregroundStyle(selected ? PWColor.textOnAccent : PWColor.textTertiary)
+                if showsCount {
+                    Text(verbatim: CountFormat.string(count))
+                        .font(.system(size: 11).monospacedDigit())
+                        .foregroundStyle(selected ? PWColor.textOnAccent : PWColor.textTertiary)
+                }
             }
             .padding(.leading, PWSpace.s1 + indent)
             .padding(.trailing, PWSpace.s2)
@@ -59,7 +62,7 @@ struct SidebarRow<Icon: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: "\(title), \(count) flow"))
+        .accessibilityLabel(Text(verbatim: showsCount ? "\(title), \(count) flow" : title))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -69,6 +72,8 @@ struct SourceSidebar: View {
     @State private var expandedApps: Set<String> = []
     @State private var expandedDomains: Set<String> = []
     @State private var domainsOpen = false
+    @State private var naming: SavedFilterNaming?
+    @State private var nameDraft = ""
 
     private func symbol(_ name: String, size: CGFloat = 13) -> some View {
         Image(systemName: name).font(.system(size: size))
@@ -101,6 +106,29 @@ struct SourceSidebar: View {
             LazyVStack(alignment: .leading, spacing: 2) {
                 header("Phiên")
                 SidebarRow(title: "Tất cả", count: model.sidebarTotal, selected: model.filter.scope == .all, icon: { symbol("tray.full") }) { select(.all) }
+                SidebarRow(title: "Đã ghim", count: model.pinnedCount, selected: model.filter.scope == .pinned, icon: { symbol("pin") }) { select(.pinned) }
+                if !model.savedFilters.isEmpty || model.filter.isActive {
+                    header("Bộ lọc đã lưu")
+                    ForEach(model.savedFilters) { saved in
+                        SidebarRow(title: saved.name, count: 0, selected: model.isCurrentFilter(saved), showsCount: false, icon: { symbol("line.3.horizontal.decrease.circle") }) {
+                            model.applySavedFilter(saved.id)
+                        }
+                        .help(saved.filter.searchText.isEmpty ? SavedFilter.defaultName(for: saved.filter) : saved.searchText)
+                        .contextMenu {
+                            Button("Đổi tên…") {
+                                nameDraft = saved.name
+                                naming = .rename(saved.id)
+                            }
+                            Button("Xoá") { model.deleteSavedFilter(saved.id) }
+                        }
+                    }
+                    if model.filter.isActive && !model.savedFilters.contains(where: model.isCurrentFilter) {
+                        SidebarRow(title: "Lưu bộ lọc hiện tại…", count: 0, showsCount: false, icon: { symbol("plus.circle") }) {
+                            nameDraft = SavedFilter.defaultName(for: model.filter)
+                            naming = .new
+                        }
+                    }
+                }
                 header("Cần chú ý")
                 SidebarRow(title: "Lỗi", count: model.errorCount, selected: model.filter.scope == .errors, icon: { symbol("exclamationmark.triangle") }) { select(.errors) }
                 SidebarRow(title: "Tunnel", count: model.tunnelCount, selected: model.filter.scope == .tunnels, icon: { symbol("lock") }) { select(.tunnels) }
@@ -174,9 +202,26 @@ struct SourceSidebar: View {
         }
         .ignoresSafeArea(.container, edges: .top)
         .background(PWColor.bgSidebar)
+        .alert(naming == .new ? "Lưu bộ lọc" : "Đổi tên bộ lọc", isPresented: Binding { naming != nil } set: { if !$0 { naming = nil } }) {
+            TextField("Tên", text: $nameDraft)
+            Button("Huỷ", role: .cancel) { naming = nil }
+            Button("Lưu") {
+                switch naming {
+                case .new: model.saveCurrentFilter(name: nameDraft)
+                case .rename(let id): model.renameSavedFilter(id, to: nameDraft)
+                case nil: break
+                }
+                naming = nil
+            }
+        }
     }
 
     private func toggle(_ set: inout Set<String>, _ key: String) {
         if set.contains(key) { set.remove(key) } else { set.insert(key) }
     }
+}
+
+enum SavedFilterNaming: Equatable {
+    case new
+    case rename(UUID)
 }

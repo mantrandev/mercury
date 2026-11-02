@@ -1,15 +1,16 @@
 import Foundation
 
-public enum StatusFilter: String, Sendable, CaseIterable {
+public enum StatusFilter: String, Sendable, CaseIterable, Codable {
     case s2xx, s3xx, s4xx, s5xx, error
 }
 
-public enum PipelineFilter: String, Sendable, CaseIterable {
-    case tunnel, decrypted
+public enum PipelineFilter: String, Sendable, CaseIterable, Codable {
+    case modified, tunnel, decrypted
 }
 
-public enum SidebarScope: Hashable, Sendable {
+public enum SidebarScope: Hashable, Sendable, Codable {
     case all
+    case pinned
     case errors
     case tunnels
     case domain(String)
@@ -18,7 +19,7 @@ public enum SidebarScope: Hashable, Sendable {
     case appDomain(String, String)
 }
 
-public enum FilterToken: Hashable, Sendable, Identifiable {
+public enum FilterToken: Hashable, Sendable, Identifiable, Codable {
     case scheme(FlowScheme)
     case content(ContentKind)
     case status(StatusFilter)
@@ -43,7 +44,7 @@ public enum FilterToken: Hashable, Sendable, Identifiable {
 
     public var label: String {
         switch self {
-        case .scheme(let scheme): scheme == .http ? "HTTP" : "HTTPS"
+        case .scheme(let scheme): scheme == .http ? "HTTP" : (scheme == .https ? "HTTPS" : "WS")
         case .content(.json): "JSON"
         case .content(.form): "Form"
         case .content(.image): "Ảnh"
@@ -52,7 +53,9 @@ public enum FilterToken: Hashable, Sendable, Identifiable {
         case .status(let status): String(status.rawValue.dropFirst())
         case .pipeline(.tunnel): "Tunnel"
         case .pipeline(.decrypted): "Đã giải mã"
+        case .pipeline(.modified): "Đã sửa"
         case .scope(.all): "Tất cả"
+        case .scope(.pinned): "đã ghim"
         case .scope(.errors): "cần chú ý: lỗi"
         case .scope(.tunnels): "cần chú ý: tunnel"
         case .scope(.domain(let domain)): "domain:\(domain)"
@@ -64,6 +67,7 @@ public enum FilterToken: Hashable, Sendable, Identifiable {
 
     func matches(_ record: FlowRecord) -> Bool {
         switch self {
+        case .scheme(.websocket): record.isWebSocket
         case .scheme(let scheme): record.scheme == scheme
         case .content(let kind): record.contentKind == kind
         case .status(.s2xx): record.statusClass == .success
@@ -73,7 +77,9 @@ public enum FilterToken: Hashable, Sendable, Identifiable {
         case .status(.error): record.isError
         case .pipeline(.tunnel): record.isTunnel
         case .pipeline(.decrypted): record.isDecrypted
+        case .pipeline(.modified): record.isModified
         case .scope(.all): true
+        case .scope(.pinned): record.annotation.pinned
         case .scope(.errors): record.isError || record.statusClass == .serverError
         case .scope(.tunnels): record.isTunnel
         case .scope(.domain(let domain)): record.rootDomain == domain
@@ -86,18 +92,30 @@ public enum FilterToken: Hashable, Sendable, Identifiable {
 
 public struct FilterState: Equatable, Sendable {
     public var tokens: [FilterToken]
-    public var searchText: String
+    public var searchText: String {
+        didSet {
+            if searchText != oldValue { query = SearchQuery(searchText) }
+        }
+    }
+    private(set) var query: SearchQuery
 
     public init(tokens: [FilterToken] = [], searchText: String = "") {
         self.tokens = tokens
         self.searchText = searchText
+        query = SearchQuery(searchText)
     }
 
-    public var isActive: Bool { !tokens.isEmpty || !searchText.trimmingCharacters(in: .whitespaces).isEmpty }
+    public static func == (lhs: FilterState, rhs: FilterState) -> Bool {
+        lhs.tokens == rhs.tokens && lhs.searchText == rhs.searchText
+    }
+
+    public var isActive: Bool { !tokens.isEmpty || !query.terms.isEmpty }
 
     public var activeCount: Int {
-        tokens.count + searchText.split(whereSeparator: \.isWhitespace).count
+        tokens.count + query.terms.count
     }
+
+    public var searchIssues: [String] { query.issues }
 
     public func contains(_ token: FilterToken) -> Bool { tokens.contains(token) }
 
@@ -135,36 +153,13 @@ public struct FilterState: Equatable, Sendable {
     }
 
     public func matches(_ record: FlowRecord) -> Bool {
-        var groups: [FilterToken.Category: Bool] = [:]
-        for token in tokens {
-            groups[token.category] = (groups[token.category] ?? false) || token.matches(record)
+        if !tokens.isEmpty {
+            var groups: [FilterToken.Category: Bool] = [:]
+            for token in tokens {
+                groups[token.category] = (groups[token.category] ?? false) || token.matches(record)
+            }
+            guard groups.values.allSatisfy({ $0 }) else { return false }
         }
-        guard groups.values.allSatisfy({ $0 }) else { return false }
-        for term in searchText.lowercased().split(whereSeparator: \.isWhitespace) {
-            guard Self.term(term, matches: record) else { return false }
-        }
-        return true
-    }
-
-    private static func term(_ term: Substring, matches record: FlowRecord) -> Bool {
-        if let value = term.value(after: "host:") {
-            return record.host.contains(value)
-        }
-        if let value = term.value(after: "method:") {
-            return record.methodLower == value
-        }
-        if let value = term.value(after: "status:") {
-            guard !record.statusText.isEmpty else { return false }
-            let pattern = value.replacingOccurrences(of: "x", with: "")
-            return record.statusText.hasPrefix(pattern)
-        }
-        return record.searchText.contains(term)
-    }
-}
-
-private extension Substring {
-    func value(after prefix: String) -> String? {
-        guard hasPrefix(prefix), count > prefix.count else { return nil }
-        return String(dropFirst(prefix.count))
+        return query.matches(record)
     }
 }

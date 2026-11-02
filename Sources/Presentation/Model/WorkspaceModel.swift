@@ -56,7 +56,7 @@ public struct CertificateInfo: Equatable, Sendable {
 public final class WorkspaceModel {
     private static let logger = Logger(subsystem: "proxy_woman", category: "Workspace")
 
-    public private(set) var store: FlowStore
+    public internal(set) var store: FlowStore
     public private(set) var visible: [FlowRecord] = []
     public private(set) var domainGroups: [DomainGroup] = []
     public private(set) var appGroups: [AppGroup] = []
@@ -68,9 +68,33 @@ public final class WorkspaceModel {
     public private(set) var newFlowCount = 0
     public var proxyState: ProxyState = .stopped
     public private(set) var sslPatterns: [String] = []
-    public private(set) var notice: String?
+    public internal(set) var notice: String?
     public var certificate: CertificateInfo?
     public var systemProxy: SystemProxyModel?
+    public var rulesModel: RulesModel?
+    public private(set) var breakpointQueue: [BreakpointHit] = []
+    public private(set) var liveMessages: [UUID: [WebSocketMessage]] = [:]
+    @ObservationIgnored public var webSocketLimit = 5000
+    @ObservationIgnored private var pendingMessages: [(UUID, WebSocketMessage)] = []
+    @ObservationIgnored private var messageFlush: Task<Void, Never>?
+    @ObservationIgnored private var messageTask: Task<Void, Never>?
+    @ObservationIgnored public var breakpointTimeout: Duration = .seconds(300)
+    @ObservationIgnored private var hitDeadlines: [UUID: Date] = [:]
+    @ObservationIgnored private var pausedFlowIDs: Set<UUID> = []
+    @ObservationIgnored private var hitTask: Task<Void, Never>?
+    @ObservationIgnored public var openBreakpoints: (() -> Void)?
+    @ObservationIgnored public var openRules: (() -> Void)?
+    public private(set) var currentRules = RuleSet()
+    public var selectedIDs: Set<UUID> = []
+    public var savedFilters: [SavedFilter] = []
+    public var compose: ComposeModel?
+    public var compare: CompareModel?
+    @ObservationIgnored var composeTargets: [ComposeTarget] = []
+    @ObservationIgnored public var onSavedFiltersChanged: (([SavedFilter]) -> Void)?
+    public var archiver: SessionArchiver?
+    public internal(set) var documentName: String?
+    public var commentDraft: CommentDraft?
+    public internal(set) var pinnedCount = 0
     @ObservationIgnored public var onPatternsChanged: (([String]) -> Void)?
     public var selection: FlowRecord.ID?
     public var filter = FilterState() {
@@ -148,8 +172,11 @@ public final class WorkspaceModel {
         proxyServer = server
         proxyState = .starting
         consume(server.events)
+        consumeHits(server.breakpointHits)
+        consumeWebSocket(server.webSocketMessages)
         do {
             let bound = try await server.start(host: listenHost, port: listenPort)
+            if currentRules != RuleSet() { await server.updateRules(currentRules) }
             proxyState = .running(host: listenHost, port: bound)
             Self.logger.notice("proxy listening on \(self.listenHost, privacy: .public):\(bound) patterns=\(self.sslPatterns.count)")
         } catch {
@@ -183,6 +210,100 @@ public final class WorkspaceModel {
         await proxyServer?.updateSSLHostPatterns(sslPatterns)
         notice = "Đã bật giải mã cho " + label + ". Áp dụng cho kết nối mới."
         Self.logger.notice("ssl proxying enabled for \(added.joined(separator: ","), privacy: .public)")
+    }
+
+    public func consumeWebSocket(_ stream: AsyncStream<(flowID: UUID, message: WebSocketMessage)>) {
+        messageTask?.cancel()
+        messageTask = Task { [weak self] in
+            for await item in stream {
+                guard let self else { return }
+                self.enqueueMessage(item.flowID, item.message)
+            }
+        }
+    }
+
+    private func enqueueMessage(_ flowID: UUID, _ message: WebSocketMessage) {
+        pendingMessages.append((flowID, message))
+        guard messageFlush == nil else { return }
+        let interval = batchInterval
+        messageFlush = Task { [weak self] in
+            try? await Task.sleep(for: interval)
+            guard let self else { return }
+            self.messageFlush = nil
+            let batch = self.pendingMessages
+            self.pendingMessages.removeAll(keepingCapacity: true)
+            self.appendMessages(batch)
+        }
+    }
+
+    public func appendMessages(_ batch: [(UUID, WebSocketMessage)]) {
+        guard !batch.isEmpty else { return }
+        var next = liveMessages
+        for (flowID, message) in batch {
+            var list = next[flowID] ?? []
+            list.append(message)
+            if list.count > webSocketLimit { list.removeFirst(list.count - webSocketLimit) }
+            next[flowID] = list
+        }
+        liveMessages = next
+    }
+
+    public func messages(for id: UUID) -> [WebSocketMessage] {
+        let stored = store.record(id: id)?.flow.webSocketMessages ?? []
+        let live = liveMessages[id] ?? []
+        guard !live.isEmpty else { return Array(stored.suffix(webSocketLimit)) }
+        guard !stored.isEmpty else { return live }
+        let known = Set(stored.map(\.id))
+        let merged = (stored + live.filter { !known.contains($0.id) }).sorted { $0.timestamp < $1.timestamp }
+        return Array(merged.suffix(webSocketLimit))
+    }
+
+    public var activeHit: BreakpointHit? { breakpointQueue.first }
+
+    public func hitDeadline(_ id: UUID) -> Date? { hitDeadlines[id] }
+
+    public func consumeHits(_ hits: AsyncStream<BreakpointHit>) {
+        hitTask?.cancel()
+        hitTask = Task { [weak self] in
+            for await hit in hits {
+                guard let self else { return }
+                self.receive(hit)
+            }
+        }
+    }
+
+    public func receive(_ hit: BreakpointHit) {
+        breakpointQueue.append(hit)
+        hitDeadlines[hit.id] = Date().addingTimeInterval(TimeInterval(breakpointTimeout.components.seconds))
+        pausedFlowIDs.insert(hit.flowID)
+        if store.contains(hit.flowID) {
+            store.setPaused(hit.flowID, true)
+            recomputeVisible()
+        }
+        openBreakpoints?()
+        let timeout = breakpointTimeout
+        Task { [weak self] in
+            try? await Task.sleep(for: timeout)
+            guard let self, self.breakpointQueue.contains(where: { $0.id == hit.id }) else { return }
+            await self.resolveBreakpoint(hit.id, .continueUnchanged)
+        }
+    }
+
+    public func resolveBreakpoint(_ id: UUID, _ decision: BreakpointDecision) async {
+        guard let index = breakpointQueue.firstIndex(where: { $0.id == id }) else { return }
+        let hit = breakpointQueue.remove(at: index)
+        hitDeadlines[id] = nil
+        if !breakpointQueue.contains(where: { $0.flowID == hit.flowID }) {
+            pausedFlowIDs.remove(hit.flowID)
+            store.setPaused(hit.flowID, false)
+            recomputeVisible()
+        }
+        await proxyServer?.resolveBreakpoint(id, decision)
+    }
+
+    public func updateRules(_ ruleSet: RuleSet) async {
+        currentRules = ruleSet
+        await proxyServer?.updateRules(ruleSet)
     }
 
     public func dismissNotice() {
@@ -237,9 +358,15 @@ public final class WorkspaceModel {
                 }
             }
         }
+        if !pausedFlowIDs.isEmpty {
+            for case .inserted(let id) in changes where pausedFlowIDs.contains(id) {
+                store.setPaused(id, true)
+            }
+        }
         if newMatching > 0 { newFlowCount += newMatching }
         if let selection, !store.contains(selection) { self.selection = nil }
         applyIncrementally(changes)
+        if !composeTargets.isEmpty { selectComposed(changes) }
     }
 
     private func applyIncrementally(_ changes: [FlowStore.Change]) {
@@ -275,6 +402,24 @@ public final class WorkspaceModel {
         scheduleSidebarRefresh()
     }
 
+    nonisolated static func filtered(_ records: [FlowRecord], by filter: FilterState) -> [FlowRecord] {
+        let count = records.count
+        let chunks = min(ProcessInfo.processInfo.activeProcessorCount, 8)
+        guard count >= 2048, chunks > 1 else { return records.filter(filter.matches) }
+        let size = (count + chunks - 1) / chunks
+        var parts = [[FlowRecord]](repeating: [], count: chunks)
+        parts.withUnsafeMutableBufferPointer { buffer in
+            guard let base = buffer.baseAddress else { return }
+            DispatchQueue.concurrentPerform(iterations: chunks) { index in
+                let start = index * size
+                let end = min(start + size, count)
+                guard start < end else { return }
+                base[index] = records[start..<end].filter(filter.matches)
+            }
+        }
+        return Array(parts.joined())
+    }
+
     static func insertionIndex(of number: Int, in records: [FlowRecord]) -> Int {
         var low = 0
         var high = records.count
@@ -291,12 +436,19 @@ public final class WorkspaceModel {
         Self.logger.notice("flow completed \(flow.request.method, privacy: .public) \(flow.request.url.host ?? "-", privacy: .public) \(status, privacy: .public) total=\(self.store.count)")
     }
 
+    func updateAnnotations(_ ids: [UUID], _ change: (inout FlowAnnotation) -> Void) {
+        for id in ids { store.annotate(id, change) }
+        recomputeVisible()
+        refreshSidebar()
+    }
+
     public func toggleRecording() {
         isRecording.toggle()
         if isRecording { skippedWhilePaused = 0 }
     }
 
     public func clearSession() {
+        liveMessages = [:]
         store.removeAll()
         selection = nil
         newFlowCount = 0
@@ -310,8 +462,12 @@ public final class WorkspaceModel {
 
     public func recomputeVisible() {
         let records = store.records
-        visible = filter.isActive ? records.filter(filter.matches) : records
+        visible = filter.isActive ? Self.filtered(records, by: filter) : records
         if let selection, !isVisible(selection) { self.selection = nil }
+        if !selectedIDs.isEmpty {
+            let kept = selectedIDs.filter(isVisible)
+            if kept != selectedIDs { selectedIDs = kept }
+        }
         scheduleSidebarRefresh()
     }
 
@@ -373,6 +529,8 @@ public final class WorkspaceModel {
             }
             .sorted { $0.count != $1.count ? $0.count > $1.count : $0.name < $1.name }
         if appList != appGroups { appGroups = appList }
+        let pins = records.reduce(0) { $0 + ($1.annotation.pinned ? 1 : 0) }
+        if pinnedCount != pins { pinnedCount = pins }
         if errorCount != errors { errorCount = errors }
         if tunnelCount != tunnels { tunnelCount = tunnels }
         if sidebarTotal != records.count { sidebarTotal = records.count }

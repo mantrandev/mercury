@@ -70,7 +70,8 @@ struct ProxyStatusCapsule: View {
     }
 
     private var label: String {
-        switch model.proxyState {
+        if let name = model.documentName { return "Chỉ đọc · " + name }
+        return switch model.proxyState {
         case .starting: "Đang khởi động…"
         case .running: model.isRecording ? "Đang ghi" : "Tạm dừng ghi"
         case .failed(let message): message
@@ -274,7 +275,9 @@ struct StatusBar: View {
         let visible = model.visible.count
         let total = model.store.count
         var text = model.filter.isActive ? CountFormat.string(visible) + " / " + CountFormat.string(total) + " flow" : CountFormat.string(total) + " flow"
-        if let selected = model.selectedRecord {
+        if model.selectedIDs.count > 1 {
+            text += " · đã chọn " + String(model.selectedIDs.count)
+        } else if let selected = model.selectedRecord {
             text += " · đã chọn #" + String(selected.number)
         }
         return text

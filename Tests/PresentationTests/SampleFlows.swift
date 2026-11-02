@@ -5,6 +5,8 @@ import Foundation
 enum SampleFlows {
     static let selectedDecryptedID = UUID(uuidString: "00000000-0000-0000-0000-000000000008")!
     static let selectedTunnelID = UUID(uuidString: "00000000-0000-0000-0000-000000000003")!
+    static let mappedID = UUID(uuidString: "00000000-0000-0000-0000-000000000010")!
+    static let webSocketID = UUID(uuidString: "00000000-0000-0000-0000-000000000044")!
 
     private static func id(_ n: Int) -> UUID {
         UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", n))!
@@ -199,7 +201,26 @@ enum SampleFlows {
             flow(24, "GET", "http://httpbin.org/redirect/1", status: 302, reason: .plainHTTP, ms: 230),
             flow(25, "POST", "http://httpbin.org/post", status: nil, reason: .clientCancelled, ms: 1800, failure: "client đóng kết nối trước khi có response (client_closed)", failureCode: "client_closed"),
         ]
-        var events = completed.map { FlowEvent.completed($0) }
+        var adjusted = completed.map { flow -> Flow in
+            guard flow.id == mappedID else { return flow }
+            var mapped = flow
+            mapped.appliedRules = [AppliedRule(ruleID: UUID(), ruleName: "profile mock", kind: .mapLocal, summary: "200 · file profile.json")]
+            mapped.stages = mapped.stages.map { stage in
+                stage.kind == .interceptors ? PipelineStage(kind: .interceptors, outcome: .passed, detail: "Map Local: profile mock") : stage
+            }.filter { $0.kind != .upstream }
+            return mapped
+        }
+        var socket = flow(44, "GET", "https://ws.acme.dev/live", status: 101, reason: .decrypted, ms: 64_000, requestHeaders: [HTTPHeader(name: "Upgrade", value: "websocket"), HTTPHeader(name: "Connection", value: "Upgrade")], responseHeaders: [HTTPHeader(name: "Upgrade", value: "websocket")])
+        let base = Date(timeIntervalSince1970: 1_793_520_100)
+        socket.webSocketMessages = [
+            WebSocketMessage(direction: .clientToServer, opcode: .text, payload: json("{\"op\":\"subscribe\",\"channel\":\"orders\"}"), timestamp: base),
+            WebSocketMessage(direction: .serverToClient, opcode: .text, payload: json("{\"type\":\"ack\",\"channel\":\"orders\"}"), timestamp: base.addingTimeInterval(0.042)),
+            WebSocketMessage(direction: .serverToClient, opcode: .text, payload: json("{\"type\":\"order\",\"id\":2341,\"total\":129000}"), timestamp: base.addingTimeInterval(1.5)),
+            WebSocketMessage(direction: .serverToClient, opcode: .binary, payload: Data([0x0a, 0x04, 0x08, 0x96, 0x01]), timestamp: base.addingTimeInterval(2.1)),
+            WebSocketMessage(direction: .clientToServer, opcode: .ping, payload: Data(), timestamp: base.addingTimeInterval(30)),
+        ]
+        adjusted.insert(socket, at: 6)
+        var events = adjusted.map { FlowEvent.completed($0) }
         events.append(.started(flow(26, "CONNECT", "https://push.apple.com:443", status: nil, reason: .tunneledNotInSSLList, ms: 0)))
         events.append(.started(flow(27, "GET", "https://api.acme.dev/v1/stream", status: nil, reason: .decrypted, ms: 0)))
         events += (28...30).map { .completed(flow($0, "GET", "https://api.acme.dev/v1/items/\($0)", status: 200, reason: .decrypted, ms: 40 + $0, responseHeaders: [jsonType], responseBody: json("{\"id\":\($0)}"))) }

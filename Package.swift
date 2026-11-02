@@ -7,6 +7,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.104.0"),
         .package(url: "https://github.com/apple/swift-nio-ssl.git", from: "2.37.5"),
+        .package(url: "https://github.com/apple/swift-nio-http2.git", from: "1.46.0"),
         .package(url: "https://github.com/apple/swift-certificates.git", from: "1.21.1"),
         .package(url: "https://github.com/apple/swift-crypto.git", from: "5.0.3"),
         .package(url: "https://github.com/apple/swift-asn1.git", from: "1.7.3"),
@@ -22,6 +23,9 @@ let package = Package(
                 .product(name: "NIOHTTP1", package: "swift-nio"),
                 .product(name: "NIOTLS", package: "swift-nio"),
                 .product(name: "NIOSSL", package: "swift-nio-ssl"),
+                .product(name: "NIOWebSocket", package: "swift-nio"),
+                .product(name: "NIOEmbedded", package: "swift-nio"),
+                .product(name: "NIOHTTP2", package: "swift-nio-http2"),
                 .product(name: "X509", package: "swift-certificates"),
             ]
         ),
@@ -37,9 +41,11 @@ let package = Package(
         .executableTarget(name: "pw-cli", dependencies: ["Domain", "ProxyEngine", "Certificates"]),
         .target(name: "Presentation", dependencies: ["Domain"]),
         .target(name: "SystemProxy", dependencies: ["Domain"]),
-        .executableTarget(name: "ProxyWomanApp", dependencies: ["Domain", "ProxyEngine", "Certificates", "Presentation", "SystemProxy"]),
+        .target(name: "Persistence", dependencies: ["Domain"]),
+        .executableTarget(name: "ProxyWomanApp", dependencies: ["Domain", "ProxyEngine", "Certificates", "Presentation", "SystemProxy", "Persistence"]),
         .testTarget(name: "DomainTests", dependencies: ["Domain"]),
         .testTarget(name: "SystemProxyTests", dependencies: ["Domain", "SystemProxy"]),
+        .testTarget(name: "PersistenceTests", dependencies: ["Domain", "Persistence"]),
         .testTarget(
             name: "CertificatesTests",
             dependencies: [
@@ -56,6 +62,7 @@ let package = Package(
                 "Presentation",
                 "ProxyEngine",
                 "Certificates",
+                "Persistence",
                 .product(name: "NIOCore", package: "swift-nio"),
                 .product(name: "NIOPosix", package: "swift-nio"),
                 .product(name: "NIOHTTP1", package: "swift-nio"),
@@ -71,6 +78,9 @@ let package = Package(
                 .product(name: "NIOCore", package: "swift-nio"),
                 .product(name: "NIOPosix", package: "swift-nio"),
                 .product(name: "NIOHTTP1", package: "swift-nio"),
+                .product(name: "NIOWebSocket", package: "swift-nio"),
+                .product(name: "NIOEmbedded", package: "swift-nio"),
+                .product(name: "NIOHTTP2", package: "swift-nio-http2"),
                 .product(name: "NIOSSL", package: "swift-nio-ssl"),
                 .product(name: "X509", package: "swift-certificates"),
                 .product(name: "Crypto", package: "swift-crypto"),

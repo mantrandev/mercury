@@ -1058,3 +1058,35 @@ Nguyên tắc: màu chỉ dành cho trạng thái bất thường và hành đ�
 - Sheet sửa: phần khớp request giống Breakpoint. Editor JavaScript font mono có tô màu từ khoá, chuỗi, comment, số (NSTextView, không dùng thư viện ngoài). Có nút "Dùng mẫu". Mẫu gồm `onRequest(context, request)` và `onResponse(context, request, response)`, kèm ví dụ thêm/xoá header và sửa body JSON.
 - Chưa có "Chạy thử" vì engine chưa có API.
 - Pane Response có tab "Script log" khi flow có `scriptLogs` hoặc lỗi script. Dòng bắt đầu bằng error/warn tô `warning`. `script_error` hiện badge `warning` "Script lỗi", không tính là lỗi đỏ.
+
+## Thử URL trong sheet rule
+
+- Một ô nhập duy nhất, placeholder `text.tertiary`, URL đang thử nằm trong ô. Ngay dưới là "Khớp" (`success`), "Không khớp" hoặc lỗi regex.
+- Rule mới và rule đang sửa tự điền URL của flow đang chọn (bỏ qua dòng CONNECT).
+
+## Copy dưới dạng code
+
+- Menu "Copy dưới dạng…" ở chuột phải bảng, thanh URL và menu Flow: Swift (URLSession), Python (requests), JavaScript (fetch), Kotlin (OkHttp), Go (net/http), HTTPie.
+- Giữ method, URL, header (bỏ hop-by-hop, Host, Content-Length), body. Body nhị phân chuyển base64 và báo "Body nhị phân, đã chuyển sang base64 trong code.". Python và JS gộp header trùng tên bằng ", " (Cookie bằng "; ").
+
+## Android Emulator
+
+- Tab Android có phần "Android Emulator" ở trên, hướng dẫn thiết bị thật qua Wi-Fi ở dưới.
+- Liệt kê bằng `adb devices`. Mỗi emulator có nút "Đặt proxy cho emulator" (`adb -s <id> shell settings put global http_proxy 10.0.2.2:<port>`) và "Gỡ proxy" (`… http_proxy :0`). Thiết bị thật hoặc chưa authorized thì nút bị tắt.
+- Có lệnh `adb push` để chép CA, các bước cài CA, và đoạn `network_security_config` cho Android 7+, kèm nút Copy.
+- Không tìm thấy adb thì hiện cách cài: `brew install --cask android-platform-tools` hoặc qua Android Studio SDK Manager.
+
+## Nạp lại cấu hình từ file
+
+- App theo dõi `rules.json` và `network.json` (DispatchSource trên thư mục và file, gộp sự kiện 150 ms). File đổi từ bên ngoài (ví dụ `pw-cli`) thì nạp lại, gọi `updateRules` / `updateNetworkSettings`, và báo "Đã nạp lại rules từ file" hoặc "Đã nạp lại cấu hình mạng từ file".
+- Chống vòng lặp: chỉ nạp khi nội dung khác trạng thái đang có. File do chính app ghi luôn trùng trạng thái nên bị bỏ qua. Mật khẩu proxy ngoài giữ nguyên từ Keychain.
+- File hỏng thì báo "rules.json đổi nhưng không đọc được: …", giữ cấu hình cũ.
+
+## Hướng dẫn lần đầu (thay cho 4.1)
+
+- Khi chưa có flow nào và chưa xong 3 bước, vùng bảng hiện thẻ "Bắt đầu với proxy_woman" có rail 3 bước và bộ đếm "n/3":
+  1. Tạo và tin Root CA, nút "Tin Root CA…".
+  2. Bật system proxy, nút "Bật system proxy" (bị ghi đè thì "Lấy lại").
+  3. Gửi request đầu tiên: nút "Mở http://pw.cert/" và lệnh curl có Copy.
+- Biểu tượng mỗi bước: xong là `checkmark.circle.fill` `success` + "Xong"; bước đang làm là `circle.circle` `accent`; chưa tới là `circle`; bị chặn là `exclamationmark.circle.fill` `warning`, kèm lý do.
+- Checkbox "Không hiện lại". Menu Help → "Hướng dẫn bắt đầu" mở lại thẻ dạng sheet.

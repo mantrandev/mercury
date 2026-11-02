@@ -397,6 +397,26 @@
         <button class="nav-child" type="button" data-go="l10"><span class="nav-mark">·</span><span class="nav-order">Bài 10</span><span class="nav-title">Request từ app nào</span></button>
       </div>
     </div>
+    <div class="nav-group">
+      <button class="nav-group-toggle" type="button" data-nav-group-toggle aria-expanded="false" aria-controls="mod5">
+        <span class="nav-arrow">▸</span>
+        <span class="nav-copy"><span class="nav-name">Module 5 · Từ byte tới UI</span><span class="nav-sub">Bài 11 · event, lô, lọc</span></span>
+        <span class="nav-count" data-count="l11">0/1</span>
+      </button>
+      <div class="nav-children" id="mod5">
+        <button class="nav-child" type="button" data-go="l11"><span class="nav-mark">·</span><span class="nav-order">Bài 11</span><span class="nav-title">Từ event tới bảng flow</span></button>
+      </div>
+    </div>
+    <div class="nav-group">
+      <button class="nav-group-toggle" type="button" data-nav-group-toggle aria-expanded="false" aria-controls="mod6">
+        <span class="nav-arrow">▸</span>
+        <span class="nav-copy"><span class="nav-name">Module 6 · Đi tiếp</span><span class="nav-sub">Bài 12 · WebSocket, HTTP/2, rules</span></span>
+        <span class="nav-count" data-count="l12">0/1</span>
+      </button>
+      <div class="nav-children" id="mod6">
+        <button class="nav-child" type="button" data-go="l12"><span class="nav-mark">·</span><span class="nav-order">Bài 12</span><span class="nav-title">Còn thiếu gì, sửa ở đâu</span></button>
+      </div>
+    </div>
   </aside>
 </div>
 <div class="nav-scrim" id="navScrim" hidden></div>
@@ -1269,6 +1289,160 @@ services.flatMap { service <span class="c-blu">in</span> [
       { t: 'Ghi <b>mọi</b> port của pid 4242 vào cache trong 3s, và đưa pid lên đầu danh sách gần đây. Kết nối tiếp theo của app này sẽ trúng cache ngay.', ok: ['cache', 'recent'], subs: { cache: '52344, 52351 → 4242', recent: '4242 đứng đầu' } },
       { t: '<code>proc_pidpath</code> cho đường dẫn file chạy. Bundle id lấy từ <code>.app</code> ngoài cùng, tên lấy từ <code>.app</code> trong cùng.', hot: ['path'], wires: { 'fd-path': 'on' }, msg: { from: 'fd', to: 'path', text: 'pid 4242' }, note: '/Applications/Slack.app/Contents/Frameworks/Slack Helper.app/Contents/MacOS/Slack Helper\n  .app ngoài cùng → Slack.app → Info.plist → com.tinyspeck.slackmacgap\n  .app trong cùng → "Slack Helper"' },
       { t: 'Kết quả là <code>ClientApp</code>. <code>HTTPProxyHandler</code> chỉ chờ tối đa 250ms; về muộn hơn thì request đi tiếp mà không có tên app.', ok: ['app'], wires: { 'path-app': 'on' }, msg: { from: 'path', to: 'app', text: 'Slack Helper · 4242', kind: 'good' } }
+    ]
+  }
+  </script>
+
+  <section class="view" data-view="l11" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 11 — TỪ EVENT TỚI BẢNG FLOW</span><button class="done-btn" type="button" data-done="l11">○ ĐÃ HIỂU</button></div>
+      <h3>Event đi từ engine lên UI, gom thành lô, rồi được lọc</h3>
+      <p class="flag">Sau bài này: giải thích được vì sao UI không bị đơ khi có hàng trăm request mỗi giây, và đọc đúng một bộ lọc nhiều token.</p>
+      <div class="player" data-scene="l11"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>Engine không biết gì về UI. Nó chỉ <code>yield</code> hai loại event vào một <code>AsyncStream&lt;FlowEvent&gt;</code>: <code>.started(Flow)</code> khi bắt đầu và <code>.completed(Flow)</code> khi xong. Module <code>Domain</code> là chỗ hai bên gặp nhau.</li>
+        <li><code>WorkspaceModel</code> (chạy trên MainActor) đọc stream và đưa event vào <code>pending</code>. Event đầu tiên hẹn một lần flush sau <b>150ms</b>. Mọi event tới trong khoảng đó được xử lý chung một lô.</li>
+        <li><code>FlowStore.apply(batch:)</code>: flow mới được thêm vào cuối với số thứ tự tăng dần. Flow đã có thì cập nhật. Một <code>.started</code> tới sau <code>.completed</code> bị bỏ qua.</li>
+        <li>Tra flow theo id tốn O(1): <code>index = number - records.first.number</code>. Cách này đúng vì số thứ tự liên tiếp, record chỉ được thêm vào cuối, và chỉ bị xoá từ đầu.</li>
+        <li>Giới hạn: tối đa <b>10.000 flow</b> và <b>512 MB</b> body trong store. Vượt thì xoá flow cũ nhất, và hiện thông báo “Đã xoá N flow cũ”. Đây là giới hạn khác với giới hạn 64 MB cho mỗi message trong engine.</li>
+        <li>Khi tạm dừng ghi (<code>isRecording = false</code>), flow mới bị bỏ qua, nhưng flow đã có vẫn được cập nhật cho tới khi xong.</li>
+        <li><b>Bộ lọc:</b> token được chia theo nhóm (scheme, content, status, pipeline, scope). Trong cùng nhóm là <b>OR</b>, giữa các nhóm là <b>AND</b>. Mọi từ trong ô tìm kiếm phải cùng khớp (AND). Có thể dùng tiền tố <code>host:</code>, <code>method:</code>, <code>status:</code>.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">WorkspaceModel.swift · enqueue</span>
+pending.append(event)
+<span class="c-blu">guard</span> flushTask == <span class="c-blu">nil else</span> { <span class="c-blu">return</span> }
+flushTask = Task { [<span class="c-blu">weak self</span>] <span class="c-blu">in</span>
+    <span class="c-blu">try</span>? <span class="c-blu">await</span> Task.sleep(for: interval)
+    <span class="c-blu">let</span> batch = <span class="c-blu">self</span>.pending
+    <span class="c-blu">self</span>.pending.removeAll(keepingCapacity: <span class="c-blu">true</span>)
+    <span class="c-blu">self</span>.ingest(batch)
+}
+
+<span class="c-dim">FilterState.swift · matches</span>
+<span class="c-blu">var</span> groups: [FilterToken.Category: Bool] = [:]
+<span class="c-blu">for</span> token <span class="c-blu">in</span> tokens {
+    groups[token.category] = (groups[token.category] ?? <span class="c-blu">false</span>) <span class="c-red">||</span> token.matches(record)
+}
+<span class="c-blu">guard</span> groups.values.<span class="c-red">allSatisfy</span>({ $0 }) <span class="c-blu">else</span> { <span class="c-blu">return false</span> }</code></pre>
+      <p class="src">Sources/Domain/FlowEvent.swift · Flow.swift · PipelineStage.swift · Sources/Presentation/Model/WorkspaceModel.swift · <code>consume</code>, <code>enqueue</code>, <code>ingest</code>, <code>applyIncrementally</code> · FlowStore.swift · FilterState.swift</p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Chọn các token <code>HTTPS</code>, <code>4xx</code>, <code>5xx</code> rồi gõ <code>host:api</code>. Kết quả phải là: scheme HTTPS <b>và</b> (status 4xx <b>hoặc</b> 5xx) <b>và</b> host có chứa “api”.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Thêm tính năng “xoá một flow ở giữa danh sách” sẽ làm hỏng <code>index(of:)</code>, vì công thức <code>number - first.number</code> giả định không có lỗ hổng trong dãy. Muốn thêm tính năng này thì phải đổi cách đánh chỉ mục trước.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 11.1</span><span>Token: <code>JSON</code>, <code>Form</code>, <code>2xx</code>. Ô tìm kiếm: <code>method:post login</code>. Viết điều kiện lọc thành một biểu thức logic.</span></summary>
+        <div class="sol"><p><code>(content == json || content == form) &amp;&amp; status ∈ 2xx &amp;&amp; method == "post" &amp;&amp; searchText.contains("login")</code>. JSON và Form cùng nhóm content nên được OR với nhau. <code>2xx</code> là một nhóm khác nên AND. Hai từ tìm kiếm đều phải khớp.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 11.2</span><span>Vì sao một <code>.started</code> tới sau <code>.completed</code> của cùng flow lại bị bỏ qua, chứ không được cập nhật như bình thường?</span></summary>
+        <div class="sol"><p><code>.completed</code> mang dữ liệu đầy đủ: response, body, các stage, thời gian. <code>.started</code> là ảnh chụp lúc mới bắt đầu, chưa có response. Nếu cho nó cập nhật, record đã xong sẽ bị lùi về trạng thái “đang chờ” và mất response. Code chặn ở dòng <code>if records[index].isCompleted &amp;&amp; !completed { return .ignored }</code>.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 11.3</span><span>Một trang web tạo ra 300 event trong 1 giây. Có gom lô 150ms thì UI cập nhật khoảng bao nhiêu lần, và nếu không gom thì sao?</span></summary>
+        <div class="sol"><p>Có gom lô: khoảng <b>7 lần</b> mỗi giây (1000 / 150 ≈ 6,7), mỗi lần xử lý khoảng 45 event. Không gom: <b>300 lần</b> cập nhật <code>visible</code> và vẽ lại bảng, cộng thêm 300 lần làm mới sidebar, tất cả trên main thread, nên UI sẽ giật. Ngoài ra, <code>.started</code> và <code>.completed</code> của cùng một request ngắn thường rơi vào cùng một lô, nên bảng chỉ phải vẽ dòng đó một lần.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l12" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 12 — ĐI TIẾP: WEBSOCKET, HTTP/2, MAP LOCAL</span><button class="done-btn" type="button" data-done="l12">○ ĐÃ HIỂU</button></div>
+      <h3>Còn thiếu gì so với Proxyman, và nên sửa ở đâu</h3>
+      <p class="flag">Sau bài này: chỉ ra được đúng chỗ trong code để gắn mỗi tính năng còn thiếu, và biết tính năng nào cần thay đổi lớn.</p>
+      <div class="player" data-scene="l12"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li><b>Stage <code>.interceptors</code> đã có sẵn chỗ.</b> <code>forward()</code> luôn ghi <code>interceptors · skipped · "no rules"</code>. Đây là điểm để gắn Map Local, Map Remote, Breakpoint và Block List. Cả HTTP thường lẫn HTTPS đã giải mã đều đi qua <code>forward()</code>.</li>
+        <li><b>Map Local:</b> khi rule khớp, dựng response từ file, gọi thẳng <code>respond(with:to:context:)</code>, và bỏ qua upstream.</li>
+        <li><b>Breakpoint:</b> giữ <code>Exchange</code> lại, chờ UI sửa xong rồi mới <code>dispatch</code>. Cần thêm timeout, và xử lý trường hợp client bỏ đi giữa chừng (<code>clientActive</code>).</li>
+        <li><b>WebSocket:</b> hiện <code>upgrade</code> và <code>connection</code> bị xoá như hop-by-hop, nên lời xin nâng cấp không tới được server. Cần giữ hai header này khi request xin nâng cấp, chờ <code>101</code>, rồi chuyển cả hai đầu sang raw bytes. Muốn hiện từng message thì phải parse frame (NIOWebSocket).</li>
+        <li><b>HTTP/2:</b> đổi ALPN thành <code>["h2", "http/1.1"]</code>. Khi client chọn h2, lắp pipeline HTTP/2 (NIOHTTP2) và cho mỗi stream một bộ handler riêng. Khó nhất là <code>persistentUpstream</code> hiện thuộc về một handler duy nhất, trong khi h2 có nhiều stream song song.</li>
+        <li><b>Streaming:</b> bỏ các aggregator để hỗ trợ SSE và download lớn. Việc này đụng tới gần như mọi chỗ đang giả định body đã có đủ.</li>
+        <li>Lúc viết khóa học này, session <code>proxy-woman-47</code> đang làm <code>RuleEngine</code>, <code>MapLocalLoader</code>, <code>Session</code>, <code>CurlCommand</code> trong working tree (chưa commit). Hãy đối chiếu với code mới khi những phần đó được merge.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">HTTPProxyHandler.swift · forward (tại 811fd21)</span>
+<span class="c-blu">private func</span> forward(_ exchange: Exchange, to target: ProxyTarget, upstreamTLS: InterceptedOrigin? = <span class="c-blu">nil</span>, context: ...) {
+    <span class="c-blu">let</span> head = Self.upstreamHead(for: exchange.request, target: target, keepAlive: upstreamTLS != <span class="c-blu">nil</span>)
+    exchange.stages.append(PipelineStage(kind: <span class="c-red">.interceptors</span>, outcome: .skipped, detail: <span class="c-grn">"no rules"</span>))
+    dispatch(exchange, head: head, to: target, upstreamTLS: upstreamTLS, attempt: 0, since: .now, context: context)
+}
+
+<span class="c-dim">TLSInterceptor.swift</span>
+client.applicationProtocols = [<span class="c-red">"http/1.1"</span>]
+server.applicationProtocols = [<span class="c-red">"http/1.1"</span>]</code></pre>
+      <p class="src">Sources/ProxyEngine/HTTPProxyHandler.swift · <code>forward</code>, <code>hopByHopHeaders</code> · TLSInterceptor.swift</p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Với mỗi tính năng, tự trả lời 3 câu: gắn vào hàm nào, ghi stage gì, và có chạy được với tunnel không. Đáp án cho câu thứ ba luôn là <b>không</b>: tunnel chưa giải mã thì proxy không thấy request.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Đừng bật <code>h2</code> trong ALPN phía client trước khi pipeline HTTP/2 chạy được. Client sẽ chọn h2 rồi gửi frame nhị phân, mà <code>HTTPRequestDecoder</code> không hiểu, nên mọi request được giải mã sẽ hỏng cùng lúc.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 12.1</span><span>Thiết kế Map Local cho rule “<code>GET https://api.example.com/v1/me</code> → file <code>me.json</code>”. Sửa hàm nào? Flow ghi những stage gì?</span></summary>
+        <div class="sol"><ol class="steps"><li><b>Chỗ gắn:</b> trong <code>forward()</code>, thay dòng ghi <code>.interceptors skipped</code> bằng một bước kiểm rule.</li><li><b>Khớp:</b> ghi stage <code>interceptors · passed · "map local: me.json"</code>, đọc file (không làm trên event loop), dựng head <code>200</code> với <code>content-type</code> và <code>content-length</code>, rồi gọi <code>respond</code>.</li><li><b>Stage:</b> không có <code>upstream</code>, hoặc ghi <code>upstream · skipped</code> để UI giải thích được vì sao. Kết thúc bằng <code>record</code> như bình thường.</li><li><b>Điều kiện:</b> host phải nằm trong SSL list, nếu không request đi tunnel và không bao giờ tới <code>forward()</code>.</li></ol></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 12.2</span><span>Hiện nay, khi browser mở WebSocket tới một host đã giải mã, chuyện gì xảy ra theo từng bước?</span></summary>
+        <div class="sol"><p>Browser gửi <code>GET /chat</code> kèm <code>Upgrade: websocket</code> và <code>Connection: Upgrade</code>. <code>removeHopByHop</code> xoá cả hai. Server nhận một GET bình thường, không có lời xin nâng cấp, nên thường trả <code>400</code> hoặc <code>426</code>. Browser không nhận được <code>101 Switching Protocols</code> nên báo WebSocket lỗi. Flow ghi lại một request HTTP bình thường với status lỗi đó.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 12.3</span><span>Khi hỗ trợ HTTP/2 phía client, vì sao <code>persistentUpstream</code> trở thành vấn đề thiết kế?</span></summary>
+        <div class="sol"><p>Hiện tại mỗi kết nối client đã giải mã có đúng một <code>HTTPProxyHandler</code>, và nó giữ đúng một kết nối upstream, gửi tuần tự từng request. Với h2, một kết nối client chứa nhiều stream chạy <b>song song</b>, mỗi stream có handler riêng. Có ba hướng: mở một kết nối upstream HTTP/1.1 cho mỗi stream (tốn kém), dùng một pool chung cho cả kết nối, hoặc nói h2 với cả upstream và ánh xạ stream sang stream. Lựa chọn nào cũng phải tách “kết nối upstream” ra khỏi handler.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <script>
+  window.SCENES = window.SCENES || {}
+  SCENES.l11 = {
+    title: 'Từ engine tới bảng flow', h: 250,
+    nodes: [
+      { id: 'eng', x: 20, y: 40, w: 200, h: 62, label: 'HTTPProxyHandler', sub: 'events.yield(…)' },
+      { id: 'st', x: 250, y: 40, w: 180, h: 62, label: 'AsyncStream', sub: 'FlowEvent' },
+      { id: 'wm', x: 460, y: 40, w: 190, h: 62, label: 'WorkspaceModel', sub: '@MainActor · lô 150ms' },
+      { id: 'store', x: 680, y: 40, w: 180, h: 62, label: 'FlowStore', sub: '≤ 10k flow · ≤ 512 MB' },
+      { id: 'flt', x: 250, y: 170, w: 180, h: 62, label: 'FilterState', sub: 'OR trong nhóm · AND giữa' },
+      { id: 'tbl', x: 460, y: 170, w: 190, h: 62, label: 'Bảng flow', sub: 'visible' },
+      { id: 'side', x: 680, y: 170, w: 180, h: 62, label: 'Sidebar', sub: 'domain / app' }
+    ],
+    wires: [['eng', 'st'], ['st', 'wm'], ['wm', 'store'], ['wm', 'flt'], ['flt', 'tbl'], ['wm', 'side']],
+    frames: [
+      { t: 'Request bắt đầu. Engine phát <code>.started(flow)</code>, lúc này chưa có response.', hot: ['eng'], wires: { 'eng-st': 'on' }, msg: { from: 'eng', to: 'st', text: '.started #1' } },
+      { t: '<code>consume()</code> đọc stream trên MainActor rồi đưa event vào <code>pending</code>. Event đầu tiên hẹn một lần flush sau 150ms.', hot: ['wm'], wires: { 'st-wm': 'on' }, subs: { wm: 'pending: 1 · flush sau 150ms' }, msg: { from: 'st', to: 'wm', text: 'enqueue' } },
+      { t: 'Trong 150ms đó còn nhiều event khác tới: <code>.completed #1</code>, <code>.started #2</code>, <code>.started #3</code>… Tất cả chỉ được xếp hàng, chưa có gì được vẽ.', subs: { wm: 'pending: 7' }, msg: { from: 'eng', to: 'wm', text: '.completed #1, .started #2 …' } },
+      { t: 'Flush: <code>store.apply(batch:allowInsert: isRecording)</code> xử lý cả lô trong một lần.', hot: ['store'], wires: { 'wm-store': 'on' }, msg: { from: 'wm', to: 'store', text: 'apply(batch: 7)' }, note: '#1  .started   → inserted\n#1  .completed → updated   (cùng record, giờ đã có response)\n#2  .started   → inserted\n#3  .started   → inserted' },
+      { t: 'Flow cũ được cập nhật tại chỗ, tra theo id tốn O(1). Flow mới được thêm vào cuối với số thứ tự tăng dần.', ok: ['store'], subs: { store: 'records: #1 #2 #3' } },
+      { t: 'Có bộ lọc: record được cập nhật được đặt lại vị trí bằng tìm kiếm nhị phân; record mới khớp lọc thì được thêm vào cuối <code>visible</code>.', hot: ['flt'], wires: { 'wm-flt': 'on' }, msg: { from: 'wm', to: 'flt', text: 'matches(record)?' } },
+      { t: 'Bảng nhận <code>visible</code> mới; sidebar được hẹn làm mới. Cả lô chỉ tốn một lần vẽ lại.', ok: ['tbl', 'side'], wires: { 'flt-tbl': 'on', 'wm-side': 'on' }, msg: [{ from: 'flt', to: 'tbl', text: 'visible' }, { from: 'wm', to: 'side', text: 'refresh' }] },
+      { t: 'Khi vượt 10.000 flow hoặc 512 MB body, <code>evictIfNeeded</code> xoá flow cũ nhất, và UI báo “Đã xoá N flow cũ…”.', hot: ['store'], subs: { store: 'evicted: N cũ nhất' } }
+    ]
+  }
+  SCENES.l12 = {
+    title: 'WebSocket: hiện tại và kế hoạch', h: 230,
+    nodes: [
+      { id: 'c', x: 20, y: 60, w: 200, h: 62, label: 'Browser', sub: 'new WebSocket(…)' },
+      { id: 'p', x: 340, y: 60, w: 200, h: 62, label: 'proxy_woman', sub: 'đã giải mã' },
+      { id: 's', x: 660, y: 60, w: 200, h: 62, label: 'Server', sub: 'wss://chat.example.com' }
+    ],
+    wires: [['c', 'p'], ['p', 's']],
+    frames: [
+      { t: 'Browser xin nâng cấp lên WebSocket bằng một GET đặc biệt.', hot: ['c'], wires: { 'c-p': 'tls' }, msg: { from: 'c', to: 'p', text: 'GET /chat · Upgrade: websocket' }, note: 'GET /chat HTTP/1.1\nHost: chat.example.com\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nSec-WebSocket-Version: 13' },
+      { t: '<b>Hiện tại:</b> <code>removeHopByHop</code> xoá <code>Upgrade</code> và <code>Connection</code>. Server nhận một GET bình thường.', hot: ['p'], wires: { 'p-s': 'tls' }, msg: { from: 'p', to: 's', text: 'GET /chat (mất Upgrade)', kind: 'rust' } },
+      { t: 'Server không thấy lời xin nâng cấp, nên trả lỗi. Browser báo WebSocket thất bại.', hot: ['c'], wires: { 'c-p': 'cut' }, msg: { from: 's', to: 'c', text: '426 Upgrade Required', kind: 'rust' } },
+      { t: '<b>Kế hoạch, bước 1:</b> nhận ra request đang xin nâng cấp, và giữ lại hai header đó cho riêng request này.', reset: true, hot: ['p'], wires: { 'c-p': 'tls', 'p-s': 'tls' }, subs: { p: 'giữ Upgrade + Connection' }, msg: { from: 'p', to: 's', text: 'GET /chat · Upgrade: websocket', kind: 'good' } },
+      { t: '<b>Bước 2:</b> server đồng ý bằng <code>101 Switching Protocols</code>. Proxy chuyển tiếp 101 về browser.', msg: [{ from: 's', to: 'p', text: '101 Switching Protocols', kind: 'good' }] },
+      { t: '<b>Bước 3:</b> gửi 101 về browser, rồi chuyển cả hai đầu sang raw bytes bằng <code>switchToRawBytes</code> + glue, hoặc dùng bộ parse frame WebSocket để hiện từng message.', ok: ['p'], subs: { p: 'raw / WebSocket frames' }, wires: { 'c-p': 'raw', 'p-s': 'raw' }, msg: { from: 'p', to: 'c', text: '101 Switching Protocols', kind: 'good' } },
+      { t: 'Frame đi hai chiều. Nếu đã parse frame, UI có thể hiện từng message, giống tab WebSocket trong Proxyman.', msg: [{ from: 'c', to: 's', text: 'frame: {"type":"ping"}', kind: 'warn' }] },
+      { t: 'Server trả frame. Flow sẽ cần một kiểu dữ liệu mới: một danh sách message kèm thời điểm, thay vì một cặp request/response.', msg: [{ from: 's', to: 'c', text: 'frame: {"type":"pong"}', kind: 'warn' }] }
     ]
   }
   </script>

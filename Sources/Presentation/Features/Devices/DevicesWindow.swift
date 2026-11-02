@@ -424,6 +424,7 @@ struct RemoteAccessCard: View {
                             .buttonStyle(.plain)
                             .foregroundStyle(PWColor.textTertiary)
                             .help("Bỏ khỏi danh sách")
+                            .accessibilityLabel(Text("Bỏ khỏi danh sách"))
                         }
                     }
                     HStack {

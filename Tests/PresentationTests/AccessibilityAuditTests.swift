@@ -26,8 +26,10 @@ enum AccessibilityAudit {
         let role = (object as? NSAccessibilityProtocol)?.accessibilityRole()
         let label = [(object as? NSAccessibilityProtocol)?.accessibilityLabel(), (object as? NSAccessibilityProtocol)?.accessibilityTitle(), ((object as? NSAccessibilityProtocol)?.accessibilityValue() as? String)]
             .compactMap { $0 }.first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
-        result.append(Element(role: role, label: label, path: path))
-        let children = (object as? NSAccessibilityProtocol)?.accessibilityChildren() ?? []
+        result.append(Element(role: role, label: label, path: path + " <" + String(describing: type(of: object)) + ">" + (((object as? NSAccessibilityProtocol)?.accessibilityHelp()).map { " help=" + $0 } ?? "") + (((object as? NSAccessibilityProtocol)?.accessibilityIdentifier()).map { " id=" + $0 } ?? "")))
+        var children = (object as? NSAccessibilityProtocol)?.accessibilityChildren() ?? []
+        if let view = object as? NSView, children.isEmpty { children = view.subviews }
+        if let window = object as? NSWindow, let content = window.contentView?.superview { children.append(content) }
         for (index, child) in children.enumerated() {
             elements(in: child, path: path + "/" + (role?.rawValue ?? "?") + "[\(index)]", depth: depth + 1, into: &result)
         }
@@ -76,6 +78,7 @@ struct AccessibilityAuditTests {
         model.selection = SampleFlows.selectedDecryptedID
         let all = AccessibilityAudit.all(MainWindow(model: model, inspectorPresented: true), size: NSSize(width: 1440, height: 900))
         print("AXCOUNT", all.count)
+        for element in all where element.role == .row || element.role == .cell || element.role == .table { print("AXROW", element.role?.rawValue ?? "", "[" + element.label + "]", element.path.suffix(80)) }
         for element in all where element.role == .button || element.role == .menuButton || element.role == .popUpButton || element.role == .checkBox || element.role == .row {
             print("AX", element.role?.rawValue ?? "-", "[" + element.label + "]")
         }

@@ -160,6 +160,7 @@ public struct RulesWindow: View {
                             .buttonStyle(.plain)
                             .foregroundStyle(PWColor.textTertiary)
                             .help("Xoá pattern")
+                            .accessibilityLabel(Text("Xoá pattern"))
                         }
                     }
                     HStack {
@@ -262,6 +263,7 @@ struct GroupHeaderRow: View {
             .buttonStyle(.plain)
             .foregroundStyle(PWColor.accentText)
             .help(addHelp)
+            .accessibilityLabel(Text(verbatim: addHelp))
         }
         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         .moveDisabled(true)
@@ -288,6 +290,7 @@ struct MixedSwitch: View {
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text("Bật cả nhóm"))
             .accessibilityValue(Text("Một phần"))
         } else {
             Toggle("", isOn: Binding { state == .on } set: { action($0) })

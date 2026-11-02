@@ -61,6 +61,7 @@ struct CompareContent: View {
                     Image(systemName: "arrow.left.arrow.right")
                 }
                 .help("Đổi bên")
+                .accessibilityLabel(Text("Đổi bên"))
             }
             .padding(.horizontal, PWSpace.s3)
             .frame(height: 40)

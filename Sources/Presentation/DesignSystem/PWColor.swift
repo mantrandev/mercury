@@ -11,11 +11,18 @@ extension NSColor {
         )
     }
 
-    static func pw(light: UInt32, dark: UInt32) -> NSColor {
+    static func pw(light: UInt32, dark: UInt32, contrastLight: UInt32? = nil, contrastDark: UInt32? = nil) -> NSColor {
         let lightColor = NSColor(hex: light)
         let darkColor = NSColor(hex: dark)
+        let contrastLightColor = NSColor(hex: contrastLight ?? light)
+        let contrastDarkColor = NSColor(hex: contrastDark ?? dark)
         return NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? darkColor : lightColor
+            switch appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]) {
+            case .darkAqua: darkColor
+            case .accessibilityHighContrastDarkAqua: contrastDarkColor
+            case .accessibilityHighContrastAqua: contrastLightColor
+            default: lightColor
+            }
         }
     }
 }
@@ -27,24 +34,24 @@ enum PWNSColor {
     static let surfaceAlt = NSColor.pw(light: 0xFAFAFC, dark: 0x202025)
     static let selection = NSColor.pw(light: 0x5B3FD9, dark: 0x5B3FD9)
     static let selectionInactive = NSColor.pw(light: 0xDCDCE3, dark: 0x34343C)
-    static let borderSubtle = NSColor.pw(light: 0xE4E4E9, dark: 0x2D2D34)
-    static let borderStrong = NSColor.pw(light: 0xB8B8C2, dark: 0x4A4A55)
+    static let borderSubtle = NSColor.pw(light: 0xE4E4E9, dark: 0x2D2D34, contrastLight: 0x8E8E99, contrastDark: 0x75757F)
+    static let borderStrong = NSColor.pw(light: 0xB8B8C2, dark: 0x4A4A55, contrastLight: 0x5C5C68, contrastDark: 0xA4A4B0)
 
     static let textPrimary = NSColor.pw(light: 0x1C1C21, dark: 0xECECF1)
-    static let textSecondary = NSColor.pw(light: 0x5C5C68, dark: 0xA4A4B0)
-    static let textTertiary = NSColor.pw(light: 0x6B6B77, dark: 0x8A8A96)
+    static let textSecondary = NSColor.pw(light: 0x5C5C68, dark: 0xA4A4B0, contrastLight: 0x2E2E36, contrastDark: 0xD4D4DC)
+    static let textTertiary = NSColor.pw(light: 0x6B6B77, dark: 0x8A8A96, contrastLight: 0x3F3F48, contrastDark: 0xC0C0CA)
 
-    static let accentText = NSColor.pw(light: 0x5B3FD9, dark: 0xA596FF)
+    static let accentText = NSColor.pw(light: 0x5B3FD9, dark: 0xA596FF, contrastLight: 0x3D22B5, contrastDark: 0xC4BAFF)
     static let accentFill = NSColor.pw(light: 0x5B3FD9, dark: 0x5B3FD9)
     static let accentTint = NSColor.pw(light: 0xEBE8FA, dark: 0x35334A)
 
-    static let success = NSColor.pw(light: 0x15703D, dark: 0x45C982)
+    static let success = NSColor.pw(light: 0x15703D, dark: 0x45C982, contrastLight: 0x0B5229, contrastDark: 0x7BE0A8)
     static let successTint = NSColor.pw(light: 0xE3EEE8, dark: 0x243C33)
-    static let warning = NSColor.pw(light: 0x9A5B00, dark: 0xF0A83E)
+    static let warning = NSColor.pw(light: 0x9A5B00, dark: 0xF0A83E, contrastLight: 0x6E4100, contrastDark: 0xFFC46E)
     static let warningTint = NSColor.pw(light: 0xF3EBE0, dark: 0x433627)
-    static let error = NSColor.pw(light: 0xC8243A, dark: 0xFF6B78)
+    static let error = NSColor.pw(light: 0xC8243A, dark: 0xFF6B78, contrastLight: 0x9A1528, contrastDark: 0xFF9AA3)
     static let errorTint = NSColor.pw(light: 0xF8E5E7, dark: 0x462B31)
-    static let info = NSColor.pw(light: 0x1F64C2, dark: 0x5EA8FF)
+    static let info = NSColor.pw(light: 0x1F64C2, dark: 0x5EA8FF, contrastLight: 0x124A96, contrastDark: 0x8EC2FF)
     static let infoTint = NSColor.pw(light: 0xE4ECF8, dark: 0x29364A)
 
     static let slate = NSColor.pw(light: 0x5C5C68, dark: 0xA4A4B0)

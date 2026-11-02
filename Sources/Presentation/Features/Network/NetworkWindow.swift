@@ -99,6 +99,7 @@ struct NetworkRow<Trailing: View>: View {
             .buttonStyle(.plain)
             .foregroundStyle(PWColor.textTertiary)
             .help("Xoá")
+            .accessibilityLabel(Text("Xoá"))
         }
         .padding(.vertical, 2)
         .contextMenu {

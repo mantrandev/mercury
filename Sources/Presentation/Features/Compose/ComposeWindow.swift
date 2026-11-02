@@ -145,6 +145,7 @@ struct ComposeHeaderEditor: View {
                         .buttonStyle(.plain)
                         .foregroundStyle(PWColor.textTertiary)
                         .help("Xoá header")
+                        .accessibilityLabel(Text("Xoá header"))
                         .frame(width: 18)
                     }
                     .opacity(header.isEnabled ? 1 : 0.5)
@@ -315,6 +316,7 @@ struct ComposeHistoryList: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(PWColor.accentText)
                 .help("Soạn mới ⌘N")
+                .accessibilityLabel(Text("Soạn request mới"))
             }
             .padding(.horizontal, PWSpace.s3)
             .frame(height: PWMetrics.toolbarHeight)

@@ -1090,3 +1090,47 @@ Nguyên tắc: màu chỉ dành cho trạng thái bất thường và hành đ�
   3. Gửi request đầu tiên: nút "Mở http://pw.cert/" và lệnh curl có Copy.
 - Biểu tượng mỗi bước: xong là `checkmark.circle.fill` `success` + "Xong"; bước đang làm là `circle.circle` `accent`; chưa tới là `circle`; bị chặn là `exclamationmark.circle.fill` `warning`, kèm lý do.
 - Checkbox "Không hiện lại". Menu Help → "Hướng dẫn bắt đầu" mở lại thẻ dạng sheet.
+
+## Vòng chất lượng: tiếp cận, bàn phím, hiệu năng
+
+### Khả năng tiếp cận (bổ sung mục 6)
+
+- Mọi nút chỉ có icon có `accessibilityLabel` tiếng Việt. Test `iconOnlyButtonsHaveVietnameseLabels` quét mã nguồn, test `mainWindowExposesNoUnlabeledContentButtons` duyệt cây accessibility của cửa sổ chính offscreen.
+- Bảng có label "Danh sách flow". Mỗi dòng đọc gộp: "Flow 13, POST, api.acme.dev, đường dẫn /v1/orders?source=web, trạng thái 201, Created, 240 ms, từ Brave Browser, đánh dấu Đỏ".
+- Badge không chỉ dùng màu: status lỗi có icon riêng, toggle nhóm "một phần" có gạch ngang, badge mạng có icon + chữ.
+- Increase Contrast: chữ phụ, viền, accent và màu trạng thái có biến thể độ tương phản cao (`accessibilityHighContrastAqua/DarkAqua`).
+- Reduce Motion: app không tự thêm animation; chèn dòng, cuộn và đổi lọc đều không animate.
+
+### Phím tắt (cửa sổ chính)
+
+| Phím | Lệnh | Nơi khai báo |
+|---|---|---|
+| ⌘N | Soạn request mới | File |
+| ⌘O | Mở phiên… | File |
+| ⌘S | Lưu phiên… | File |
+| ⌘⇧E | Xuất HAR toàn phiên | File → Xuất HAR |
+| ⌘F | Tìm flow (focus ô tìm) | Edit |
+| ⌥⌘R | Rules… | Công cụ |
+| ⌥⌘B | Breakpoint đang dừng… | Công cụ |
+| ⌘⇧C | Copy cURL | Flow |
+| ⌘R | Gửi lại | Flow |
+| ⌥⌘D | So sánh 2 flow | Flow |
+| ⌘D | Ghim / Bỏ ghim | Flow |
+| ⌥⌘K | Ghi chú… | Flow |
+| ⌘⇧R | Tạm dừng / tiếp tục ghi | Toolbar |
+| ⌘⇧⌫ | Xoá phiên | Toolbar |
+| ⌥⌘I | Hiện / ẩn inspector | Toolbar |
+| ⌘I | Xem đường đi của flow | Thanh URL |
+| ⌘J | Cuộn xuống flow mới | Bảng |
+| ⌥↩ | Bật giải mã cho domain | Tunnel empty state |
+| Esc | Bỏ chọn dòng (bảng có focus), Xoá lọc (khi không dòng nào khớp) | Bảng |
+| Tab / ⇧Tab | Sidebar → Bảng → Chi tiết → Inspector | Cửa sổ chính |
+| ↑ ↓ | Đổi mục sidebar khi sidebar có focus | Sidebar |
+
+Không có phím trùng. Test `menuShortcutsAreUnique` kiểm tra lại mỗi lần build. Trong sheet thì ↩ là nút chính, Esc là Huỷ. Trong Compose và Breakpoint thì ⌘↩ là Gửi / Tiếp tục.
+
+### Hiệu năng và bộ nhớ (release, 10.000 flow)
+
+- p95 mỗi khung: lô 100 flow mới + bảng 8,4 ms; đổi chip lọc 13,6 ms; áp điều kiện tìm 10–15,8 ms; áp bộ lọc đã lưu 10,5 ms; chọn dòng mở chi tiết 6,7 ms; mở tab Body với JSON 1 MB 18 ms (parse 6 ms, cây JSON tạo con khi mở).
+- Bảng luôn được giữ lại khi không dòng nào khớp; empty state đè lên trên, không dựng lại NSTableView.
+- Bộ nhớ với body 100 KB mỗi flow: store giữ 4.516 flow, 511,9 MB (body + chuỗi tìm kiếm tính chung vào giới hạn 512 MB), xoá 5.484 flow cũ. Footprint tiến trình tăng 755 MB: phần dư khoảng 240 MB là cấu trúc mỗi flow và bộ nhớ malloc giữ lại sau khi xoá.

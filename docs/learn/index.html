@@ -375,6 +375,28 @@
         <button class="nav-child" type="button" data-go="l06"><span class="nav-mark">·</span><span class="nav-order">Bài 06</span><span class="nav-title">MITM đầy đủ và pinning</span></button>
       </div>
     </div>
+    <div class="nav-group">
+      <button class="nav-group-toggle" type="button" data-nav-group-toggle aria-expanded="false" aria-controls="mod3">
+        <span class="nav-arrow">▸</span>
+        <span class="nav-copy"><span class="nav-name">Module 3 · SwiftNIO</span><span class="nav-sub">Bài 07–08 · pipeline, upstream</span></span>
+        <span class="nav-count" data-count="l07,l08">0/2</span>
+      </button>
+      <div class="nav-children" id="mod3">
+        <button class="nav-child" type="button" data-go="l07"><span class="nav-mark">·</span><span class="nav-order">Bài 07</span><span class="nav-title">Channel pipeline</span></button>
+        <button class="nav-child" type="button" data-go="l08"><span class="nav-mark">·</span><span class="nav-order">Bài 08</span><span class="nav-title">Upstream, timeout, thử lại</span></button>
+      </div>
+    </div>
+    <div class="nav-group">
+      <button class="nav-group-toggle" type="button" data-nav-group-toggle aria-expanded="false" aria-controls="mod4">
+        <span class="nav-arrow">▸</span>
+        <span class="nav-copy"><span class="nav-name">Module 4 · macOS</span><span class="nav-sub">Bài 09–10 · system proxy, app</span></span>
+        <span class="nav-count" data-count="l09,l10">0/2</span>
+      </button>
+      <div class="nav-children" id="mod4">
+        <button class="nav-child" type="button" data-go="l09"><span class="nav-mark">·</span><span class="nav-order">Bài 09</span><span class="nav-title">Bật system proxy</span></button>
+        <button class="nav-child" type="button" data-go="l10"><span class="nav-mark">·</span><span class="nav-order">Bài 10</span><span class="nav-title">Request từ app nào</span></button>
+      </div>
+    </div>
   </aside>
 </div>
 <div class="nav-scrim" id="navScrim" hidden></div>
@@ -935,6 +957,318 @@ interceptor.serverContext(for: serverName, on: channel.eventLoop).whenComplete {
       { t: 'Response quay về dưới dạng bản rõ trong proxy. Proxy giữ bản sao body, rồi gửi lại cho client qua phiên TLS thứ nhất.', msg: [{ from: 's', to: 'h', text: '200 OK {"id":42}' }] },
       { t: 'Client nhận response. Proxy ghi Flow với reason <code>decrypted</code>: accept → … → tlsIntercept → interceptors → upstream → record.', ok: ['log'], wires: { 'h-log': 'on' }, msg: [{ from: 'h', to: 'c', text: '200 OK', kind: 'good' }, { from: 'h', to: 'log', text: 'Flow: decrypted', kind: 'rust' }] },
       { t: 'Trường hợp app có <b>pinning</b>: khoá của leaf giả không khớp khoá đã ghim. App gửi alert và đóng kết nối. Proxy ghi <code>clientRejectedCertificate</code>.', reset: true, hot: ['pin', 'c'], wires: { 'c-f': 'cut', 'c-pin': 'on', 'b-s': 'tls' }, msg: { from: 'c', to: 'f', text: 'alert certificate_unknown', kind: 'rust' } }
+    ]
+  }
+  </script>
+
+  <section class="view" data-view="l07" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 07 — CHANNEL PIPELINE CỦA SWIFTNIO</span><button class="done-btn" type="button" data-done="l07">○ ĐÃ HIỂU</button></div>
+      <h3>Một kết nối, nhiều lần “thay ruột”</h3>
+      <p class="flag">Sau bài này: đọc được thứ tự handler trong <code>addHTTPServerHandlers</code>, và giải thích vì sao <code>switchToRawBytes</code> gỡ handler theo đúng thứ tự đó.</p>
+      <div class="player" data-scene="l07"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>Trong SwiftNIO, mỗi kết nối là một <b>Channel</b>. Channel có một <b>pipeline</b>: một dãy handler xếp nối nhau. Byte đọc được đi <b>inbound</b> từ đầu tới cuối dãy. Lệnh <code>write</code> đi <b>outbound</b> theo chiều ngược lại.</li>
+        <li>Mỗi channel gắn cố định với một <b>event loop</b> (một thread). Vì vậy code trong handler không cần lock. <code>NIOProxyServer</code> tạo <code>System.coreCount</code> event loop, backlog 256, bật <code>SO_REUSEADDR</code> và <code>allowRemoteHalfClosure</code>.</li>
+        <li>Pipeline HTTP phía client, theo thứ tự: <code>ClientEOFReader</code> → <code>HTTPResponseEncoder</code> → <code>HTTPRequestDecoder</code> (<code>leftOverBytesStrategy: .forwardBytes</code>) → <code>HTTPServerPipelineHandler</code> → <code>NIOHTTPResponseHeadersValidator</code> → <code>HTTPServerProtocolErrorHandler</code> → <code>NIOHTTPServerRequestAggregator</code> (64 MB) → <code>HTTPProxyHandler</code>.</li>
+        <li>Aggregator ghép <code>.head</code>, <code>.body</code>, <code>.end</code> thành một <code>NIOHTTPServerRequestFull</code>. Nhờ vậy <code>HTTPProxyHandler</code> chỉ nhận request đã hoàn chỉnh. Cái giá là toàn bộ body nằm trong RAM.</li>
+        <li><code>switchToRawBytes</code> <b>thay ruột</b> kết nối: lắp handler mới trước, rồi gỡ các handler HTTP và chính nó, và gỡ <b>decoder sau cùng</b>. Byte còn nằm trong decoder (ví dụ ClientHello mà client gửi sớm) sẽ được chuyển sang handler mới.</li>
+        <li>Một kết nối HTTPS được giải mã đi qua 3 hình dạng: HTTP (đọc CONNECT) → raw (đọc SNI) → TLS + HTTP (một <code>HTTPProxyHandler</code> mới, <code>mode: .intercepted</code>).</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">HTTPProxyHandler.swift · addHTTPServerHandlers</span>
+<span class="c-blu">try</span> pipeline.addHandler(eofReader)
+<span class="c-blu">try</span> pipeline.addHandler(HTTPResponseEncoder())
+<span class="c-blu">try</span> pipeline.addHandler(ByteToMessageHandler(HTTPRequestDecoder(leftOverBytesStrategy: <span class="c-red">.forwardBytes</span>)))
+<span class="c-blu">try</span> pipeline.addHandler(HTTPServerPipelineHandler())
+<span class="c-blu">try</span> pipeline.addHandler(NIOHTTPResponseHeadersValidator())
+<span class="c-blu">try</span> pipeline.addHandler(HTTPServerProtocolErrorHandler())
+<span class="c-blu">try</span> pipeline.addHandler(NIOHTTPServerRequestAggregator(maxContentLength: maxBodyBytes))
+<span class="c-blu">try</span> pipeline.addHandler(makeHandler(eofReader))
+
+<span class="c-dim">HTTPProxyHandler+Connect.swift · switchToRawBytes</span>
+<span class="c-blu">for</span> handler <span class="c-blu">in</span> handlers { <span class="c-blu">try</span> pipeline.addHandler(handler) }
+remove(ClientEOFReader.<span class="c-blu">self</span>)
+remove(HTTPResponseEncoder.<span class="c-blu">self</span>)
+remove(HTTPServerPipelineHandler.<span class="c-blu">self</span>)
+remove(NIOHTTPResponseHeadersValidator.<span class="c-blu">self</span>)
+remove(HTTPServerProtocolErrorHandler.<span class="c-blu">self</span>)
+remove(NIOHTTPServerRequestAggregator&lt;...&gt;.<span class="c-blu">self</span>)
+pipeline.removeHandler(context: context, promise: <span class="c-blu">nil</span>)
+<span class="c-red">remove(ByteToMessageHandler&lt;HTTPRequestDecoder&gt;.self)</span>
+channel.read()</code></pre>
+      <p class="src">Sources/ProxyEngine/NIOProxyServer.swift · <code>start</code> · HTTPProxyHandler.swift · <code>addHTTPServerHandlers</code> · HTTPProxyHandler+Connect.swift · <code>switchToRawBytes</code></p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Đếm handler trong <code>addHTTPServerHandlers</code>: phải ra 8. Đếm lệnh gỡ trong <code>switchToRawBytes</code>: 6 lệnh <code>remove</code> cho handler HTTP, cộng gỡ chính nó, cộng gỡ decoder. Encoder và các handler khác bị gỡ hết, chỉ còn handler mới.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Handler không cần lock vì chỉ chạy trên một event loop. Nhưng những thứ <b>dùng chung</b> giữa nhiều loop và thread pool (cache cert, cache context, <code>ClientAppResolver</code>) thì phải dùng <code>OSAllocatedUnfairLock</code>. Quên lock ở những chỗ này sẽ gây race rất khó tái hiện.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 7.1</span><span>Client gửi <code>CONNECT</code> rồi gửi luôn ClientHello trong cùng một gói TCP, không chờ <code>200</code>. Nhờ chi tiết nào trong code mà proxy không làm mất ClientHello?</span></summary>
+        <div class="sol"><p><code>HTTPRequestDecoder(leftOverBytesStrategy: .forwardBytes)</code>, kết hợp với việc <code>switchToRawBytes</code> lắp handler mới <b>trước</b> và gỡ decoder <b>sau cùng</b>. Khi decoder bị gỡ, các byte thừa sau request CONNECT được đẩy tiếp xuống pipeline, tới <code>SNIHandler</code> hoặc <code>GlueHandler</code> vừa lắp. Nếu gỡ decoder trước khi lắp handler mới, các byte đó không có ai nhận.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 7.2</span><span>Liệt kê các “hình dạng” pipeline mà một kết nối client trải qua, khi nó gửi CONNECT tới một host có trong SSL list và gửi 2 request.</span></summary>
+        <div class="sol"><ol class="steps"><li><b>HTTP</b> 8 handler + <code>HTTPProxyHandler(.forwardProxy)</code>, đọc CONNECT.</li><li><b>Chờ SNI</b> <code>IdleStateHandler</code> + <code>ClientHelloGuard</code> + <code>SNIHandler</code>.</li><li><b>Bắt tay</b> timer + guard + <code>NIOSSLServerHandler</code> + 8 handler HTTP + <code>HTTPProxyHandler(.intercepted)</code>. SNIHandler đã tự gỡ.</li><li><b>Ổn định</b> sau <code>handshakeCompleted</code>, timer và guard được gỡ. Cả 2 request đều đi qua hình dạng này, trên cùng một <code>persistentUpstream</code>.</li></ol></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 7.3</span><span>Vì sao <code>HTTPProxyHandler</code> có nhiều biến <code>var</code> mà không có lock nào, trong khi <code>TLSInterceptor</code> lại bọc cache trong <code>OSAllocatedUnfairLock</code>?</span></summary>
+        <div class="sol"><p>Mỗi <code>HTTPProxyHandler</code> thuộc về đúng một channel, và channel đó chỉ chạy trên một event loop, nên mọi lần truy cập đều nằm trên cùng một thread. Ngược lại, chỉ có <b>một</b> <code>TLSInterceptor</code> cho cả server. Nó được gọi từ mọi event loop, và từ <code>NIOThreadPool</code> khi dựng context, nên cache của nó bị nhiều thread đụng tới cùng lúc.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l08" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 08 — KẾT NỐI UPSTREAM, TIMEOUT, THỬ LẠI</span><button class="done-btn" type="button" data-done="l08">○ ĐÃ HIỂU</button></div>
+      <h3>Giữ kết nối tới server, và khi nào được gửi lại request</h3>
+      <p class="flag">Sau bài này: biết mã lỗi nào (502 hay 504) ứng với tình huống nào, và vì sao chỉ được thử lại các method idempotent.</p>
+      <div class="player" data-scene="l08"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li><code>obtainUpstream</code> dùng lại <code>persistentUpstream</code> khi đang ở chế độ intercepted, channel còn sống, và <code>handler.isReusable</code> đúng. Nếu không, nó đóng kết nối cũ rồi mở kết nối mới (timeout connect 10s).</li>
+        <li>Pipeline phía upstream: <code>IdleStateHandler</code> (30s không đọc được gì thì coi là timeout) → <code>NIOSSLClientHandler</code> (chỉ khi là HTTPS; nếu host là IP thì không gửi SNI) → các handler HTTP client → aggregator 64 MB → <code>UpstreamResponseHandler</code>.</li>
+        <li><code>UpstreamResponseHandler</code> giữ một <code>promise</code> cho request đang chờ. Khi kết nối hỏng, nó lưu lỗi vào <code>terminalError</code>, và <code>isReusable = terminalError == nil</code>.</li>
+        <li>Có một <b>race</b>: proxy chọn dùng lại kết nối, đúng lúc đó server đóng nó. Request nhận lỗi <code>ClosedBeforeResponse</code>. Nếu đây là lần thử đầu, kết nối là kết nối dùng lại, client vẫn còn đó, và method là <b>idempotent</b> (gửi nhiều lần cũng cho cùng kết quả: GET, HEAD, OPTIONS, PUT, DELETE), thì proxy <b>thử lại đúng 1 lần</b> trên kết nối mới.</li>
+        <li>Bảng lỗi: connect timeout hoặc read timeout → <code>504</code> <code>upstreamTimeout</code>. Lỗi TLS → <code>502</code> <code>upstreamTLSFailed</code>. Lỗi khác → <code>502</code> <code>upstreamUnreachable</code>. Body lỗi là text: <code>proxy_woman: &lt;thông báo&gt;</code>.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">HTTPProxyHandler.swift · dispatch</span>
+<span class="c-blu">if</span> attempt == 0, reused, error <span class="c-blu">is</span> UpstreamResponseHandler.ClosedBeforeResponse,
+   <span class="c-blu">self</span>.clientActive, !<span class="c-blu">self</span>.lifecycle.isStopping, Self.<span class="c-red">isIdempotent</span>(exchange.request.head.method) {
+    <span class="c-blu">self</span>.dispatch(exchange, head: head, to: target, upstreamTLS: upstreamTLS, attempt: <span class="c-red">1</span>, ...)
+    <span class="c-blu">return</span>
+}
+
+<span class="c-blu">private static func</span> isIdempotent(_ method: HTTPMethod) -&gt; Bool {
+    [.GET, .HEAD, .OPTIONS, .PUT, .DELETE].contains(method)
+}</code></pre>
+      <p class="src">Sources/ProxyEngine/HTTPProxyHandler.swift · <code>obtainUpstream</code>, <code>dispatch</code>, <code>finishUpstream</code>, <code>fail</code>, <code>addUpstreamHandlers</code> · UpstreamResponseHandler.swift</p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Trong lúc chạy lab, mạng chậm đã cho ra đúng một dòng lỗi thật: <code>GET http://example.com/ 504 10002ms 0B error: kết nối upstream quá hạn (connect_timeout)</code>. Con số 10002ms khớp với timeout connect 10s.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Không bao giờ tự thử lại <code>POST</code> hay <code>PATCH</code>. Server có thể đã xử lý request (trừ tiền, tạo đơn) rồi mới đóng kết nối. Gửi lại sẽ làm việc đó xảy ra hai lần. Thà trả <code>502</code> để client tự quyết định.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 8.1</span><span>Một kết nối keep-alive đã ngồi yên 1 phút, và server đóng nó từ giây thứ 5. Client gửi <code>POST /pay</code>. Proxy có lỗi không?</span></summary>
+        <div class="sol"><p>Thường là <b>không</b>. Proxy đã nhận <code>inputClosed</code> từ lâu, nên <code>terminalError</code> đã được đặt và <code>isReusable</code> là <code>false</code>. <code>obtainUpstream</code> sẽ mở kết nối mới, và POST đi bình thường. Lỗi chỉ xảy ra khi FIN của server tới <b>sau</b> lúc proxy đã chọn dùng lại kết nối. Trong trường hợp đó, vì là POST, proxy không thử lại mà trả <code>502</code> (<code>upstreamUnreachable</code>).</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 8.2</span><span>Server mất 45 giây mới trả response, và không gửi byte nào trong suốt thời gian đó. Client nhận gì? Nếu server gửi một mẩu dữ liệu mỗi 10 giây thì sao?</span></summary>
+        <div class="sol"><p>Trường hợp im lặng: sau 30s, <code>IdleStateHandler</code> bắn read-idle, <code>UpstreamResponseHandler</code> trả lỗi <code>ReadTimeout</code>, và client nhận <code>504</code> với reason <code>upstreamTimeout</code>. Trường hợp gửi mỗi 10s: timer được reset mỗi lần có byte, nên không timeout. Aggregator vẫn chờ cho đủ body mới đưa lên, và client chỉ nhận response khi server gửi xong.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 8.3</span><span>Vì sao <code>addUpstreamHandlers</code> truyền <code>serverHostname: nil</code> khi host là một địa chỉ IP?</span></summary>
+        <div class="sol"><p>Chuẩn SNI (RFC 6066) không cho phép gửi IP trong server_name, nên nhiều server và thư viện sẽ từ chối. Khi không có SNI, việc kiểm cert phải dựa vào SAN kiểu iPAddress. Code dùng <code>TLSInterceptor.isIPAddress</code>, tức <code>inet_pton</code> cho IPv4 và IPv6, để nhận ra trường hợp này.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l09" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 09 — BẬT SYSTEM PROXY CỦA MACOS</span><button class="done-btn" type="button" data-done="l09">○ ĐÃ HIỂU</button></div>
+      <h3>Bật proxy cho cả máy, và trả lại nguyên trạng</h3>
+      <p class="flag">Sau bài này: biết proxy_woman đổi cấu hình mạng bằng lệnh gì, lưu trạng thái cũ ở đâu, và chuyện gì xảy ra nếu app bị crash khi proxy đang bật.</p>
+      <div class="player" data-scene="l09"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>macOS cấu hình proxy riêng cho từng <b>network service</b> (Wi-Fi, Ethernet, …). proxy_woman lấy danh sách bằng <code>networksetup -listallnetworkservices</code>, bỏ qua các service đang bị tắt (dòng có dấu <code>*</code>).</li>
+        <li><code>enable()</code> đọc cấu hình hiện tại: web proxy, secure web proxy và bypass của từng service. Nếu chưa có file lưu, nó ghi trạng thái này vào <code>~/Library/Application Support/proxy_woman/previous-proxy.json</code>, sau khi bỏ các endpoint đang trỏ về chính nó.</li>
+        <li>Mọi lệnh <code>networksetup</code> được nối bằng <code>&amp;&amp;</code> và chạy một lần qua <code>osascript … with administrator privileges</code>. Người dùng chỉ phải nhập mật khẩu một lần.</li>
+        <li>Bypass mặc định: <code>*.local</code>, <code>169.254/16</code>, <code>localhost</code>, <code>127.0.0.1</code>.</li>
+        <li>Khi đang bật, app định kỳ gọi <code>checkOverride</code>. Nếu app khác (VPN, Proxyman) đã đổi system proxy, trạng thái thành <code>.overridden</code> và có nút “lấy lại”.</li>
+        <li><code>disable()</code> khôi phục trạng thái đã lưu. Proxy cũ nào không còn sống (thử nối TCP trong 300ms bằng <code>EndpointProbe</code>) sẽ bị tắt thay vì khôi phục. Xong thì xoá file.</li>
+        <li>Nếu app crash, file vẫn còn. Lần mở sau, <code>onLaunch</code> đọc nó ra làm <code>leftover</code> và cho người dùng khôi phục.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">NetworkSetup.swift · NetworkSetupCommands.enable</span>
+services.flatMap { service <span class="c-blu">in</span> [
+    command([<span class="c-grn">"-setwebproxy"</span>, service, host, String(port)]),
+    command([<span class="c-grn">"-setsecurewebproxy"</span>, service, host, String(port)]),
+    command([<span class="c-grn">"-setproxybypassdomains"</span>, service] + bypassArguments(bypass)),
+    command([<span class="c-grn">"-setwebproxystate"</span>, service, <span class="c-grn">"on"</span>]),
+    command([<span class="c-grn">"-setsecurewebproxystate"</span>, service, <span class="c-grn">"on"</span>]),
+] }.joined(separator: <span class="c-red">" &amp;&amp; "</span>)
+
+<span class="c-dim">SystemProxyModel.swift · enable()</span>
+<span class="c-blu">if</span> store.load() == <span class="c-blu">nil</span> {
+    <span class="c-blu">try</span> store.save(current.<span class="c-red">withoutEndpoints(pointingToHost: host, port: port)</span>)
+}
+<span class="c-blu">try await</span> controller.enable(host: host, port: port, bypass: bypass())</code></pre>
+      <p class="src">Sources/SystemProxy/NetworkSetup.swift · CommandRunner.swift · EndpointProbe.swift · Sources/Presentation/Model/SystemProxyModel.swift · <code>onLaunch</code>, <code>enable</code>, <code>disable</code>, <code>checkOverride</code>, <code>prepareForQuit</code></p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Bật proxy trong app, rồi chạy <code>networksetup -getwebproxy Wi-Fi</code>. Output phải có <code>Enabled: Yes</code>, <code>Server: 127.0.0.1</code>, <code>Port: 9091</code>. Tắt app rồi chạy lại lệnh: giá trị phải trở về như trước khi bật.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>System proxy chỉ là một <b>gợi ý</b>. App dùng URLSession và trình duyệt thì làm theo. curl, Python <code>requests</code> và nhiều tool CLI bỏ qua nó, trừ khi bạn đặt <code>-x</code> hoặc biến <code>https_proxy</code>. Proxyman bắt được cả nhóm này nhờ VPN / Packet Tunnel, còn proxy_woman thì chưa.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 9.1</span><span>Trước khi bật, Wi-Fi đang dùng proxy công ty <code>10.1.1.1:3128</code>. Sau khi bật rồi thoát proxy_woman, Wi-Fi ở trạng thái nào? Nếu proxy công ty đã chết thì sao?</span></summary>
+        <div class="sol"><p>Nếu <code>10.1.1.1:3128</code> vẫn sống, Wi-Fi được khôi phục về proxy công ty, đang bật. Nếu không nối được trong 300ms, <code>withoutDeadEndpoints</code> tắt endpoint đó, và app báo “Proxy cũ 10.1.1.1:3128 không còn chạy nên đã tắt system proxy.” Làm vậy để không trả về cho người dùng một cấu hình làm mất mạng.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 9.2</span><span>proxy_woman crash khi system proxy đang bật. Người dùng thấy gì ngay lúc đó, và lần mở app tiếp theo xảy ra gì?</span></summary>
+        <div class="sol"><p>Ngay lúc đó: system proxy vẫn trỏ về <code>127.0.0.1:9091</code> nhưng không còn ai nghe ở cổng đó, nên mọi app tôn trọng system proxy đều mất mạng. Lần mở sau: <code>onLaunch</code> đọc <code>previous-proxy.json</code> làm <code>leftover</code>. Proxy đã chạy lại và cấu hình vẫn trỏ về nó, nên trạng thái là <code>.on</code>. Người dùng có thể bấm khôi phục, và <code>restoreLeftover</code> sẽ gọi <code>disable()</code>.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 9.3</span><span>Vì sao phải lưu <code>current.withoutEndpoints(pointingToHost: host, port: port)</code>, thay vì lưu nguyên <code>current</code>?</span></summary>
+        <div class="sol"><p>Nếu lần trước app crash và cấu hình vẫn đang trỏ về chính proxy_woman, thì <code>current</code> chứa endpoint của nó. Lưu nguyên và khôi phục lại sẽ bật lại một proxy sắp không còn ai nghe, làm mất mạng ngay sau khi thoát. Bỏ endpoint của chính mình đi bảo đảm rằng “khôi phục” không bao giờ trỏ về proxy_woman.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l10" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 10 — REQUEST NÀY TỪ APP NÀO?</span><button class="done-btn" type="button" data-done="l10">○ ĐÃ HIỂU</button></div>
+      <h3>Từ số port tới tên app</h3>
+      <p class="flag">Sau bài này: biết cách lần từ một kết nối TCP ra process và bundle, và vì sao cách này chỉ dùng được với kết nối trên cùng máy.</p>
+      <div class="player" data-scene="l10"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>Một kết nối TCP có hai đầu. Proxy thấy kết nối đến từ <code>127.0.0.1:52344</code>. Vậy ở đầu kia có một process đang giữ một socket với <b>local port 52344</b> và <b>foreign port 9091</b>. Cần tìm ra process đó.</li>
+        <li>Chỉ tra được khi kết nối là loopback (<code>127.x</code>, <code>::1</code>), vì process phải chạy trên cùng máy.</li>
+        <li>Thứ tự tra: <b>port cache</b> (giữ 3s) → <b>16 pid gần nhất</b> → <b>quét mọi pid</b> bằng <code>proc_listallpids</code>.</li>
+        <li>Với mỗi pid: <code>proc_pidinfo(PROC_PIDLISTFDS)</code> liệt kê file descriptor, giữ lại socket, rồi <code>proc_pidfdinfo(PROC_PIDFDSOCKETINFO)</code> đọc ra cặp port TCP. Tìm được pid nào thì ghi <b>mọi</b> port của pid đó vào cache.</li>
+        <li><code>proc_pidpath</code> cho đường dẫn file chạy. Từ đó lấy <code>.app</code> <b>ngoài cùng</b> để đọc bundle id trong <code>Info.plist</code>, và <code>.app</code> <b>trong cùng</b> làm tên hiển thị.</li>
+        <li>Việc tra chạy trên <code>NIOThreadPool</code>. <code>HTTPProxyHandler</code> chỉ chờ tối đa <b>250ms</b>, quá hạn thì xử lý request mà không có tên app.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">ClientAppResolver.swift · clientPorts(of:connectedTo:)</span>
+<span class="c-blu">let</span> size = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, <span class="c-blu">nil</span>, 0)
+<span class="c-blu">for</span> fd <span class="c-blu">in</span> fds <span class="c-blu">where</span> fd.proc_fdtype == UInt32(PROX_FDTYPE_SOCKET) {
+    <span class="c-blu">var</span> info = socket_fdinfo()
+    proc_pidfdinfo(pid, fd.proc_fd, PROC_PIDFDSOCKETINFO, &amp;info, ...)
+    <span class="c-blu">guard</span> info.psi.soi_kind == SOCKINFO_TCP <span class="c-blu">else</span> { <span class="c-blu">continue</span> }
+    <span class="c-blu">let</span> local = UInt16(bigEndian: ... endpoints.insi_lport)
+    <span class="c-blu">let</span> foreign = UInt16(bigEndian: ... endpoints.insi_fport)
+    <span class="c-blu">if</span> foreign == proxyPort &amp;&amp; local != proxyPort { ports.append(local) }
+}</code></pre>
+      <p class="src">Sources/ProxyEngine/ClientAppResolver.swift · <code>findPid</code>, <code>clientPorts</code>, <code>bundleInfo</code> · HTTPProxyHandler.swift · <code>startClientLookup</code>, <code>clientLookupTimeout</code></p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Trong lúc curl đang chạy qua proxy, gõ <code>lsof -nP -iTCP:9191 -sTCP:ESTABLISHED</code>. Bạn sẽ thấy dòng của curl (local port bất kỳ → 9191) và dòng của pw-cli. Đây chính là việc <code>ClientAppResolver</code> làm, chỉ là gọi thẳng vào kernel. Log của <code>pw-cli</code> in ra <code>[curl 265]</code>.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Cả <code>pw-cli</code> và app đều bind <code>127.0.0.1</code>, nên iPhone hay máy khác trong LAN <b>không nối tới được</b>. Kể cả khi đổi sang bind <code>0.0.0.0</code>, cách tra này cũng không dùng được cho thiết bị khác, vì process nằm trên một máy khác.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 10.1</span><span>Chrome gửi request từ <code>/Applications/Google Chrome.app/Contents/Frameworks/…/Google Chrome Helper.app/Contents/MacOS/Google Chrome Helper</code>. App hiện tên gì, và bundle id là gì?</span></summary>
+        <div class="sol"><p>Tên lấy từ <code>.app</code> trong cùng: <b>Google Chrome Helper</b>. Bundle id lấy từ <code>Info.plist</code> của <code>.app</code> ngoài cùng (<code>Google Chrome.app</code>): <b>com.google.Chrome</b>. Nhờ vậy sidebar gom được các helper process về đúng app cha.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 10.2</span><span>Vì sao tìm được pid rồi, code lại ghi <b>mọi</b> port của pid đó vào cache, chứ không chỉ port đang tìm?</span></summary>
+        <div class="sol"><p>Trình duyệt mở rất nhiều kết nối gần như cùng lúc. Quét mọi pid tốn kém: hàng trăm process, mỗi process hàng chục fd, mỗi fd là một syscall. Ghi hết port của pid vừa tìm thấy giúp các kết nối tiếp theo trong vòng 3s trúng cache ngay, chỉ tốn một lần tra dictionary.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 10.3</span><span>Việc tra mất 400ms (máy đang bận). Request bị chậm đi bao lâu, và Flow có tên app không?</span></summary>
+        <div class="sol"><p>Request bị chậm đi tối đa <b>250ms</b>. <code>startClientLookup</code> đặt một task sau <code>clientLookupTimeout</code> để hoàn thành promise với <code>nil</code>. Request được xử lý tiếp, và Flow <b>không có</b> tên app. Kết quả tra về muộn bị bỏ qua, vì promise đã được hoàn thành rồi.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <script>
+  window.SCENES = window.SCENES || {}
+  SCENES.l07 = {
+    title: 'Pipeline thay ruột', h: 250,
+    nodes: [
+      { id: 'sock', x: 20, y: 40, w: 160, h: 62, label: 'Socket', sub: 'byte vào / ra' },
+      { id: 'eof', x: 192, y: 40, w: 160, h: 62, label: 'ClientEOFReader', sub: 'theo dõi EOF' },
+      { id: 'enc', x: 364, y: 40, w: 160, h: 62, label: 'ResponseEncoder', sub: 'chỉ outbound' },
+      { id: 'dec', x: 536, y: 40, w: 160, h: 62, label: 'RequestDecoder', sub: 'byte → head/body/end' },
+      { id: 'ppl', x: 708, y: 40, w: 160, h: 62, label: 'PipelineHandler', sub: '1 request / lúc' },
+      { id: 'perr', x: 708, y: 170, w: 160, h: 62, label: 'ProtocolError', sub: 'parse lỗi → 400' },
+      { id: 'agg', x: 536, y: 170, w: 160, h: 62, label: 'Aggregator', sub: 'gom ≤ 64 MB' },
+      { id: 'ph', x: 364, y: 170, w: 160, h: 62, label: 'HTTPProxyHandler', sub: '.forwardProxy' },
+      { id: 'glue', x: 192, y: 170, w: 160, h: 62, label: 'GlueHandler', sub: 'nếu là tunnel' },
+      { id: 'tls', x: 20, y: 170, w: 160, h: 62, label: 'NIOSSLServerHandler', sub: 'nếu MITM' }
+    ],
+    wires: [['sock', 'eof'], ['eof', 'enc'], ['enc', 'dec'], ['dec', 'ppl'], ['ppl', 'perr'], ['perr', 'agg'], ['agg', 'ph']],
+    frames: [
+      { t: 'Kết nối mới. <code>childChannelInitializer</code> lắp dãy handler HTTP (hình vẽ lược bớt validator). Channel gắn với một event loop suốt đời.', dim: ['glue', 'tls'], wires: { 'sock-eof': 'on', 'eof-enc': 'on', 'enc-dec': 'on', 'dec-ppl': 'on', 'ppl-perr': 'on', 'perr-agg': 'on', 'agg-ph': 'on' } },
+      { t: 'Byte tới, đi <b>inbound</b> từ đầu dãy. Encoder chỉ xử lý outbound nên byte đi xuyên qua nó.', hot: ['sock'], dim: ['glue', 'tls', 'enc'], msg: { from: 'sock', to: 'dec', text: 'CONNECT example.com:443 …' } },
+      { t: 'Decoder cắt byte thành <code>.head</code> và <code>.end</code>. Các handler sau kiểm thứ tự request và bắt lỗi parse.', hot: ['dec'], dim: ['glue', 'tls'], msg: { from: 'dec', to: 'ppl', text: '.head / .end' } },
+      { t: 'Aggregator ghép các phần thành một <code>NIOHTTPServerRequestFull</code> rồi giao cho <code>HTTPProxyHandler</code>.', hot: ['ph'], dim: ['glue', 'tls'], msg: { from: 'agg', to: 'ph', text: 'RequestFull' } },
+      { t: 'Handler trả <code>200 Connection Established</code>. Lệnh write đi <b>outbound</b> ngược lên, qua encoder thành byte rồi ra socket.', hot: ['enc'], dim: ['glue', 'tls'], msg: { from: 'ph', to: 'sock', text: 'write(.head 200)', kind: 'good' } },
+      { t: '<code>switchToRawBytes</code>: lắp <code>GlueHandler</code> trước, rồi gỡ EOFReader, encoder, pipeline handler, validator, error handler, aggregator và chính handler.', hot: ['glue'], dim: ['eof', 'enc', 'ppl', 'perr', 'agg', 'ph', 'tls'], wires: { 'sock-eof': '', 'eof-enc': '', 'enc-dec': '', 'dec-ppl': '', 'ppl-perr': '', 'perr-agg': '', 'agg-ph': '' }, subs: { ph: 'đã gỡ' } },
+      { t: 'Decoder bị gỡ <b>sau cùng</b>. Byte thừa mà nó đang giữ (ví dụ ClientHello gửi sớm) được chuyển cho handler mới nhờ <code>.forwardBytes</code>.', hot: ['dec', 'glue'], dim: ['eof', 'enc', 'ppl', 'perr', 'agg', 'ph', 'tls'], msg: { from: 'dec', to: 'glue', text: 'byte thừa → handler mới', kind: 'warn' } },
+      { t: 'Trường hợp MITM: thay vì glue, sau khi đọc SNI proxy lắp <code>NIOSSLServerHandler</code>, rồi lắp <b>lại</b> bộ handler HTTP với một <code>HTTPProxyHandler</code> mới. Cùng một channel: HTTP → raw → TLS + HTTP.', reset: true, hot: ['tls', 'ph'], dim: ['glue'], subs: { ph: '.intercepted (handler mới)' }, wires: { 'eof-enc': 'on', 'enc-dec': 'on', 'dec-ppl': 'on', 'ppl-perr': 'on', 'perr-agg': 'on', 'agg-ph': 'on' } }
+    ]
+  }
+  SCENES.l08 = {
+    title: 'Dùng lại kết nối và thử lại', h: 250,
+    nodes: [
+      { id: 'c', x: 20, y: 50, w: 190, h: 62, label: 'Client', sub: 'trong tunnel đã giải mã' },
+      { id: 'p', x: 320, y: 50, w: 240, h: 62, label: 'HTTPProxyHandler', sub: 'persistentUpstream: chưa có' },
+      { id: 's', x: 670, y: 50, w: 190, h: 62, label: 'Server', sub: 'api.example.com' },
+      { id: 'r', x: 320, y: 170, w: 240, h: 62, label: 'UpstreamResponseHandler', sub: 'promise · terminalError' }
+    ],
+    wires: [['c', 'p'], ['p', 's'], ['p', 'r']],
+    frames: [
+      { t: 'Request đầu tiên trong tunnel. <code>obtainUpstream</code> chưa có kết nối để dùng lại, nên mở mới.', hot: ['p'], wires: { 'c-p': 'tls' }, msg: { from: 'c', to: 'p', text: 'GET /a' } },
+      { t: 'Kết nối mới, timeout 10s: TCP rồi TLS, với SNI thật.', wires: { 'p-s': 'tls', 'p-r': 'on' }, msg: { from: 'p', to: 's', text: 'connect + TLS (≤ 10s)' } },
+      { t: 'Gửi request. <code>UpstreamResponseHandler.expect(promise)</code> giữ chỗ chờ response.', msg: { from: 'p', to: 's', text: 'GET /a' }, subs: { r: 'đang chờ 1 promise' } },
+      { t: 'Server trả response kèm keep-alive. Proxy giữ kết nối này làm <code>persistentUpstream</code>.', ok: ['r'], subs: { p: 'persistentUpstream: kết nối #1', r: 'isReusable = true' }, msg: { from: 's', to: 'p', text: '200 OK · keep-alive' } },
+      { t: 'Request thứ hai <b>dùng lại</b> kết nối #1: không tốn thêm bắt tay TCP hay TLS.', msg: { from: 'p', to: 's', text: 'GET /b (dùng lại #1)', kind: 'good' } },
+      { t: 'Race: proxy vừa chọn dùng lại #1 cho <code>GET /c</code> thì server đóng kết nối vì đã ngồi yên quá lâu. Request nhận <code>ClosedBeforeResponse</code>.', hot: ['r'], wires: { 'p-s': 'cut' }, subs: { r: 'ClosedBeforeResponse' }, msg: { from: 's', to: 'p', text: 'FIN', kind: 'rust' } },
+      { t: 'Đây là lần đầu, kết nối là kết nối dùng lại, và GET là idempotent. Proxy <b>thử lại 1 lần</b> trên kết nối mới. Stage upstream ghi chú “thử lại 1 lần”.', ok: ['p'], wires: { 'p-s': 'tls' }, subs: { p: 'persistentUpstream: kết nối #2' }, msg: { from: 'p', to: 's', text: 'GET /c (kết nối #2)', kind: 'good' } },
+      { t: 'Cùng race đó với <code>POST /pay</code>: <b>không thử lại</b>, vì server có thể đã trừ tiền. Client nhận <code>502</code>.', hot: ['c'], msg: { from: 'p', to: 'c', text: '502 Bad Gateway', kind: 'rust' } },
+      { t: 'Server im lặng hơn 30s: <code>IdleStateHandler</code> bắn read-idle, lỗi <code>ReadTimeout</code>, client nhận <code>504</code>.', hot: ['r'], subs: { r: 'ReadTimeout' }, msg: { from: 'p', to: 'c', text: '504 Gateway Timeout', kind: 'rust' } }
+    ]
+  }
+  SCENES.l09 = {
+    title: 'Vòng đời system proxy', h: 250,
+    nodes: [
+      { id: 'off', x: 20, y: 40, w: 170, h: 62, label: 'Tắt', sub: 'status .off' },
+      { id: 'work', x: 220, y: 40, w: 170, h: 62, label: 'Đang đổi', sub: 'status .working' },
+      { id: 'on', x: 420, y: 40, w: 170, h: 62, label: 'Bật', sub: '.on · poll override' },
+      { id: 'ov', x: 620, y: 40, w: 240, h: 62, label: 'Bị app khác chiếm', sub: '.overridden(…)' },
+      { id: 'file', x: 20, y: 170, w: 260, h: 62, label: 'previous-proxy.json', sub: 'trạng thái trước khi bật' },
+      { id: 'net', x: 310, y: 170, w: 260, h: 62, label: 'networksetup', sub: 'osascript · quyền admin' },
+      { id: 'crash', x: 600, y: 170, w: 260, h: 62, label: 'Crash', sub: 'file còn nằm lại' }
+    ],
+    wires: [['off', 'work'], ['work', 'on'], ['on', 'ov'], ['work', 'file'], ['work', 'net']],
+    frames: [
+      { t: 'Bấm bật. App đọc cấu hình proxy hiện tại của từng network service đang hoạt động.', hot: ['work'], wires: { 'off-work': 'on' }, msg: { from: 'off', to: 'work', text: 'enable()' } },
+      { t: 'Nếu chưa có file, app lưu trạng thái cũ (đã bỏ endpoint trỏ về chính mình) vào <code>previous-proxy.json</code>.', hot: ['file'], wires: { 'work-file': 'on' }, msg: { from: 'work', to: 'file', text: 'save(current)' } },
+      { t: 'Mọi lệnh được nối bằng <code>&amp;&amp;</code> và chạy một lần với quyền admin, nên chỉ hỏi mật khẩu một lần.', hot: ['net'], wires: { 'work-net': 'on' }, msg: { from: 'work', to: 'net', text: 'do shell script … with admin' }, note: "networksetup -setwebproxy Wi-Fi 127.0.0.1 9091 &&\nnetworksetup -setsecurewebproxy Wi-Fi 127.0.0.1 9091 &&\nnetworksetup -setproxybypassdomains Wi-Fi '*.local' 169.254/16 localhost 127.0.0.1 &&\nnetworksetup -setwebproxystate Wi-Fi on &&\nnetworksetup -setsecurewebproxystate Wi-Fi on" },
+      { t: 'Xong: trạng thái <code>.on</code>, và app bắt đầu định kỳ kiểm <code>checkOverride</code>.', ok: ['on'], wires: { 'work-on': 'on' }, msg: { from: 'work', to: 'on', text: '.on', kind: 'good' } },
+      { t: 'Một VPN hay Proxyman đổi system proxy. Lần kiểm tiếp theo thấy cấu hình không còn trỏ về mình: <code>.overridden</code>, kèm nút “lấy lại” (bật lại).', hot: ['ov'], wires: { 'on-ov': 'on' }, msg: { from: 'on', to: 'ov', text: 'checkOverride()', kind: 'rust' } },
+      { t: 'Tắt hoặc thoát app: <code>disable()</code> đọc file, tắt endpoint đã chết (thử nối TCP 300ms), khôi phục trạng thái, rồi xoá file.', reset: true, hot: ['work'], wires: { 'work-file': 'on', 'off-work': 'on' }, msg: [{ from: 'file', to: 'work', text: 'load()' }, { from: 'work', to: 'off', text: 'restore → .off', kind: 'good' }] },
+      { t: 'Crash khi đang bật: không ai nghe ở <code>127.0.0.1:9091</code>, các app tôn trọng system proxy mất mạng, và file trạng thái vẫn còn đó.', reset: true, hot: ['crash'], dim: ['on', 'work'], wires: { 'work-file': 'cut' } },
+      { t: 'Mở lại app: <code>onLaunch</code> đọc file làm <code>leftover</code>. Proxy đã chạy lại và cấu hình vẫn trỏ về nó, nên trạng thái là <code>.on</code>. App cho người dùng khôi phục ngay.', reset: true, hot: ['file'], ok: ['on'], wires: { 'work-file': 'on' }, msg: { from: 'file', to: 'work', text: 'leftover → restoreLeftover()' } }
+    ]
+  }
+  SCENES.l10 = {
+    title: 'Tìm app sở hữu kết nối', h: 250,
+    nodes: [
+      { id: 'px', x: 20, y: 40, w: 200, h: 62, label: 'proxy_woman', sub: 'peer 127.0.0.1:52344' },
+      { id: 'cache', x: 250, y: 40, w: 180, h: 62, label: 'Port cache', sub: 'TTL 3s' },
+      { id: 'recent', x: 460, y: 40, w: 180, h: 62, label: 'Pid gần đây', sub: '16 pid' },
+      { id: 'all', x: 670, y: 40, w: 190, h: 62, label: 'proc_listallpids', sub: 'quét mọi process' },
+      { id: 'app', x: 20, y: 170, w: 240, h: 62, label: 'ClientApp', sub: 'name · bundleId · pid' },
+      { id: 'path', x: 290, y: 170, w: 250, h: 62, label: 'proc_pidpath', sub: '→ .app → Info.plist' },
+      { id: 'fd', x: 570, y: 170, w: 290, h: 62, label: 'proc_pidfdinfo', sub: 'socket TCP của từng pid' }
+    ],
+    wires: [['px', 'cache'], ['cache', 'recent'], ['recent', 'all'], ['all', 'fd'], ['fd', 'path'], ['path', 'app']],
+    frames: [
+      { t: 'Kết nối đến từ <code>127.0.0.1:52344</code> tới cổng <code>9091</code>. Đây là loopback nên tra được. Việc tra chạy trên <code>NIOThreadPool</code>.', hot: ['px'] },
+      { t: 'Tra port cache với khoá <code>(52344, 9091)</code>: không có.', hot: ['cache'], wires: { 'px-cache': 'on' }, subs: { cache: 'miss' }, msg: { from: 'px', to: 'cache', text: '(52344, 9091)?' } },
+      { t: 'Thử 16 pid gần đây nhất trước, vì app vừa gửi request thì thường sẽ gửi tiếp: không có.', hot: ['recent'], wires: { 'cache-recent': 'on' }, subs: { recent: 'miss' }, msg: { from: 'cache', to: 'recent', text: 'thử pid gần đây' } },
+      { t: 'Đành quét mọi process. Đây là bước tốn kém nhất.', hot: ['all'], wires: { 'recent-all': 'on' }, msg: { from: 'recent', to: 'all', text: 'mọi pid' } },
+      { t: 'Với từng pid: liệt kê fd, giữ lại socket TCP, đọc cặp port. Pid <code>4242</code> có socket với local port 52344 và foreign port 9091.', hot: ['fd'], wires: { 'all-fd': 'on' }, subs: { fd: 'pid 4242 khớp ✓' }, msg: { from: 'all', to: 'fd', text: 'PROC_PIDLISTFDS' }, note: 'pid 4242  fd 37  TCP  local 52344 → foreign 9091   ✓\npid 4242  fd 41  TCP  local 52351 → foreign 9091   (ghi luôn vào cache)\npid 4242  fd 12  TCP  local 52010 → foreign 443' },
+      { t: 'Ghi <b>mọi</b> port của pid 4242 vào cache trong 3s, và đưa pid lên đầu danh sách gần đây. Kết nối tiếp theo của app này sẽ trúng cache ngay.', ok: ['cache', 'recent'], subs: { cache: '52344, 52351 → 4242', recent: '4242 đứng đầu' } },
+      { t: '<code>proc_pidpath</code> cho đường dẫn file chạy. Bundle id lấy từ <code>.app</code> ngoài cùng, tên lấy từ <code>.app</code> trong cùng.', hot: ['path'], wires: { 'fd-path': 'on' }, msg: { from: 'fd', to: 'path', text: 'pid 4242' }, note: '/Applications/Slack.app/Contents/Frameworks/Slack Helper.app/Contents/MacOS/Slack Helper\n  .app ngoài cùng → Slack.app → Info.plist → com.tinyspeck.slackmacgap\n  .app trong cùng → "Slack Helper"' },
+      { t: 'Kết quả là <code>ClientApp</code>. <code>HTTPProxyHandler</code> chỉ chờ tối đa 250ms; về muộn hơn thì request đi tiếp mà không có tên app.', ok: ['app'], wires: { 'path-app': 'on' }, msg: { from: 'path', to: 'app', text: 'Slack Helper · 4242', kind: 'good' } }
     ]
   }
   </script>

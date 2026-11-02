@@ -10,15 +10,14 @@ public enum FlowClipboard {
     }
 
     public static func curlText(_ records: [FlowRecord]) -> (text: String, warning: String?) {
-        let commands = records.filter { !$0.isConnect }.map { CurlBuilder.make($0.flow) }
+        let commands = records.filter { !$0.isConnect }.map { CurlBuilder.make($0.fullFlow) }
         let warning = commands.compactMap(\.warning).first ?? (records.contains { $0.isConnect } ? "Bỏ qua dòng CONNECT vì không có request HTTP để chạy lại." : nil)
         return (commands.map(\.command).joined(separator: "\n\n"), warning)
     }
 
     public static func responseBodyText(_ record: FlowRecord) -> (text: String, warning: String?) {
-        let flow = record.flow
-        let headers = flow.response?.headers ?? []
-        let data = (try? BodyDecoder.decode(flow.responseBody, headers: headers)) ?? flow.responseBody
+        let headers = record.flow.response?.headers ?? []
+        let data = (try? BodyDecoder.decode(record.responseBody, headers: headers)) ?? record.responseBody
         if data.isEmpty { return ("", "Response không có body.") }
         if !data.contains(0), let text = String(data: data, encoding: .utf8) { return (text, nil) }
         return (data.base64EncodedString(), "Body nhị phân nên đã copy dạng base64.")
@@ -40,7 +39,7 @@ public enum FlowClipboard {
             put(result.text)
             if let warning = result.warning { model.flash(warning) }
         case .code(let language):
-            let snippets = records.filter { !$0.isConnect }.map { CodeSnippetBuilder.make(language, flow: $0.flow) }
+            let snippets = records.filter { !$0.isConnect }.map { CodeSnippetBuilder.make(language, flow: $0.fullFlow) }
             guard !snippets.isEmpty else {
                 model.flash("Dòng CONNECT không có request HTTP để chuyển thành code.")
                 return

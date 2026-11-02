@@ -137,12 +137,12 @@ public struct FlowComparison: Sendable {
     }
 
     public func bodyBytes(_ side: DiffSide) -> Int {
-        side == .request ? left.flow.requestBody.count + right.flow.requestBody.count : left.flow.responseBody.count + right.flow.responseBody.count
+        side == .request ? left.requestBody.count + right.requestBody.count : left.responseBody.count + right.responseBody.count
     }
 
     public func body(_ side: DiffSide) -> [DiffRow] {
-        let a = Self.bodyLines(left.flow, side)
-        let b = Self.bodyLines(right.flow, side)
+        let a = Self.bodyLines(left.fullFlow, side)
+        let b = Self.bodyLines(right.fullFlow, side)
         return LineDiff.rows(Array(a.prefix(LineDiff.maxLines)), Array(b.prefix(LineDiff.maxLines)))
     }
 

@@ -81,7 +81,7 @@ public struct ScriptDryRunReport: Equatable, Sendable {
 extension WorkspaceModel {
     public var scriptDryRunTarget: ScriptDryRunTarget? {
         guard let record = selectedRecord, !record.isConnect else { return nil }
-        return ScriptDryRunTarget(label: "#" + String(record.number) + " " + record.flow.request.method.uppercased() + " " + record.displayURL, flow: record.flow)
+        return ScriptDryRunTarget(label: "#" + String(record.number) + " " + record.flow.request.method.uppercased() + " " + record.displayURL, flow: record.fullFlow)
     }
 
     public func runScript(_ rule: ScriptRule, on flow: Flow) async -> ScriptDryRunResult {

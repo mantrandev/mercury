@@ -210,6 +210,26 @@ struct PerfTests {
         _ = headers
         report("render JSON tree", bodyTimes)
         report("open body tab total", zip(decodeTimes, bodyTimes).map { $0 + $1 })
+        let mappedURL = FileManager.default.temporaryDirectory.appending(path: "pw-mapped-\(UUID().uuidString).json")
+        try? bigJSON.write(to: mappedURL)
+        var mappedTimes: [Double] = []
+        for _ in 0..<10 {
+            mappedTimes.append(clock.measure {
+                guard let mapped = try? Data(contentsOf: mappedURL, options: .alwaysMapped) else { return }
+                let decoded = DecodedBody.make(data: mapped, headers: [HTTPHeader(name: "Content-Type", value: "application/json")])
+                guard case .tree(let root)? = decoded.preferredStructure else { return }
+                let host = NSHostingView(rootView: JSONTreeView(root: root).frame(width: 700, height: 500))
+                let bodyWindow = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 700, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+                bodyWindow.isReleasedWhenClosed = false
+                bodyWindow.contentView = host
+                bodyWindow.orderFrontRegardless()
+                host.layoutSubtreeIfNeeded()
+                bodyWindow.displayIfNeeded()
+                bodyWindow.close()
+            }.milliseconds)
+        }
+        try? FileManager.default.removeItem(at: mappedURL)
+        report("open spooled (mmap) 1 MB body", mappedTimes)
         #expect(model.totalCount == 10_000)
         window.close()
     }
@@ -236,11 +256,16 @@ struct PerfTests {
     }
 
     @Test(.enabled(if: enabled))
-    func memoryStaysWithinBudgetWithLargeBodies() {
+    func memoryStaysWithinBudgetWithLargeBodies() async {
         let model = WorkspaceModel()
+        let root = FileManager.default.temporaryDirectory.appending(path: "pw-spool-perf-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let spool = BodySpool.session(root: root)
+        model.spool = spool
         let before = Self.footprint()
         let template = Array(Self.bigJSON(bytes: 100 * 1024))
         var peak = before
+        let clock = ContinuousClock()
+        var batchTimes: [Double] = []
         for batchIndex in 0..<100 {
             let events: [FlowEvent] = (0..<100).map { offset in
                 var bytes = template
@@ -249,16 +274,24 @@ struct PerfTests {
                 bytes.replaceSubrange(20..<28, with: stamp)
                 return .completed(makeFlow(url: "https://api.acme.dev/v1/items/\(n)", responseHeaders: [HTTPHeader(name: "Content-Type", value: "application/json")], responseBody: Data(bytes), reason: .decrypted))
             }
-            model.ingest(events)
+            batchTimes.append(clock.measure { model.ingest(events) }.milliseconds)
+            for _ in 0..<5 { await Task.yield() }
+            if batchIndex % 5 == 4 {
+                await spool.flush()
+                for _ in 0..<20 { await Task.yield() }
+                batchTimes.append(clock.measure { model.applySpoolResults() }.milliseconds)
+            }
             if batchIndex % 10 == 9 { peak = max(peak, Self.footprint()) }
         }
-        let beforeRelief = Self.footprint()
+        await spool.flush()
+        for _ in 0..<20 { await Task.yield() }
+        model.applySpoolResults()
+        report("ingest with spool (main thread)", batchTimes)
         let released = malloc_zone_pressure_relief(nil, 0)
         let after = Self.footprint()
         print("PERF memory released=\(released / 1048576)MB")
         let mb = { (value: Int) in Double(value) / 1024 / 1024 }
-        print(String(format: "PERF memory beforeRelief=%.1fMB", mb(beforeRelief)))
-        print(String(format: "PERF memory flows=%d evicted=%d storeBytes=%.1fMB footprintBefore=%.1fMB after=%.1fMB peak=%.1fMB growth=%.1fMB", model.store.count, model.store.evictedCount, mb(model.store.totalBytes), mb(before), mb(after), mb(peak), mb(after - before)))
+        print(String(format: "PERF memory flows=%d evicted=%d storeBytes=%.1fMB spool=%.1fMB footprintBefore=%.1fMB after=%.1fMB peak=%.1fMB growth=%.1fMB", model.store.count, model.store.evictedCount, mb(model.store.totalBytes), mb(model.store.spoolBytes), mb(before), mb(after), mb(peak), mb(after - before)))
         if ProcessInfo.processInfo.environment["PW_VMMAP"] != nil {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/vmmap")
@@ -272,7 +305,13 @@ struct PerfTests {
             print("VMMAP\n" + output)
         }
         #expect(model.store.totalBytes <= FlowStore.defaultMaxBytes)
-        #expect(after - before < 900 * 1024 * 1024)
+        #expect(model.store.count == 10_000)
+        #expect(after < 640 * 1024 * 1024)
+        let spooled = model.store.records.filter(\.isSpooled).count
+        print("PERF memory spooledRecords=\(spooled)")
+        spool.removeAll()
+        await spool.flush()
+        try? FileManager.default.removeItem(at: root)
     }
 }
 

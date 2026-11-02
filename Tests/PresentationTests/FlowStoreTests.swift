@@ -94,25 +94,6 @@ struct FlowStoreTests {
         #expect(text.estimatedBytes >= text.flow.responseBody.count + text.bodyText.utf8.count)
     }
 
-    @MainActor @Test func footprintOverLimitTrimsButKeepsHalfTheBudget() {
-        let model = WorkspaceModel()
-        let perFlow = FlowRecord(number: 1, flow: makeFlow(responseBody: Data(repeating: 65, count: 10_000)), isCompleted: true).estimatedBytes
-        model.store = FlowStore(maxFlows: 1000, maxBytes: perFlow * 100)
-        model.memoryRelief = {}
-        model.footprintHeadroom = 0
-        model.processFootprint = { 0 }
-        model.ingest((0..<90).map { _ in .completed(makeFlow(responseBody: Data(repeating: 65, count: 10_000))) })
-        #expect(model.store.count == 90)
-        model.processFootprint = { perFlow * 110 }
-        model.ingest([.completed(makeFlow(responseBody: Data(repeating: 65, count: 10_000)))])
-        #expect(model.store.count == 81)
-        model.processFootprint = { perFlow * 10_000 }
-        model.ingest([.completed(makeFlow(responseBody: Data(repeating: 65, count: 10_000)))])
-        #expect(model.store.totalBytes >= model.store.maxBytes / 2)
-        #expect(model.store.count == 50)
-        #expect(model.visible.count == model.store.count)
-    }
-
     @MainActor @Test func heavyEvictionTriggersMemoryRelief() {
         let model = WorkspaceModel()
         model.store = FlowStore(maxFlows: 100, maxBytes: 100 * 1024 * 1024)

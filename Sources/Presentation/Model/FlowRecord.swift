@@ -99,6 +99,59 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
     public private(set) var isRemoteNotAllowed = false
     public private(set) var isScriptError = false
     public private(set) var estimatedBytes: Int
+    public private(set) var spooledRequestBody: Data?
+    public private(set) var spooledResponseBody: Data?
+    public private(set) var spooledBytes = 0
+
+    public var isSpooled: Bool { spooledBytes > 0 }
+    public var requestBody: Data { spooledRequestBody ?? flow.requestBody }
+    public var responseBody: Data { spooledResponseBody ?? flow.responseBody }
+
+    public var fullFlow: Flow {
+        guard spooledRequestBody != nil || spooledResponseBody != nil else { return flow }
+        return Self.rebuilt(flow, request: requestBody, response: responseBody, webSocket: flow.webSocketMessages)
+    }
+
+    static func rebuilt(_ flow: Flow, request: Data, response: Data, webSocket: [WebSocketMessage]) -> Flow {
+        Flow(
+            id: flow.id,
+            connectionID: flow.connectionID,
+            request: flow.request,
+            response: flow.response,
+            startedAt: flow.startedAt,
+            duration: flow.duration,
+            requestBodyBytes: flow.requestBodyBytes,
+            responseBodyBytes: flow.responseBodyBytes,
+            requestBody: request,
+            responseBody: response,
+            bodyTruncated: flow.bodyTruncated,
+            stages: flow.stages,
+            reason: flow.reason,
+            failure: flow.failure,
+            failureCode: flow.failureCode,
+            client: flow.client,
+            appliedRules: flow.appliedRules,
+            webSocketMessages: webSocket,
+            scriptLogs: flow.scriptLogs
+        )
+    }
+
+    mutating func attachSpool(_ result: SpoolResult) {
+        var messages = flow.webSocketMessages
+        for index in messages.indices {
+            if let mapped = result.webSocket[messages[index].id] { messages[index].payload = mapped }
+        }
+        spooledRequestBody = result.request ?? spooledRequestBody
+        spooledResponseBody = result.response ?? spooledResponseBody
+        flow = Self.rebuilt(
+            flow,
+            request: spooledRequestBody == nil ? flow.requestBody : Data(),
+            response: spooledResponseBody == nil ? flow.responseBody : Data(),
+            webSocket: messages
+        )
+        spooledBytes += result.bytes
+        estimatedBytes = Self.estimate(flow: flow, record: self)
+    }
 
     public init(number: Int, flow: Flow, isCompleted: Bool) {
         self.id = flow.id
@@ -128,6 +181,9 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
 
     mutating func update(flow: Flow, completed: Bool) {
         self.flow = flow
+        spooledRequestBody = nil
+        spooledResponseBody = nil
+        spooledBytes = 0
         self.isCompleted = isCompleted || completed
         revision += 1
         refresh()
@@ -192,6 +248,7 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
     }
 
     public static let recordOverhead = 1024
+    public static let spoolWeight = 64
 
     static func allocated(_ bytes: Int) -> Int {
         bytes == 0 ? 0 : malloc_good_size(bytes)
@@ -199,11 +256,11 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
 
     static func estimate(flow: Flow, record: FlowRecord) -> Int {
         func headers(_ list: [HTTPHeader]) -> Int { list.reduce(0) { $0 + $1.name.utf8.count + $1.value.utf8.count + 64 } }
-        let bodies = allocated(flow.requestBody.count) + allocated(flow.responseBody.count)
+        let bodies = allocated(flow.requestBody.count) + allocated(flow.responseBody.count) + record.spooledBytes / spoolWeight
         let strings = allocated(record.bodyText.utf8.count) + record.searchText.utf8.count + record.displayURL.utf8.count * 2 + record.headerLines.reduce(0) { $0 + $1.utf8.count + 32 }
         let heads = headers(flow.request.headers) + headers(flow.response?.headers ?? []) + (flow.request.rawURL?.utf8.count ?? 0) + flow.request.url.absoluteString.utf8.count
         let stages = flow.stages.reduce(0) { $0 + ($1.detail?.utf8.count ?? 0) + 96 }
-        let extras = flow.scriptLogs.reduce(0) { $0 + $1.utf8.count + 32 } + flow.webSocketMessages.reduce(0) { $0 + $1.payload.count + 96 } + flow.appliedRules.count * 256 + (flow.failure?.utf8.count ?? 0)
+        let extras = flow.scriptLogs.reduce(0) { $0 + $1.utf8.count + 32 } + flow.webSocketMessages.reduce(0) { $0 + ($1.payload.count > BodySpool.threshold && record.isSpooled ? 0 : $1.payload.count) + 96 } + flow.appliedRules.count * 256 + (flow.failure?.utf8.count ?? 0)
         return bodies + strings + heads + stages + extras + recordOverhead
     }
 

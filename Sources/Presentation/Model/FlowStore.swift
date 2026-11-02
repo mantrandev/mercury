@@ -18,12 +18,16 @@ public struct FlowStore: Sendable {
     public private(set) var evictedCount = 0
     public private(set) var lastEvictedBytes = 0
     public private(set) var lastEvictedCount = 0
+    public let maxSpoolBytes: Int
+    public private(set) var spoolBytes = 0
+    private var releasedSpools: [UUID] = []
     private var numbers: [UUID: Int] = [:]
     private var nextNumber = 1
 
-    public init(maxFlows: Int = defaultMaxFlows, maxBytes: Int = defaultMaxBytes) {
+    public init(maxFlows: Int = defaultMaxFlows, maxBytes: Int = defaultMaxBytes, maxSpoolBytes: Int = BodySpool.defaultMaxDiskBytes) {
         self.maxFlows = maxFlows
         self.maxBytes = maxBytes
+        self.maxSpoolBytes = maxSpoolBytes
     }
 
     public var count: Int { records.count }
@@ -60,6 +64,10 @@ public struct FlowStore: Sendable {
         if let index = index(of: flow.id) {
             if records[index].isCompleted && !completed { return .ignored }
             totalBytes -= records[index].estimatedBytes
+            if records[index].isSpooled {
+                spoolBytes -= records[index].spooledBytes
+                releasedSpools.append(flow.id)
+            }
             records[index].update(flow: flow, completed: completed)
             totalBytes += records[index].estimatedBytes
             return .updated(flow.id)
@@ -89,6 +97,8 @@ public struct FlowStore: Sendable {
         records.removeAll()
         numbers.removeAll()
         totalBytes = 0
+        spoolBytes = 0
+        releasedSpools.removeAll()
         evictedCount = 0
     }
 
@@ -99,31 +109,29 @@ public struct FlowStore: Sendable {
     }
 
     @discardableResult
-    public mutating func trim(freeing target: Int) -> Int {
-        guard target > 0 else { return 0 }
-        var dropCount = 0
-        var freed = 0
-        while dropCount < records.count - 1 && freed < target {
-            freed += records[dropCount].estimatedBytes
-            dropCount += 1
-        }
-        guard dropCount > 0 else { return 0 }
-        for record in records.prefix(dropCount) {
-            numbers[record.id] = nil
-        }
-        records.removeFirst(dropCount)
-        totalBytes -= freed
-        evictedCount += dropCount
-        lastEvictedCount = dropCount
-        lastEvictedBytes = freed
-        return dropCount
+    public mutating func attachSpool(_ result: SpoolResult) -> Bool {
+        guard let index = index(of: result.id), records[index].revision == result.revision, !records[index].isSpooled else { return false }
+        totalBytes -= records[index].estimatedBytes
+        records[index].attachSpool(result)
+        totalBytes += records[index].estimatedBytes
+        spoolBytes += result.bytes
+        evictIfNeeded()
+        return contains(result.id)
+    }
+
+    public mutating func takeReleasedSpools() -> [UUID] {
+        defer { releasedSpools.removeAll() }
+        return releasedSpools
     }
 
     private mutating func evictIfNeeded() {
         var dropCount = 0
         var bytes = totalBytes
-        while dropCount < records.count && (records.count - dropCount > maxFlows || bytes > maxBytes) {
+        var spool = spoolBytes
+        while dropCount < records.count && (records.count - dropCount > maxFlows || bytes > maxBytes || spool > maxSpoolBytes) {
             bytes -= records[dropCount].estimatedBytes
+            spool -= records[dropCount].spooledBytes
+            if records[dropCount].isSpooled { releasedSpools.append(records[dropCount].id) }
             dropCount += 1
         }
         lastEvictedCount = dropCount
@@ -134,6 +142,7 @@ public struct FlowStore: Sendable {
         }
         records.removeFirst(dropCount)
         totalBytes = bytes
+        spoolBytes = spool
         evictedCount += dropCount
     }
 }

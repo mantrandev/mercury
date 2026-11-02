@@ -103,8 +103,9 @@ public final class WorkspaceModel {
     @ObservationIgnored var remoteTask: Task<Void, Never>?
     @ObservationIgnored var evictedSinceRelief = (count: 0, bytes: 0)
     @ObservationIgnored public var memoryRelief: @Sendable () -> Void = { _ = malloc_zone_pressure_relief(nil, 0) }
-    @ObservationIgnored public var processFootprint: @Sendable () -> Int = { WorkspaceModel.currentFootprint() }
-    @ObservationIgnored public var footprintHeadroom = 96 * 1024 * 1024
+    @ObservationIgnored public var spool: BodySpool?
+    @ObservationIgnored var pendingSpoolResults: [SpoolResult] = []
+    @ObservationIgnored var spoolFlush: Task<Void, Never>?
     public internal(set) var currentNetwork = NetworkSettings()
     @ObservationIgnored var composeTargets: [ComposeTarget] = []
     @ObservationIgnored public var onSavedFiltersChanged: (([SavedFilter]) -> Void)?
@@ -392,19 +393,10 @@ public final class WorkspaceModel {
 
     public func ingest(_ events: [FlowEvent]) {
         guard !events.isEmpty else { return }
-        var changes = store.apply(batch: events, allowInsert: isRecording)
+        let changes = store.apply(batch: events, allowInsert: isRecording)
         if store.lastEvictedCount > 0 { noteEviction() }
-        if store.totalBytes > store.maxBytes / 10 * 8 {
-            let excess = processFootprint() - store.maxBytes - footprintHeadroom
-            if store.trim(freeing: min(excess, store.totalBytes - store.maxBytes / 2)) > 0 {
-                changes = changes.map { change in
-                    if case .inserted(let id) = change, !store.contains(id) { return .ignored }
-                    if case .updated(let id) = change, !store.contains(id) { return .ignored }
-                    return change
-                }
-                noteEviction()
-            }
-        }
+        releaseSpools()
+        if spool != nil { spoolCompleted(changes) }
         var newMatching = 0
         for (event, change) in zip(events, changes) {
             switch change {
@@ -432,13 +424,6 @@ public final class WorkspaceModel {
 
     static let reliefBytes = 50 * 1024 * 1024
 
-    nonisolated public static func currentFootprint() -> Int {
-        var usage = rusage_info_v4()
-        let result = withUnsafeMutablePointer(to: &usage) { pointer in
-            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0) }
-        }
-        return result == 0 ? Int(usage.ri_phys_footprint) : 0
-    }
 
     func noteEviction() {
         evictedSinceRelief.count += store.lastEvictedCount
@@ -529,6 +514,7 @@ public final class WorkspaceModel {
     }
 
     public func clearSession() {
+        spool?.removeAll()
         liveMessages = [:]
         store.removeAll()
         selection = nil
@@ -550,6 +536,23 @@ public final class WorkspaceModel {
             if kept != selectedIDs { selectedIDs = kept }
         }
         scheduleSidebarRefresh()
+    }
+
+    func replaceVisible(_ ids: [UUID]) {
+        guard filter.isActive else {
+            visible = store.records
+            return
+        }
+        var next = visible
+        for id in ids {
+            guard let record = store.record(id: id) else { continue }
+            let index = Self.insertionIndex(of: record.number, in: next)
+            if index < next.count && next[index].id == id { next[index] = record }
+        }
+        let firstNumber = store.records.first?.number ?? Int.max
+        let dropped = next.prefix { $0.number < firstNumber }.count
+        if dropped > 0 { next.removeFirst(dropped) }
+        visible = next
     }
 
     public func isVisible(_ id: FlowRecord.ID) -> Bool {

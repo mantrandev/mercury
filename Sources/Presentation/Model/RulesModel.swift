@@ -186,7 +186,7 @@ public final class RulesModel {
 
     @discardableResult
     public func mapLocal(from record: FlowRecord) throws -> Rule {
-        let flow = record.flow
+        let flow = record.fullFlow
         let headers = flow.response?.headers ?? []
         let body = (try? BodyDecoder.decode(flow.responseBody, headers: headers)) ?? flow.responseBody
         try FileManager.default.createDirectory(at: mapLocalDirectory, withIntermediateDirectories: true)

@@ -298,7 +298,7 @@ struct MessagePane: View {
                 }
             case .body:
                 BodyView(
-                    data: side == .request ? record.flow.requestBody : record.flow.responseBody,
+                    data: side == .request ? record.requestBody : record.responseBody,
                     totalBytes: side == .request ? record.flow.requestBodyBytes : record.flow.responseBodyBytes,
                     headers: headers ?? [],
                     truncated: record.flow.bodyTruncated
@@ -306,7 +306,7 @@ struct MessagePane: View {
                 .id("\(record.id)-\(side.rawValue)")
             case .raw:
                 ScrollView([.vertical, .horizontal]) {
-                    Text((side == .request ? MessageParsing.rawRequest(record.flow) : MessageParsing.rawResponse(record.flow)) ?? "")
+                    Text((side == .request ? MessageParsing.rawRequest(record.fullFlow) : MessageParsing.rawResponse(record.fullFlow)) ?? "")
                         .font(PWFont.body)
                         .foregroundStyle(PWColor.textPrimary)
                         .textSelection(.enabled)

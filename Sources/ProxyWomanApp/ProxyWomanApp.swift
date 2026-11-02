@@ -22,6 +22,8 @@ struct ProxyWomanApp: App {
 
     init() {
         let model = WorkspaceModel()
+        BodySpool.cleanRoot()
+        model.spool = BodySpool.session()
         let authority: CertificateAuthority?
         do {
             authority = try CertificateAuthority.loadOrCreate()

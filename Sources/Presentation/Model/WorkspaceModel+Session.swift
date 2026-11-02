@@ -51,7 +51,7 @@ extension WorkspaceModel {
 
     public func sessionItems(_ scope: ExportScope) -> [SessionItem] {
         records(for: scope).map { record in
-            var flow = record.flow
+            var flow = record.fullFlow
             if record.isWebSocket { flow.webSocketMessages = messages(for: record.id) }
             var decoded: Data?
             if let headers = flow.response?.headers, HeaderLookup.value("Content-Encoding", in: headers) != nil {

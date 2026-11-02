@@ -208,12 +208,14 @@ public struct SessionWindow: View {
                 ProgressView().frame(minWidth: 480, minHeight: 320)
             }
         }
+        .onDisappear { model?.spool?.removeAll() }
         .task(id: url) {
             let url = url
             let archiver = archiver
             do {
                 let items = try await Task.detached { try archiver.decode(Data(contentsOf: url)) }.value
                 let loaded = WorkspaceModel()
+                loaded.spool = BodySpool.session()
                 loaded.archiver = archiver
                 loaded.compose = compose
                 loaded.compare = compare

@@ -36,7 +36,7 @@ extension WorkspaceModel {
 
     public func repeatFlows(_ ids: [UUID]) {
         guard let compose else { return }
-        let flows = ids.compactMap { store.record(id: $0) }.filter { !$0.isConnect }.map(\.flow)
+        let flows = ids.compactMap { store.record(id: $0) }.filter { !$0.isConnect }.map(\.fullFlow)
         guard !flows.isEmpty else {
             flash("Không gửi lại được tunnel CONNECT. Bật giải mã để thấy request bên trong.")
             return
@@ -59,6 +59,6 @@ extension WorkspaceModel {
 
     public func composeFrom(_ id: UUID) {
         guard let compose, let record = store.record(id: id) else { return }
-        compose.load(record.flow)
+        compose.load(record.fullFlow)
     }
 }

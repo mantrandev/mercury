@@ -983,3 +983,53 @@ Nguyên tắc: màu chỉ dành cho trạng thái bất thường và hành đ�
 - Flow WS có badge "WS 101" (`arrow.left.arrow.right`, slate). Cột Size ghi số message. Chip "WS" trong nhóm giao thức.
 - Pane Response có tab "Messages" (mặc định với flow WS): ô lọc chữ, segmented Tất cả / ↑ Gửi / ↓ Nhận, số đếm. Mỗi dòng: hướng (↑ `accent.text`, ↓ `success`), loại, giờ `HH:mm:ss.SSS`, kích thước, xem trước. Hiện tối đa 2.000 message mới nhất; model giữ 5.000 mỗi flow.
 - Bấm một message: JSON tree nếu là JSON, text nếu là chữ, hex nếu là binary.
+
+## Compose và Gửi lại (F32)
+
+- **Gửi lại** (⌘R, menu Flow và chuột phải): gửi lại request của các dòng đang chọn, không mở cửa sổ. CONNECT không gửi lại được.
+- **Soạn từ flow này** và **Soạn request mới** (⌘N) mở cửa sổ Compose:
+  - Trái: "Lịch sử phiên" (tối đa 50, mới nhất trên cùng; method, host + path, status hoặc "Lỗi", giờ). Bấm để nạp lại.
+  - Phải: method + URL + nút "Gửi" (⌘↩); tab Header (bảng có checkbox bật/tắt, tên, giá trị, nút xoá) và Body (Text / JSON có nút Format / File).
+  - Chân: Timeout (giây) và kết quả cuối (status, thời gian, kích thước).
+- Request đi bằng `URLSession` trỏ proxy về `127.0.0.1:<cổng app>`, nên đi qua pipeline. Flow mới tự được chọn và cuộn tới.
+- HTTPS: delegate của session này tin CA của app bằng anchor riêng. Không đụng Keychain.
+- Không theo redirect, không gửi cookie lưu sẵn. Host và Content-Length do hệ thống điền.
+- macOS gửi thẳng request tới loopback, không qua proxy. Với `http://localhost` và `http://127.x` thì Compose đổi host thành `localhost.` và báo một dòng `info`. HTTPS tới loopback vẫn đi thẳng.
+
+## So sánh hai flow (F25)
+
+- Chọn đúng 2 dòng, chuột phải "So sánh 2 flow" (⌥⌘D). Dòng số nhỏ hơn ở bên trái.
+- Cửa sổ "So sánh": đầu mỗi bên có số, method, status, thời gian, kích thước, URL. Segmented Request / Response, checkbox "Bỏ qua header đổi theo thời gian" (Date, Age, Expires, Last-Modified, X-Request-Id, CF-Ray, traceparent…), tóm tắt "N header khác · M dòng body khác", nút đổi bên.
+- Ba phần: Request line hoặc Status line, Header (theo tên, không phân biệt hoa thường), Body (diff theo dòng; JSON được format và sắp key trước).
+- Màu: khác ở cả hai bên `warning.tint` + "~"; chỉ có bên trái `error.tint` + "−"; chỉ có bên phải `success.tint` + "+".
+- Body tổng trên 256 KB được diff ở nền. Tối đa 20.000 dòng mỗi bên.
+
+## Lọc nâng cao và bộ lọc đã lưu
+
+- Cú pháp mới trong ô tìm (các điều kiện là AND, dùng `"…"` để giữ khoảng trắng):
+  - `header:<tên>` hoặc `header:<tên>=<chữ>` (request và response).
+  - `body:<chữ>`: tìm trong 16 KB đầu của mỗi body đã giải nén, bỏ qua ảnh, audio, video, font, nhị phân. Chuỗi tính sẵn khi flow vào store.
+  - `regex:<pattern>`: khớp URL, không phân biệt hoa thường.
+  - `size>10kb`, `size<=1mb` (body response); `duration>500ms`, `duration<2s` (chỉ flow đã xong). Có `> >= < <= =`.
+- Điều kiện sai (regex lỗi, `size>abc`) không khớp flow nào và hiện banner `warning` "Không hiểu điều kiện lọc".
+- Sidebar có mục "Bộ lọc đã lưu". "Lưu bộ lọc hiện tại…" lưu cả chip và chữ tìm. Chuột phải: Đổi tên, Xoá. Lưu trong UserDefaults.
+- Hiệu năng (release, 10.000 flow, p95 mỗi khung hình): đổi chip 12,6 ms; gõ một phím 12,1 ms; áp dụng điều kiện tìm 15,0 ms; áp dụng bộ lọc đã lưu 16,0 ms rồi đồng bộ ô tìm ở khung kế tiếp 7,7 ms.
+
+## HTTP/2
+
+- Cột "HTTP" (ẩn/hiện ở menu header, tên "Giao thức") ghi `h1` hoặc `h2`. Chip `h1` `h2` cạnh nhóm giao thức; cửa sổ hẹp thì nằm trong "Thêm bộ lọc".
+- Thanh URL có badge viền `h1`/`h2`. Inspector ghi "Giao thức HTTP/2." trong tóm tắt.
+- Flow h2 cùng kết nối: phần Kết nối ghi "Kết nối c-xxxx · HTTP/2 · dùng chung N stream" và "Stream N trên kết nối c-xxxx".
+- Raw h2: `:method`, `:path`, `:authority`, `:scheme` theo thứ tự, rồi các header thường. Response: `:status`.
+- HAR ghi `httpVersion` thật cho request và response, đọc được cả `h2` của Chrome.
+
+## Mạng (Công cụ → Network Conditions / DNS Spoofing / External Proxy / Reverse Proxy)
+
+- Một cửa sổ "Mạng" có 4 tab. Menu Công cụ mở đúng tab.
+- **Network Conditions:** danh sách rule (toggle, tên, phạm vi, tóm tắt tốc độ, badge preset). Sheet: tên, preset (3G, Edge, LTE, 100% Loss hoặc Tuỳ chỉnh), download, upload (0 là không giới hạn), độ trễ, mất gói, áp dụng cho mọi request hoặc URL khớp pattern.
+- **DNS Spoofing:** bảng host → IP, có toggle từng dòng.
+- **External Proxy:** bật/tắt, HTTP hoặc SOCKS5, host, cổng, tài khoản, mật khẩu, danh sách bỏ qua. Mật khẩu lưu Keychain (generic password, service `proxy_woman.external-proxy`), không ghi vào JSON.
+- **Reverse Proxy:** bảng cổng nghe → URL đích, tuỳ chọn giữ Host.
+- SOCKS5: toggle trong popover của capsule, hiện địa chỉ nghe. Không đặt cổng thì engine nghe ở cổng proxy + 1.
+- Badge cạnh capsule (`warning`): tên preset đang throttle ("3G", "3G +1"), "Qua proxy". Bấm badge mở đúng tab.
+- Lưu ở `~/Library/Application Support/proxy_woman/network.json`. Mỗi lần đổi gọi `updateNetworkSettings`. Nạp lại và áp khi khởi động.

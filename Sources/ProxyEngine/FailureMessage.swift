@@ -20,7 +20,7 @@ enum FailureMessage {
         "blocked_by_rule", "map_local_file_missing", "map_local_outside_directory", "no_tls_context",
         "aborted_by_breakpoint", "map_remote_loop", "body_too_large", "unexpected_upgrade",
         "external_proxy_unreachable", "external_proxy_auth_failed", "external_proxy_refused",
-        "remote_not_allowed", "script_error",
+        "remote_not_allowed", "script_error", "reverse_proxy_loop",
     ]
 
     static func scriptFailed(_ name: String, _ error: String) -> String {
@@ -58,6 +58,7 @@ enum FailureMessage {
     static let unexpectedUpgrade = "upstream trả 101 khi không được yêu cầu (unexpected_upgrade)"
     static let bodyTooLarge = "body quá lớn để giữ lại cho breakpoint (body_too_large)"
     static let mapRemoteLoop = "Map Remote trỏ về chính proxy (map_remote_loop)"
+    static let reverseProxyLoop = "reverse proxy trỏ về chính nó (reverse_proxy_loop)"
     static let abortedByBreakpoint = "bị huỷ tại breakpoint (aborted_by_breakpoint)"
     static let clientClosedAtBreakpoint = "client đóng kết nối khi đang dừng ở breakpoint (client_closed)"
     static let noTLSContext = "không có cấu hình TLS cho upstream (no_tls_context)"

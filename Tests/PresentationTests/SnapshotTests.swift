@@ -134,16 +134,19 @@ struct SnapshotTests {
         let devices = DevicesModel(actions: DeviceActions(
             listSimulators: { [SimulatorInfo(udid: "E3795B8F-9DC3-4A74-A2B6-F304126347E2", name: "iPhone 18 Pro", runtime: "iOS 27.0"), SimulatorInfo(udid: "22ACC74D-83BE-4054-88E1-7A8E3382275A", name: "iPad Air 13-inch", runtime: "iOS 26.5")] },
             installCertificate: { _, _ in },
-            lanAddress: { "192.168.1.23" }
+            lanAddress: { "192.168.1.23" },
+            listAndroid: { [AndroidDeviceInfo(serial: "emulator-5554", state: "device", isEmulator: true), AndroidDeviceInfo(serial: "R58M123ABC", state: "unauthorized", isEmulator: false)] },
+            setAndroidProxy: { _, _ in }
         ))
         devices.proxyPort = { 9091 }
         devices.caFile = { URL(fileURLWithPath: "/tmp/ca.pem") }
         await devices.refresh()
         await devices.installCertificate(on: "E3795B8F-9DC3-4A74-A2B6-F304126347E2")
+        await devices.setAndroidProxy("emulator-5554", enabled: true)
         for (appearance, suffix) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
             for tab in DeviceTab.allCases where tab != .android || suffix == "dark" {
                 devices.tab = tab
-                try write(renderView(DevicesWindow(devices: devices, systemProxy: nil), size: NSSize(width: 780, height: 600), appearance: appearance, title: "Thiết bị"), name: "devices-\(tab.rawValue)-\(suffix).png", directory: directory)
+                try write(renderView(DevicesWindow(devices: devices, systemProxy: nil), size: NSSize(width: 780, height: tab == .android ? 1500 : 600), appearance: appearance, title: "Thiết bị"), name: "devices-\(tab.rawValue)-\(suffix).png", directory: directory)
             }
         }
     }
@@ -184,6 +187,40 @@ struct SnapshotTests {
         try write(renderView(DevicesWindow(devices: devices, systemProxy: nil), size: NSSize(width: 780, height: 760), appearance: .darkAqua, title: "Thiết bị"), name: "devices-remote-dark.png", directory: directory)
         remote.receive(RemoteAccessRequest(ip: "192.168.1.52"))
         try write(renderView(RemoteRequestBanner(remote: remote).frame(width: 900), size: NSSize(width: 900, height: 60), appearance: .darkAqua, title: "Banner"), name: "remote-request-dark.png", directory: directory)
+    }
+
+    @Test(.enabled(if: outputDirectory != nil))
+    func androidWithoutAdbAndRuleTestField() async throws {
+        let directory = try #require(Self.outputDirectory)
+        let devices = DevicesModel(actions: DeviceActions(listSimulators: { [] }, installCertificate: { _, _ in }, lanAddress: { "192.168.1.23" }))
+        devices.proxyPort = { 9091 }
+        devices.tab = .android
+        try write(renderView(DevicesWindow(devices: devices, systemProxy: nil), size: NSSize(width: 780, height: 900), appearance: .darkAqua, title: "Thiết bị"), name: "devices-android-noadb-dark.png", directory: directory)
+        let rules = sampleRules()
+        rules.selectedURL = { "https://api.acme.dev/v1/orders?page=2" }
+        rules.beginNewBreakpoint(matcher: RuleMatcher(pattern: "*://api.acme.dev/v1/*"))
+        let draft = try #require(rules.editingBreakpoint)
+        try write(renderView(BreakpointRuleEditor(draft: draft, onSave: { _ in }, onCancel: {}), size: NSSize(width: 600, height: 520), appearance: .darkAqua, title: "Breakpoint"), name: "rule-test-field-dark.png", directory: directory)
+    }
+
+    @Test(.enabled(if: outputDirectory != nil))
+    func onboardingCard() async throws {
+        let directory = try #require(Self.outputDirectory)
+        let fake = FakeSystemProxy(state: SystemProxyState(services: [ServiceProxyState(service: "Wi-Fi", http: .disabled, https: .disabled, bypass: [])]))
+        let systemProxy = SystemProxyModel(
+            controller: fake, store: PreviousProxyStore(url: FileManager.default.temporaryDirectory.appending(path: "pw-onboard-shot-\(UUID().uuidString).json")),
+            host: "127.0.0.1", port: 9091,
+            trust: CATrustActions(isTrusted: { true }, trust: {}, untrust: {}),
+            pollInterval: .seconds(600)
+        )
+        await systemProxy.refreshTrust()
+        let model = WorkspaceModel()
+        model.proxyState = .running(host: "127.0.0.1", port: 9091)
+        model.systemProxy = systemProxy
+        UserDefaults.standard.removeObject(forKey: OnboardingProgress.hiddenKey)
+        for (appearance, suffix) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
+            try write(renderView(OnboardingCard(model: model).padding(24), size: NSSize(width: 640, height: 520), appearance: appearance, title: "Bắt đầu"), name: "onboarding-\(suffix).png", directory: directory)
+        }
     }
 
     @Test(.enabled(if: outputDirectory != nil))

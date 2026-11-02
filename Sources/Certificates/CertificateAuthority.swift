@@ -27,6 +27,13 @@ public final class CertificateAuthority: LeafCertificateProvider, Sendable {
         leafCache = OSAllocatedUnfairLock(initialState: LRUCache(capacity: leafCacheCapacity))
     }
 
+    public static func randomSerialNumber() -> Certificate.SerialNumber {
+        var generator = SystemRandomNumberGenerator()
+        var bytes = (0..<20).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
+        bytes[0] = UInt8.random(in: 0x01...0x7F, using: &generator)
+        return Certificate.SerialNumber(bytes: bytes)
+    }
+
     public static func makeInMemory() throws -> CertificateAuthority {
         try makeInMemory(leafCacheCapacity: leafCacheCapacity)
     }
@@ -41,7 +48,7 @@ public final class CertificateAuthority: LeafCertificateProvider, Sendable {
         let now = Date()
         let certificate = try Certificate(
             version: .v3,
-            serialNumber: Certificate.SerialNumber(),
+            serialNumber: Self.randomSerialNumber(),
             publicKey: certificateKey.publicKey,
             notValidBefore: now.addingTimeInterval(-86_400),
             notValidAfter: now.addingTimeInterval(86_400 * 3650),
@@ -109,7 +116,7 @@ public final class CertificateAuthority: LeafCertificateProvider, Sendable {
         } ?? .dnsName(host)
         let leaf = try Certificate(
             version: .v3,
-            serialNumber: Certificate.SerialNumber(),
+            serialNumber: Self.randomSerialNumber(),
             publicKey: publicKey,
             notValidBefore: notValidBefore,
             notValidAfter: notValidAfter,

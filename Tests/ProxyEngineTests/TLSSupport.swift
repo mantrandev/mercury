@@ -1,3 +1,4 @@
+import Certificates
 import Crypto
 import Foundation
 import NIOCore
@@ -18,7 +19,7 @@ struct TestPKI {
         let now = Date()
         caCertificate = try Certificate(
             version: .v3,
-            serialNumber: Certificate.SerialNumber(),
+            serialNumber: CertificateAuthority.randomSerialNumber(),
             publicKey: certificateKey.publicKey,
             notValidBefore: now.addingTimeInterval(-3600),
             notValidAfter: now.addingTimeInterval(86_400),
@@ -49,7 +50,7 @@ struct TestPKI {
         let now = expired ? Date().addingTimeInterval(-7 * 86_400) : Date()
         let leaf = try Certificate(
             version: .v3,
-            serialNumber: Certificate.SerialNumber(),
+            serialNumber: CertificateAuthority.randomSerialNumber(),
             publicKey: publicKey,
             notValidBefore: now.addingTimeInterval(-3600),
             notValidAfter: now.addingTimeInterval(86_400),

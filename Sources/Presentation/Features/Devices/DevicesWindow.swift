@@ -32,7 +32,12 @@ public struct DevicesWindow: View {
                     switch devices.tab {
                     case .simulator: SimulatorPane(devices: devices, systemProxy: systemProxy)
                     case .iOS: PhysicalDevicePane(devices: devices, platform: .iOS)
-                    case .android: PhysicalDevicePane(devices: devices, platform: .android)
+                    case .android:
+                        VStack(alignment: .leading, spacing: PWSpace.s6) {
+                            AndroidEmulatorPane(devices: devices)
+                            Divider()
+                            PhysicalDevicePane(devices: devices, platform: .android)
+                        }
                     }
                 }
                 .padding(PWSpace.s4)
@@ -161,6 +166,141 @@ struct SimulatorRow: View {
         }
         .padding(.horizontal, PWSpace.s3)
         .padding(.vertical, PWSpace.s2)
+    }
+}
+
+struct AndroidEmulatorPane: View {
+    let devices: DevicesModel
+
+    static let securityConfig = """
+    <network-security-config>
+      <debug-overrides>
+        <trust-anchors>
+          <certificates src="user" />
+        </trust-anchors>
+      </debug-overrides>
+    </network-security-config>
+    """
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PWSpace.s4) {
+            VStack(alignment: .leading, spacing: PWSpace.s2) {
+                Text("Android Emulator").font(.system(size: 15, weight: .semibold))
+                Text("Emulator nhìn thấy Mac ở 10.0.2.2. Đặt proxy bằng adb, không cần sửa Wi-Fi trong máy ảo.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(PWColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !devices.adbAvailable {
+                VStack(alignment: .leading, spacing: PWSpace.s2) {
+                    Label("Không tìm thấy adb", systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(PWColor.warning)
+                    Text("Cài Android platform-tools bằng một trong hai cách, rồi mở lại cửa sổ này:")
+                        .font(.system(size: 12))
+                    CommandLine(text: "brew install --cask android-platform-tools")
+                    Text("Hoặc Android Studio → Settings → Languages & Frameworks → Android SDK → SDK Tools → Android SDK Platform-Tools.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(PWColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(PWSpace.s3)
+                .background(RoundedRectangle(cornerRadius: PWRadius.card).fill(PWColor.warningTint))
+            } else {
+                HStack {
+                    SectionLabel(text: "Thiết bị adb")
+                    Spacer()
+                    Button("Làm mới") { Task { await devices.refreshAndroid() } }
+                        .controlSize(.small)
+                }
+                if let error = devices.androidError {
+                    InlineBanner(symbol: "exclamationmark.triangle.fill", text: Text(verbatim: error), foreground: PWColor.warning, background: PWColor.warningTint) { EmptyView() }
+                } else if devices.androidDevices.isEmpty {
+                    Text("Không có emulator nào đang chạy. Mở emulator rồi bấm Làm mới.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(PWColor.textTertiary)
+                }
+                VStack(spacing: 0) {
+                    ForEach(devices.androidDevices) { device in
+                        AndroidDeviceRow(device: device, state: devices.androidProxy[device.serial]) { enabled in
+                            Task { await devices.setAndroidProxy(device.serial, enabled: enabled) }
+                        }
+                        if device.id != devices.androidDevices.last?.id { Divider() }
+                    }
+                }
+                .background(RoundedRectangle(cornerRadius: PWRadius.card).strokeBorder(PWColor.borderSubtle))
+            }
+            VStack(alignment: .leading, spacing: PWSpace.s2) {
+                SectionLabel(text: "Cài Root CA")
+                DeviceStep(number: 1, text: "Đặt proxy cho emulator bằng nút ở trên.")
+                DeviceStep(number: 2, text: "Chép CA vào máy ảo:")
+                CommandLine(text: devices.androidPushCommand)
+                    .padding(.leading, 26)
+                DeviceStep(number: 3, text: "Trong emulator: Cài đặt → Bảo mật → Mã hoá và thông tin xác thực → Cài chứng chỉ → Chứng chỉ CA → chọn proxy_woman-ca.pem trong Download.")
+                DeviceStep(number: 4, text: "Từ Android 7, app chỉ tin CA người dùng khi khai báo network_security_config. Thêm vào bản debug của app:")
+                CommandLine(text: Self.securityConfig)
+                    .padding(.leading, 26)
+            }
+        }
+    }
+}
+
+struct AndroidDeviceRow: View {
+    let device: AndroidDeviceInfo
+    let state: AndroidProxyState?
+    let setProxy: (Bool) -> Void
+
+    var body: some View {
+        HStack(spacing: PWSpace.s3) {
+            Image(systemName: device.isEmulator ? "rectangle.portrait.on.rectangle.portrait" : "candybarphone")
+                .font(.system(size: 16))
+                .foregroundStyle(PWColor.textSecondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: device.serial).font(.system(size: 13, weight: .medium))
+                Text(verbatim: device.isEmulator ? "Emulator · " + device.state : "Thiết bị thật · " + device.state + " · dùng hướng dẫn Wi-Fi bên dưới")
+                    .font(.system(size: 11))
+                    .foregroundStyle(PWColor.textTertiary)
+            }
+            Spacer()
+            switch state {
+            case .applying:
+                ProgressView().controlSize(.small)
+            case .set(let port):
+                Label("Proxy 10.0.2.2:" + String(port), systemImage: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(PWColor.success)
+            case .cleared:
+                Text("Đã gỡ proxy").font(.system(size: 12)).foregroundStyle(PWColor.textSecondary)
+            case .failed(let message):
+                Label("Lỗi", systemImage: "exclamationmark.triangle.fill").font(.system(size: 12)).foregroundStyle(PWColor.error).help(message)
+            case nil:
+                EmptyView()
+            }
+            Button("Gỡ proxy") { setProxy(false) }
+                .disabled(!device.isEmulator || device.state != "device" || state == .applying)
+            Button("Đặt proxy cho emulator") { setProxy(true) }
+                .disabled(!device.isEmulator || device.state != "device" || state == .applying)
+        }
+        .padding(.horizontal, PWSpace.s3)
+        .padding(.vertical, PWSpace.s2)
+    }
+}
+
+struct CommandLine: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .top) {
+            Text(verbatim: text)
+                .font(PWFont.capsuleAddress)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Copy") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+            }
+            .controlSize(.small)
+        }
+        .padding(PWSpace.s2)
+        .background(RoundedRectangle(cornerRadius: PWRadius.control).fill(PWColor.bgSurfaceAlt))
     }
 }
 

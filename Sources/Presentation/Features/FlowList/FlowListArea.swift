@@ -103,6 +103,13 @@ struct QuickFilterBar: View {
 
 struct FlowListArea: View {
     @Bindable var model: WorkspaceModel
+    @AppStorage(OnboardingProgress.hiddenKey) private var onboardingHidden = false
+
+    private var showsOnboarding: Bool {
+        guard !model.isReadOnly, let systemProxy = model.systemProxy else { return false }
+        let progress = OnboardingProgress(trust: systemProxy.trustStatus, systemProxy: systemProxy.status, flowCount: model.store.count)
+        return OnboardingProgress.shouldShow(progress: progress, hidden: onboardingHidden, flowCount: model.store.count)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -159,7 +166,14 @@ struct FlowListArea: View {
 
     @ViewBuilder
     private var content: some View {
-        if model.store.count == 0 {
+        if model.store.count == 0 && showsOnboarding {
+            ScrollView {
+                OnboardingCard(model: model)
+                    .padding(PWSpace.s6)
+                    .frame(maxWidth: .infinity)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if model.store.count == 0 {
             ContentUnavailableView {
                 Label("Chưa có flow", systemImage: "antenna.radiowaves.left.and.right")
             } description: {

@@ -68,8 +68,8 @@ extension HTTPProxyHandler {
             }
             events.yield(.started(exchange.flow(connectionID: connectionID, response: nil, reason: .tunneledNotInSSLList, completed: false)))
         }
-        let condition = network.snapshot.condition(hostURLs: hostURLs)
-        applyUploadThrottle(condition?.profile, exchange: exchange, host: target.host, context: context)
+        let condition = interception == nil ? network.snapshot.condition(hostURLs: hostURLs) : nil
+        applyUploadThrottle(condition?.profile, exchange: exchange, host: target.host, connectionLevel: true, context: context)
         exchange.networkProfile = condition?.profile
         openUpstream(exchange, host: target.host, port: target.port, interception: interception, context: context)
     }
@@ -223,13 +223,61 @@ extension HTTPProxyHandler {
                     since: sniStart
                 )
             })
+            var handlers: [ChannelHandler] = [timer, connectGuard]
+            if self.socksMode {
+                handlers.append(TLSRecordSniffer { snifferContext, bytes in
+                    self.tunnelPlainSocksTraffic(
+                        bytes,
+                        snifferContext: snifferContext,
+                        exchange: exchange,
+                        peer: peer,
+                        connectGuard: connectGuard,
+                        timer: timer,
+                        sniHandler: sniHandler,
+                        since: sniStart
+                    )
+                })
+            }
+            handlers.append(sniHandler)
             do {
-                try self.switchToRawBytes(context: context, handlers: [timer, connectGuard, sniHandler])
+                try self.switchToRawBytes(context: context, handlers: handlers)
             } catch {
                 Self.connectLogger.error("could not install SNI reader: \(String(describing: error), privacy: .public)")
                 peer.close(promise: nil)
                 context.close(promise: nil)
             }
+        }
+    }
+
+    private func tunnelPlainSocksTraffic(
+        _ bytes: ByteBuffer,
+        snifferContext: ChannelHandlerContext,
+        exchange: Exchange,
+        peer: Channel,
+        connectGuard: ClientHelloGuard,
+        timer: IdleStateHandler,
+        sniHandler: ChannelHandler & RemovableChannelHandler,
+        since start: ContinuousClock.Instant
+    ) {
+        exchange.stages.append(PipelineStage(kind: .sslDecision, outcome: .skipped, detail: "client không gửi TLS qua SOCKS, chuyển sang tunnel"))
+        events.yield(.started(exchange.flow(connectionID: connectionID, response: Self.connectEstablished, reason: .tunneledNotInSSLList, completed: false)))
+        let glue = makeGlue(exchange, since: start)
+        let pipeline = snifferContext.pipeline.syncOperations
+        do {
+            try peer.syncOptions?.setOption(.allowRemoteHalfClosure, value: true)
+            try peer.pipeline.syncOperations.addHandler(glue.upstream)
+            try peer.syncOptions?.setOption(.autoRead, value: true)
+            peer.read()
+            connectGuard.succeed()
+            pipeline.removeHandler(sniHandler, promise: nil)
+            pipeline.removeHandler(connectGuard, promise: nil)
+            pipeline.removeHandler(timer, promise: nil)
+            try pipeline.addHandler(glue.client)
+            snifferContext.fireChannelRead(NIOAny(bytes))
+            pipeline.removeHandler(context: snifferContext, promise: nil)
+        } catch {
+            connectGuard.fail(.upstreamUnreachable, FailureMessage.glueFailed(error))
+            snifferContext.close(promise: nil)
         }
     }
 

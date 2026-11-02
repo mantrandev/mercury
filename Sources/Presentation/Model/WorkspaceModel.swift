@@ -94,6 +94,7 @@ public final class WorkspaceModel {
     public var network: NetworkModel?
     public var devices: DevicesModel?
     public var remoteAccess: RemoteAccessModel?
+    public var onboardingPresented = false
     public internal(set) var currentRemoteAccess = RemoteAccessSettings()
     @ObservationIgnored var remoteTask: Task<Void, Never>?
     public internal(set) var currentNetwork = NetworkSettings()

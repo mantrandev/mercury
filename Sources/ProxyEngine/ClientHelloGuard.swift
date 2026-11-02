@@ -84,3 +84,29 @@ final class ClientHandshakeErrorHandler: ChannelInboundHandler, RemovableChannel
         context.close(promise: nil)
     }
 }
+
+final class TLSRecordSniffer: ChannelInboundHandler, RemovableChannelHandler {
+    typealias InboundIn = ByteBuffer
+
+    private let onPlain: (ChannelHandlerContext, ByteBuffer) -> Void
+    private var decided = false
+
+    init(onPlain: @escaping (ChannelHandlerContext, ByteBuffer) -> Void) {
+        self.onPlain = onPlain
+    }
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        let buffer = unwrapInboundIn(data)
+        guard !decided, let first = buffer.getInteger(at: buffer.readerIndex, as: UInt8.self) else {
+            context.fireChannelRead(data)
+            return
+        }
+        decided = true
+        if first == 0x16 {
+            context.fireChannelRead(data)
+            context.pipeline.syncOperations.removeHandler(context: context, promise: nil)
+        } else {
+            onPlain(context, buffer)
+        }
+    }
+}

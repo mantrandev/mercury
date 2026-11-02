@@ -90,6 +90,8 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         var tunnelRuleNote: PipelineStage?
         var networkNote = ""
         var networkProfile: NetworkProfile?
+        var downloadPacer: BodyPacer?
+        var responsePaced = false
         var isHTTP2: Bool {
             request.head.version.major == 2
         }
@@ -184,6 +186,9 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
     private var inbound: RequestBodyPipe?
     private var pendingClientRead = false
     private var storedContext: ChannelHandlerContext?
+    var storedContextIsWritable: Bool {
+        storedContext?.channel.isWritable ?? false
+    }
     var currentRelay: ResponseRelay?
     var clientActive = true
 
@@ -270,7 +275,7 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
     }
 
     func channelWritabilityChanged(context: ChannelHandlerContext) {
-        if context.channel.isWritable {
+        if context.channel.isWritable, currentRelay?.exchange.downloadPacer?.isBacklogged != true {
             currentRelay?.upstream?.handler.resume()
         }
         context.fireChannelWritabilityChanged()
@@ -380,13 +385,13 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         }
         Self.logger.info("\(request.head.method.rawValue, privacy: .public) \(exchange.rawURL, privacy: .public)")
         let condition = network.snapshot.condition(url: exchange.rawURL, method: request.head.method.rawValue)
-        applyUploadThrottle(condition?.profile, exchange: exchange, host: target.host, context: context)
+        applyUploadThrottle(condition?.profile, exchange: exchange, host: target.host, connectionLevel: exchange.isWebSocket, context: context)
         runInterceptors(
             exchange,
             snapshot: snapshot,
             target: target,
             scheme: "http",
-            route: UpstreamRoute(tls: nil, reusePersistent: false, profile: condition?.profile),
+            route: UpstreamRoute(tls: nil, reusePersistent: false, profile: exchange.isWebSocket ? condition?.profile : nil),
             context: context
         )
     }
@@ -402,6 +407,10 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
     }
 
     func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
+        if socksMode, let channelEvent = event as? ChannelEvent, channelEvent == .inputClosed {
+            context.close(promise: nil)
+            return
+        }
         if case .intercepted(let origin) = mode, let tlsEvent = event as? TLSUserEvent,
            case .handshakeCompleted(let negotiated) = tlsEvent {
             tlsStage = PipelineStage(
@@ -509,10 +518,7 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
                 }
                 channel.write(HTTPClientRequestPart.head(head), promise: nil)
                 if exchange.bodyBuffered {
-                    if let body = exchange.request.body, body.readableBytes > 0 {
-                        channel.write(HTTPClientRequestPart.body(.byteBuffer(body)), promise: nil)
-                    }
-                    channel.writeAndFlush(HTTPClientRequestPart.end(nil), promise: nil)
+                    exchange.bodyPipe.sendBuffered(exchange.request.body, to: channel)
                 } else if attempt > 0 {
                     exchange.bodyPipe.replay(into: channel)
                 } else {
@@ -597,6 +603,13 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         skipBreakpoint: Bool = false,
         context: ChannelHandlerContext
     ) {
+        if let pacer = exchange.downloadPacer, !exchange.responsePaced {
+            exchange.responsePaced = true
+            pacer.schedule(bytes: response.body?.readableBytes ?? 0) {
+                self.respond(with: response, to: exchange, failure: failure, skipBreakpoint: skipBreakpoint, context: context)
+            }
+            return
+        }
         if failure == nil, exchange.script != nil, !exchange.responseScriptDone {
             runResponseScript(response, exchange: exchange, skipBreakpoint: skipBreakpoint, context: context)
             return
@@ -733,6 +746,15 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         return ip.contains(":") ? "[\(ip)]:\(port)" : "\(ip):\(port)"
     }
 
+    static func pointsAtThisListener(host: String, port: Int, context: ChannelHandlerContext) -> Bool {
+        guard port == context.channel.localAddress?.port else { return false }
+        let name = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        if name == "localhost" || name == "0.0.0.0" || name == "::" {
+            return true
+        }
+        return RemoteAccessGate.isLocal(RemoteAccessGate.normalize(name))
+    }
+
     static func isLoopback(_ address: SocketAddress) -> Bool {
         guard let ip = address.ipAddress else { return false }
         return ip.hasPrefix("127.") || ip == "::1" || ip.hasPrefix("::ffff:127.")
@@ -784,6 +806,8 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         }
         Self.logger.info("decrypted \(request.head.method.rawValue, privacy: .public) \(exchange.rawURL, privacy: .public)")
         let target = ProxyTarget(host: origin.connectHost, port: origin.port, authority: authority, originForm: originForm)
+        let condition = network.snapshot.condition(url: exchange.rawURL, method: request.head.method.rawValue)
+        applyUploadThrottle(condition?.profile, exchange: exchange, host: origin.connectHost, connectionLevel: false, context: context)
         let route = UpstreamRoute(
             tls: UpstreamTLSParameters(context: origin.upstreamTLS, serverName: origin.serverName, customRoots: origin.customRoots),
             reusePersistent: true,
@@ -845,14 +869,22 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         let customRoots: [Certificate]?
     }
 
-    func applyUploadThrottle(_ profile: NetworkProfile?, exchange: Exchange, host: String, context: ChannelHandlerContext) {
+    func applyUploadThrottle(_ profile: NetworkProfile?, exchange: Exchange, host: String, connectionLevel: Bool, context: ChannelHandlerContext) {
         let policy = network.snapshot
         var notes: [String] = []
         if let profile {
             notes.append("mạng \(profile.name)")
-            if !uploadThrottled {
-                uploadThrottled = true
-                try? context.pipeline.syncOperations.addHandler(ThrottleHandler(profile: profile, upload: true), position: .first)
+            if connectionLevel {
+                if !uploadThrottled {
+                    uploadThrottled = true
+                    let handler = ThrottleHandler(profile: profile, upload: true, bucket: policy.bucket(for: profile, upload: true))
+                    try? context.pipeline.syncOperations.addHandler(handler, position: .first)
+                }
+            } else {
+                let upload = BodyPacer(profile: profile, bucket: policy.bucket(for: profile, upload: true), applyLatency: false, eventLoop: context.eventLoop)
+                upload.onDrain = { [weak self] in self?.resumeClientReads() }
+                exchange.bodyPipe.pacer = upload
+                exchange.downloadPacer = BodyPacer(profile: profile, bucket: policy.bucket(for: profile, upload: false), applyLatency: true, eventLoop: context.eventLoop)
             }
         }
         if let address = policy.address(for: host) {
@@ -904,8 +936,13 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         if !exchange.isWebSocket {
             events.yield(.started(exchange.flow(connectionID: connectionID, response: nil, reason: .plainHTTP, completed: false)))
         }
+        if Self.pointsAtThisListener(host: reverse.host, port: reverse.port, context: context) {
+            exchange.stages.append(PipelineStage(kind: .upstream, outcome: .skipped, detail: FailureMessage.reverseProxyLoop))
+            respondLocally(exchange, status: .custom(code: 508, reasonPhrase: "Loop Detected"), failure: (.badRequest, FailureMessage.reverseProxyLoop), context: context)
+            return
+        }
         let condition = network.snapshot.condition(url: exchange.rawURL, method: request.head.method.rawValue)
-        applyUploadThrottle(condition?.profile, exchange: exchange, host: reverse.host, context: context)
+        applyUploadThrottle(condition?.profile, exchange: exchange, host: reverse.host, connectionLevel: exchange.isWebSocket, context: context)
         let authority = reverse.preserveHostHeader ? (request.head.headers.first(name: "host") ?? reverse.authority) : reverse.authority
         var tls: UpstreamTLSParameters?
         if reverse.scheme == "https" {
@@ -920,7 +957,7 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
             snapshot: snapshot,
             target: ProxyTarget(host: reverse.host, port: reverse.port, authority: authority, originForm: originForm),
             scheme: reverse.scheme,
-            route: UpstreamRoute(tls: tls, reusePersistent: false, profile: condition?.profile),
+            route: UpstreamRoute(tls: tls, reusePersistent: false, profile: exchange.isWebSocket ? condition?.profile : nil),
             context: context
         )
     }

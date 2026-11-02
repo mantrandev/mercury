@@ -64,3 +64,45 @@ struct DevicesModelTests {
         #expect(QRCode.image(for: DevicesModel.certificateURL) != nil)
     }
 }
+
+final class AndroidLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entries: [(String, Int?)] = []
+    func add(_ serial: String, _ port: Int?) { lock.withLock { entries.append((serial, port)) } }
+    var all: [(String, Int?)] { lock.withLock { entries } }
+}
+
+@MainActor
+struct AndroidDevicesTests {
+    @Test func listsAndSetsProxyThroughActions() async {
+        let log = AndroidLog()
+        let devices = DevicesModel(actions: DeviceActions(
+            listSimulators: { [] },
+            installCertificate: { _, _ in },
+            lanAddress: { nil },
+            listAndroid: { [AndroidDeviceInfo(serial: "emulator-5554", state: "device", isEmulator: true)] },
+            setAndroidProxy: { serial, port in log.add(serial, port) }
+        ))
+        #expect(devices.adbAvailable)
+        await devices.setAndroidProxy("emulator-5554", enabled: true)
+        #expect(devices.androidProxy["emulator-5554"] == .failed("Proxy chưa chạy"))
+        devices.proxyPort = { 9091 }
+        devices.caFile = { URL(fileURLWithPath: "/Users/me/Library/Application Support/proxy_woman/ca.pem") }
+        await devices.refresh()
+        #expect(devices.androidDevices.map(\.serial) == ["emulator-5554"])
+        await devices.setAndroidProxy("emulator-5554", enabled: true)
+        #expect(devices.androidProxy["emulator-5554"] == .set(9091))
+        await devices.setAndroidProxy("emulator-5554", enabled: false)
+        #expect(devices.androidProxy["emulator-5554"] == .cleared)
+        #expect(log.all.map(\.0) == ["emulator-5554", "emulator-5554"])
+        #expect(log.all.map(\.1) == [9091, nil])
+        #expect(devices.androidPushCommand == "adb push '/Users/me/Library/Application Support/proxy_woman/ca.pem' /sdcard/Download/proxy_woman-ca.pem")
+    }
+
+    @Test func missingAdbIsReported() async {
+        let devices = DevicesModel(actions: DeviceActions(listSimulators: { [] }, installCertificate: { _, _ in }, lanAddress: { nil }))
+        #expect(!devices.adbAvailable)
+        await devices.refresh()
+        #expect(devices.androidDevices.isEmpty)
+    }
+}

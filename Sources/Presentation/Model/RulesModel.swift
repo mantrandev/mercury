@@ -88,6 +88,16 @@ public final class RulesModel {
         await apply(ruleSet)
     }
 
+    @discardableResult
+    public func reloadFromDisk(_ next: RuleSet) -> Bool {
+        guard next != ruleSet else { return false }
+        ruleSet = next
+        lastError = nil
+        let apply = apply
+        Task { await apply(next) }
+        return true
+    }
+
     public func save(_ rule: Rule) {
         commit { set in
             if let index = set.rules.firstIndex(where: { $0.id == rule.id }) {

@@ -151,7 +151,7 @@ public final class DevicesModel {
     }
 
     public var androidPushCommand: String {
-        "adb push " + (caFile()?.path ?? "ca.pem") + " /sdcard/Download/proxy_woman-ca.pem"
+        "adb push " + CurlBuilder.quote(caFile()?.path ?? "ca.pem") + " /sdcard/Download/proxy_woman-ca.pem"
     }
 
     public func installCertificate(on udid: String) async {

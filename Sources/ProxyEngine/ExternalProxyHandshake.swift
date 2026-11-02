@@ -174,6 +174,8 @@ final class ExternalProxyHandshake: ChannelInboundHandler, RemovableChannelHandl
         var request: [UInt8] = [0x05, 0x01, 0x00]
         if let v4 = IPv4Bytes(targetHost) {
             request += [0x01] + v4
+        } else if let v6 = Self.ipv6Bytes(targetHost) {
+            request += [0x04] + v6
         } else {
             let name = Array(targetHost.utf8.prefix(255))
             request += [0x03, UInt8(name.count)] + name
@@ -191,6 +193,13 @@ final class ExternalProxyHandshake: ChannelInboundHandler, RemovableChannelHandl
             context.fireChannelRead(wrapInboundOut(leftover))
         }
         promise.succeed()
+    }
+
+    static func ipv6Bytes(_ host: String) -> [UInt8]? {
+        var address = in6_addr()
+        let literal = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        guard inet_pton(AF_INET6, literal, &address) == 1 else { return nil }
+        return withUnsafeBytes(of: &address) { Array($0) }
     }
 
     private func IPv4Bytes(_ host: String) -> [UInt8]? {

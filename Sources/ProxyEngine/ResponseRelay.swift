@@ -20,6 +20,7 @@ final class ResponseRelay {
     let started: ContinuousClock.Instant
     var upstream: HTTPProxyHandler.UpstreamConnection?
     var reused = false
+    var endPaced = false
     var state = State.awaitingHead
     let capture = BodyCapture()
     private weak var handler: HTTPProxyHandler?

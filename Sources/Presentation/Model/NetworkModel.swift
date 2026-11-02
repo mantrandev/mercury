@@ -110,6 +110,23 @@ public final class NetworkModel {
         await refreshLivePorts()
     }
 
+    @discardableResult
+    public func reloadFromDisk(_ next: NetworkSettings) -> Bool {
+        var merged = next
+        if merged.externalProxy != nil {
+            merged.externalProxy?.password = settings.externalProxy?.password ?? secrets.read()
+        }
+        guard merged != settings else { return false }
+        settings = merged
+        lastError = nil
+        let apply = apply
+        Task { [weak self] in
+            await apply(merged)
+            await self?.refreshLivePorts()
+        }
+        return true
+    }
+
     public func refreshLivePorts() async {
         guard let resolveSOCKSPort else { return }
         let port = settings.socks.isEnabled ? await resolveSOCKSPort() : nil

@@ -88,11 +88,29 @@ struct ProxyWomanApp: App {
         network.resolveSOCKSPort = { await liveServer.server?.socksPort }
         Task { await network.applyCurrent() }
         _network = State(initialValue: network)
+        ConfigWatchers.shared.watch(RuleSetStore.defaultURL) { [weak model, weak rules] in
+            guard let model, let rules else { return }
+            do {
+                if rules.reloadFromDisk(try ruleStore.load()) { model.flash("Đã nạp lại rules từ file") }
+            } catch {
+                model.flash("rules.json đổi nhưng không đọc được: " + error.localizedDescription)
+            }
+        }
+        ConfigWatchers.shared.watch(NetworkSettingsStore.defaultURL) { [weak model, weak network] in
+            guard let model, let network else { return }
+            do {
+                if network.reloadFromDisk(try networkStore.load()) { model.flash("Đã nạp lại cấu hình mạng từ file") }
+            } catch {
+                model.flash("network.json đổi nhưng không đọc được: " + error.localizedDescription)
+            }
+        }
         let simulatorTool = SimulatorTool()
         let devices = DevicesModel(actions: DeviceActions(
             listSimulators: { try await simulatorTool.bootedDevices().map { SimulatorInfo(udid: $0.udid, name: $0.name, runtime: $0.runtime) } },
             installCertificate: { udid, file in try await simulatorTool.installRootCertificate(udid: udid, caFile: file) },
-            lanAddress: { LANAddress.primary() }
+            lanAddress: { LANAddress.primary() },
+            listAndroid: Self.androidList(),
+            setAndroidProxy: Self.androidSetProxy()
         ))
         model.attach(devices)
         let remoteStore = RemoteAccessStore(url: RemoteAccessStore.defaultURL)
@@ -137,6 +155,22 @@ struct ProxyWomanApp: App {
             }
         }
     )
+
+    static func androidList() -> (@Sendable () async throws -> [AndroidDeviceInfo])? {
+        guard let path = AndroidTool.locate() else { return nil }
+        let tool = AndroidTool(adbPath: path)
+        return {
+            try await tool.devices().map { AndroidDeviceInfo(serial: $0.serial, state: $0.state, isEmulator: $0.isEmulator) }
+        }
+    }
+
+    static func androidSetProxy() -> (@Sendable (String, Int?) async throws -> Void)? {
+        guard let path = AndroidTool.locate() else { return nil }
+        let tool = AndroidTool(adbPath: path)
+        return { serial, port in
+            try await tool.setProxy(serial: serial, port: port)
+        }
+    }
 
     static func bypassList() -> [String] {
         guard let text = UserDefaults.standard.string(forKey: SystemProxyModel.bypassDefaultsKey) else {
@@ -208,6 +242,20 @@ struct ProxyWomanApp: App {
         Settings {
             CertificateSettingsView(model: model)
         }
+    }
+}
+
+@MainActor
+final class ConfigWatchers {
+    static let shared = ConfigWatchers()
+    private var watchers: [FileChangeWatcher] = []
+
+    func watch(_ url: URL, onChange: @escaping @MainActor () -> Void) {
+        let watcher = FileChangeWatcher(url: url) {
+            Task { @MainActor in onChange() }
+        }
+        watcher.start()
+        watchers.append(watcher)
     }
 }
 

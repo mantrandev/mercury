@@ -50,7 +50,7 @@ enum UpstreamConnector {
             }
             .flatMapThrowing { channel in
                 if let profile = options.profile {
-                    try channel.pipeline.syncOperations.addHandler(ThrottleHandler(profile: profile, upload: false, closeOnInputClosed: !options.halfClosure), position: .first)
+                    try channel.pipeline.syncOperations.addHandler(ThrottleHandler(profile: profile, upload: false, bucket: policy.bucket(for: profile, upload: false), closeOnInputClosed: !options.halfClosure), position: .first)
                 }
                 return channel
             }

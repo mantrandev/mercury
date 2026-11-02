@@ -73,3 +73,34 @@ struct ScriptRuleTests {
         #expect(!ScriptLogView.isProblem(flow.scriptLogs[0]))
     }
 }
+
+@MainActor
+struct TestURLPrefillTests {
+    @Test func newDraftsUseSelectedFlowURL() {
+        let rules = RulesModel(ruleSet: RuleSet(rules: [Rule(name: "r", matcher: RuleMatcher(pattern: "*"), action: .block(.dropConnection))]), mapLocalDirectory: FileManager.default.temporaryDirectory, persist: { _ in }, apply: { _ in })
+        rules.beginNew(.block)
+        #expect(rules.editing?.testURL == "")
+        rules.selectedURL = { "https://api.acme.dev/v1/orders?page=2" }
+        rules.beginNew(.block)
+        #expect(rules.editing?.testURL == "https://api.acme.dev/v1/orders?page=2")
+        rules.beginNew(.mapRemote, prefill: "https://x.dev/a")
+        #expect(rules.editing?.testURL == "https://x.dev/a")
+        rules.beginNewBreakpoint()
+        #expect(rules.editingBreakpoint?.testURL == "https://api.acme.dev/v1/orders?page=2")
+        rules.beginNewScript()
+        #expect(rules.editingScript?.testURL == "https://api.acme.dev/v1/orders?page=2")
+        rules.beginEdit(rules.ruleSet.rules[0].id)
+        #expect(rules.editing?.testURL == "https://api.acme.dev/v1/orders?page=2")
+    }
+
+    @Test func workspaceSelectedTestURLSkipsConnect() {
+        let model = WorkspaceModel()
+        let connect = makeFlow(method: "CONNECT", url: "https://maps.apple.com:443", status: nil, reason: .tunneledNotInSSLList)
+        let get = makeFlow(url: "https://api.acme.dev/v1/x?y=1")
+        model.ingest([.completed(connect), .completed(get)])
+        model.selection = connect.id
+        #expect(model.selectedTestURL == nil)
+        model.selection = get.id
+        #expect(model.selectedTestURL == "https://api.acme.dev/v1/x?y=1")
+    }
+}

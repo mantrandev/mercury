@@ -221,7 +221,7 @@ struct CodeSnippetLiveTests {
         #expect(value("X-Token", captured) == ["t'1\"2"], "\(language.title)")
         #expect(value("Content-Type", captured).first?.hasPrefix("application/json") == true, "\(language.title)")
         #expect(captured?.body == body, "\(language.title)")
-        try? server.close().wait()
+        try? await server.close()
         try? await group.shutdownGracefully()
         try? FileManager.default.removeItem(at: directory)
     }

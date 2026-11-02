@@ -14,6 +14,7 @@ public protocol ProxyServer: Sendable {
     var remoteAccessRequests: AsyncStream<RemoteAccessRequest> { get }
     func approveRemote(ip: String) async
     func denyRemote(ip: String) async
+    func runScript(_ rule: ScriptRule, on flow: Flow) async -> ScriptDryRunResult
 }
 
 extension ProxyServer {
@@ -39,4 +40,14 @@ extension ProxyServer {
 
     public func approveRemote(ip: String) async {}
     public func denyRemote(ip: String) async {}
+
+    public func runScript(_ rule: ScriptRule, on flow: Flow) async -> ScriptDryRunResult {
+        ScriptDryRunResult(
+            request: flow.request,
+            requestBody: flow.requestBody,
+            response: flow.response,
+            responseBody: flow.response == nil ? nil : flow.responseBody,
+            error: "proxy này không hỗ trợ chạy thử script"
+        )
+    }
 }

@@ -28,3 +28,34 @@ public struct ScriptRule: Identifiable, Sendable, Equatable, Codable {
         matcher.validationIssue
     }
 }
+
+public struct ScriptDryRunResult: Sendable, Equatable {
+    public var request: HTTPRequestHead
+    public var requestBody: Data
+    public var response: HTTPResponseHead?
+    public var responseBody: Data?
+    public var requestChanges: [String]
+    public var responseChanges: [String]
+    public var logs: [String]
+    public var error: String?
+
+    public init(
+        request: HTTPRequestHead,
+        requestBody: Data,
+        response: HTTPResponseHead?,
+        responseBody: Data?,
+        requestChanges: [String] = [],
+        responseChanges: [String] = [],
+        logs: [String] = [],
+        error: String? = nil
+    ) {
+        self.request = request
+        self.requestBody = requestBody
+        self.response = response
+        self.responseBody = responseBody
+        self.requestChanges = requestChanges
+        self.responseChanges = responseChanges
+        self.logs = logs
+        self.error = error
+    }
+}

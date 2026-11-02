@@ -19,8 +19,19 @@ struct PWCLI {
                         [--throttle <3g|edge|lte|loss|down:up:latency:loss>[@<url-pattern>]]...
                         [--dns <host-pattern>=<ip>]... [--upstream-proxy <http|socks5>://[user:pass@]host:port]
                         [--bypass <host-pattern>]... [--socks] [--socks-port <n>] [--reverse <port>=<http(s)://target>]...
-                        [--remote] [--allow <ip|cidr>]...
+                        [--reverse-keep-host] [--remote] [--allow <ip|cidr>]...
+           Mật khẩu proxy ngoài có thể đặt qua biến môi trường PW_UPSTREAM_PROXY_PASSWORD để không lộ trên dòng lệnh.
            pw-cli ca export <path>
+           pw-cli ca install-instructions
+           pw-cli rules list
+           pw-cli rules toggle <id|name>
+           pw-cli rules export|import <file.json>
+           pw-cli network export|import <file.json>
+           pw-cli proxy-host [--port <n>]
+
+    rules/network đọc và ghi trong ~/Library/Application Support/proxy_woman (đổi thư mục bằng PW_CONFIG_DIR).
+    App proxy_woman đang chạy theo dõi rules.json và network.json, nên tự nạp lại khi file đổi.
+    Một tiến trình "pw-cli start" đang chạy thì KHÔNG tự nạp lại, phải khởi động lại.
     """
 
     static func main() async {
@@ -30,8 +41,18 @@ struct PWCLI {
             guard let options = parseStart(arguments.dropFirst()) else { fail(usage, code: 64) }
             await start(options)
         case "ca":
+            if arguments.count == 2, arguments[1] == "install-instructions" {
+                printInstallInstructions()
+                return
+            }
             guard arguments.count == 3, arguments[1] == "export" else { fail(usage, code: 64) }
             exportCA(to: arguments[2])
+        case "rules":
+            runRules(Array(arguments.dropFirst()))
+        case "network":
+            runNetwork(Array(arguments.dropFirst()))
+        case "proxy-host":
+            printProxyHost(Array(arguments.dropFirst()))
         default:
             fail(usage, code: 64)
         }
@@ -186,7 +207,8 @@ struct PWCLI {
         default:
             return nil
         }
-        return ExternalProxy(kind: kind, host: host, port: port, username: components.user, password: components.password)
+        let password = components.password ?? (components.user == nil ? nil : ProcessInfo.processInfo.environment["PW_UPSTREAM_PROXY_PASSWORD"])
+        return ExternalProxy(kind: kind, host: host, port: port, username: components.user, password: password)
     }
 
     static func exportCA(to path: String) {
@@ -207,6 +229,7 @@ struct PWCLI {
         var network = NetworkSettings()
         var bypass: [String] = []
         var remote = RemoteAccessSettings()
+        var keepHost = false
         var remaining = arguments[...]
         while let flag = remaining.popFirst() {
             switch flag {
@@ -235,6 +258,8 @@ struct PWCLI {
             case "--bypass":
                 guard let value = remaining.popFirst(), !value.isEmpty else { return nil }
                 bypass.append(value)
+            case "--reverse-keep-host":
+                keepHost = true
             case "--remote":
                 remote.isEnabled = true
             case "--allow":
@@ -254,6 +279,11 @@ struct PWCLI {
                 network.reverseProxies.append(rule)
             default:
                 return nil
+            }
+        }
+        if keepHost {
+            for index in network.reverseProxies.indices {
+                network.reverseProxies[index].preserveHostHeader = true
             }
         }
         if !bypass.isEmpty {

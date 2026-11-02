@@ -85,6 +85,10 @@ public struct MainWindow: View {
             }
         }
         .modifier(FlowSearchField(model: model))
+        .sheet(isPresented: $model.onboardingPresented) {
+            OnboardingCard(model: model) { model.onboardingPresented = false }
+                .padding(PWSpace.s4)
+        }
         .sheet(item: $model.commentDraft) { draft in
             CommentEditor(draft: draft) { text in
                 model.setComment(draft.id, text)

@@ -42,11 +42,12 @@ final class RequestBodyPipe {
     private(set) var ended = false
     private var trailers: HTTPHeaders?
     let capture = BodyCapture()
+    var pacer: BodyPacer?
 
     var shouldPauseReads: Bool {
         switch mode {
         case .queueing: queuedBytes > Self.maxQueuedBytes
-        case .streaming(let channel): !channel.isWritable
+        case .streaming(let channel): !channel.isWritable || pacer?.isBacklogged == true
         default: false
         }
     }
@@ -62,7 +63,7 @@ final class RequestBodyPipe {
             queued.append(body)
             queuedBytes += body.readableBytes
         case .streaming(let channel):
-            channel.writeAndFlush(HTTPClientRequestPart.body(.byteBuffer(body)), promise: nil)
+            emit(body, to: channel)
         case .buffering(let limit, let completion):
             if buffer.readableBytes + body.readableBytes > limit {
                 mode = .discarding
@@ -83,7 +84,7 @@ final class RequestBodyPipe {
         switch mode {
         case .streaming(let channel):
             mode = .done
-            channel.writeAndFlush(HTTPClientRequestPart.end(trailers), promise: nil)
+            emitEnd(trailers, to: channel)
         case .buffering(_, let completion):
             mode = .done
             completion(buffer)
@@ -95,13 +96,13 @@ final class RequestBodyPipe {
     func attach(_ channel: Channel) {
         guard case .queueing = mode else { return }
         for part in queued {
-            channel.write(HTTPClientRequestPart.body(.byteBuffer(part)), promise: nil)
+            emit(part, to: channel, flush: false)
         }
         queued.removeAll()
         queuedBytes = 0
         if ended {
             mode = .done
-            channel.writeAndFlush(HTTPClientRequestPart.end(trailers), promise: nil)
+            emitEnd(trailers, to: channel)
         } else {
             mode = .streaming(channel)
             channel.flush()
@@ -109,10 +110,41 @@ final class RequestBodyPipe {
     }
 
     func replay(into channel: Channel) {
-        if !capture.data.isEmpty {
-            channel.write(HTTPClientRequestPart.body(.byteBuffer(ByteBuffer(bytes: capture.data))), promise: nil)
+        sendBuffered(capture.data.isEmpty ? nil : ByteBuffer(bytes: capture.data), to: channel)
+    }
+
+    func sendBuffered(_ body: ByteBuffer?, to channel: Channel) {
+        if let body, body.readableBytes > 0 {
+            emit(body, to: channel, flush: false)
         }
-        channel.writeAndFlush(HTTPClientRequestPart.end(nil), promise: nil)
+        emitEnd(nil, to: channel)
+    }
+
+    private func emit(_ body: ByteBuffer, to channel: Channel, flush: Bool = true) {
+        guard let pacer else {
+            if flush {
+                channel.writeAndFlush(HTTPClientRequestPart.body(.byteBuffer(body)), promise: nil)
+            } else {
+                channel.write(HTTPClientRequestPart.body(.byteBuffer(body)), promise: nil)
+            }
+            return
+        }
+        var remaining = body
+        while let slice = remaining.readSlice(length: min(BodyPacer.sliceBytes, remaining.readableBytes)), slice.readableBytes > 0 {
+            pacer.schedule(bytes: slice.readableBytes) {
+                channel.writeAndFlush(HTTPClientRequestPart.body(.byteBuffer(slice)), promise: nil)
+            }
+        }
+    }
+
+    private func emitEnd(_ trailers: HTTPHeaders?, to channel: Channel) {
+        guard let pacer else {
+            channel.writeAndFlush(HTTPClientRequestPart.end(trailers), promise: nil)
+            return
+        }
+        pacer.schedule(bytes: 0) {
+            channel.writeAndFlush(HTTPClientRequestPart.end(trailers), promise: nil)
+        }
     }
 
     func bufferAll(limit: Int, completion: @escaping (ByteBuffer?) -> Void) {

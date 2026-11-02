@@ -20,7 +20,11 @@ public actor NIOProxyServer: ProxyServer {
     public nonisolated let breakpointHits: AsyncStream<BreakpointHit>
     public nonisolated let remoteAccessRequests: AsyncStream<RemoteAccessRequest>
     nonisolated let remoteGate: RemoteAccessGate
+    private nonisolated let scriptHost = ScriptHost()
+    private nonisolated let dryRunHost = ScriptHost()
     private var wildcardChannel: Channel?
+    private var reconciling = false
+    private var reconcileAgain = false
     public nonisolated let webSocketMessages: AsyncStream<(flowID: UUID, message: WebSocketMessage)>
     private let webSocketContinuation: AsyncStream<(flowID: UUID, message: WebSocketMessage)>.Continuation
     private let breakpointTimeout: TimeAmount
@@ -132,7 +136,7 @@ public actor NIOProxyServer: ProxyServer {
         let factory = HandlerFactory(
             sink: sink,
             rules: ruleEngine,
-            scripts: ScriptHost(),
+            scripts: scriptHost,
             network: networkPolicy,
             mapRemoteTLS: mapRemoteTLS,
             breakpoints: breakpointCenter,
@@ -203,6 +207,51 @@ public actor NIOProxyServer: ProxyServer {
         Self.logger.notice("remote access \(settings.isEnabled ? "on" : "off", privacy: .public), \(settings.allowedClients.count) allowed entries")
     }
 
+    public nonisolated func runScript(_ rule: ScriptRule, on flow: Flow) async -> ScriptDryRunResult {
+        let request = ScriptMessage(
+            method: flow.request.method,
+            url: flow.request.rawURL ?? flow.request.url.absoluteString,
+            headers: flow.request.headers,
+            body: flow.requestBody
+        )
+        let host = dryRunHost
+        let requestResult = await withCheckedContinuation { continuation in
+            host.onRequest(rule, request: request) { continuation.resume(returning: $0) }
+        }
+        let editedRequest = requestResult.message ?? request
+        var logs = flow.bodyTruncated ? ["[chạy thử] body trong flow đã bị cắt ở \(Flow.maxStoredBodyBytes / 1024 / 1024) MB"] : []
+        logs += requestResult.logs
+        var head = flow.request
+        head.method = editedRequest.method ?? head.method
+        head.headers = editedRequest.headers
+        if let text = editedRequest.url, text != request.url, let url = URL(string: text) {
+            head.url = url
+            head.rawURL = text
+        }
+        var result = ScriptDryRunResult(
+            request: head,
+            requestBody: editedRequest.body,
+            response: flow.response,
+            responseBody: flow.response == nil ? nil : flow.responseBody,
+            requestChanges: requestResult.changed,
+            logs: logs,
+            error: requestResult.error
+        )
+        guard requestResult.error == nil, let response = flow.response else { return result }
+        let message = ScriptMessage(status: response.statusCode, headers: response.headers, body: flow.responseBody)
+        let responseResult = await withCheckedContinuation { continuation in
+            host.onResponse(rule, request: editedRequest, response: message) { continuation.resume(returning: $0) }
+        }
+        result.logs += responseResult.logs
+        result.error = responseResult.error
+        result.responseChanges = responseResult.changed
+        if let edited = responseResult.message {
+            result.response = HTTPResponseHead(statusCode: edited.status ?? response.statusCode, headers: edited.headers)
+            result.responseBody = edited.body
+        }
+        return result
+    }
+
     public func approveRemote(ip: String) async {
         remoteGate.approve(ip)
         Self.logger.notice("remote device approved: \(ip, privacy: .public)")
@@ -214,6 +263,19 @@ public actor NIOProxyServer: ProxyServer {
     }
 
     private func reconcileListeners() async {
+        if reconciling {
+            reconcileAgain = true
+            return
+        }
+        reconciling = true
+        repeat {
+            reconcileAgain = false
+            await reconcileOnce()
+        } while reconcileAgain
+        reconciling = false
+    }
+
+    private func reconcileOnce() async {
         guard let group, let factory, let proxyPort else { return }
         let wantsWildcard = remoteGate.settings.isEnabled && bindHost != "0.0.0.0" && bindHost != "::"
         if !wantsWildcard, let wildcardChannel {
@@ -241,7 +303,9 @@ public actor NIOProxyServer: ProxyServer {
                     .childChannelOption(.allowRemoteHalfClosure, value: true)
                     .childChannelInitializer { channel in
                         channel.eventLoop.makeCompletedFuture {
-                            try channel.pipeline.syncOperations.addHandler(SOCKS5ServerHandler { factory.make(eofReader: nil, socks: true) })
+                            try channel.pipeline.syncOperations.addHandler(SOCKS5ServerHandler(handshakeTimeout: factory.timeouts.clientHello) {
+                                factory.make(eofReader: nil, socks: true)
+                            })
                         }
                     }
                     .bind(host: bindHost, port: wantedSocksPort)

@@ -8,6 +8,11 @@ final class NetworkPolicy: Sendable {
         let dns: [(pattern: HostPatternList, address: String)]
         let proxy: ExternalProxy?
         let bypass: HostPatternList
+        let buckets: BandwidthBuckets
+
+        func bucket(for profile: NetworkProfile, upload: Bool) -> BandwidthBucket? {
+            buckets.bucket(for: profile, upload: upload)
+        }
 
         func condition(url: String, method: String) -> NetworkConditionRule? {
             conditions.first { entry in entry.matcher.map { $0.matches(url: url, method: method) } ?? true }?.rule
@@ -29,9 +34,10 @@ final class NetworkPolicy: Sendable {
 
     private let current: OSAllocatedUnfairLock<Snapshot>
     private let settingsBox: OSAllocatedUnfairLock<NetworkSettings>
+    private let buckets = BandwidthBuckets()
 
     init(_ settings: NetworkSettings = NetworkSettings()) {
-        current = OSAllocatedUnfairLock(initialState: Self.compile(settings))
+        current = OSAllocatedUnfairLock(initialState: Self.compile(settings, buckets: buckets))
         settingsBox = OSAllocatedUnfairLock(initialState: settings)
     }
 
@@ -44,18 +50,19 @@ final class NetworkPolicy: Sendable {
     }
 
     func update(_ settings: NetworkSettings) {
-        let compiled = Self.compile(settings)
+        let compiled = Self.compile(settings, buckets: buckets)
         current.withLock { $0 = compiled }
         settingsBox.withLock { $0 = settings }
     }
 
-    private static func compile(_ settings: NetworkSettings) -> Snapshot {
+    private static func compile(_ settings: NetworkSettings, buckets: BandwidthBuckets) -> Snapshot {
         let proxy = settings.externalProxy.flatMap { $0.isEnabled ? $0 : nil }
         return Snapshot(
             conditions: settings.networkConditions.filter(\.isEnabled).map { (rule: $0, matcher: $0.matcher.map(RuleEngine.CompiledMatcher.init)) },
             dns: settings.dnsOverrides.filter(\.isEnabled).map { (pattern: HostPatternList([$0.hostPattern]), address: $0.address) },
             proxy: proxy,
-            bypass: HostPatternList(proxy?.bypassHosts ?? [])
+            bypass: HostPatternList(proxy?.bypassHosts ?? []),
+            buckets: buckets
         )
     }
 }

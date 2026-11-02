@@ -68,6 +68,13 @@ public struct WorkspaceCommands: Commands {
             }
             .disabled(model == nil)
         }
+        CommandGroup(replacing: .help) {
+            Button("Hướng dẫn bắt đầu") {
+                UserDefaults.standard.set(false, forKey: OnboardingProgress.hiddenKey)
+                model?.onboardingPresented = true
+            }
+            .disabled(model == nil)
+        }
         CommandMenu("Công cụ") {
             Button("Rules…") { openWindow(id: RulesWindow.windowID) }
                 .keyboardShortcut("r", modifiers: [.command, .option])

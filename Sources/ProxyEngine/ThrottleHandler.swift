@@ -14,7 +14,7 @@ final class ThrottleHandler: ChannelDuplexHandler, RemovableChannelHandler {
     private static let logger = Logger(subsystem: "proxy_woman", category: "ThrottleHandler")
 
     let profileName: String
-    private let bytesPerSecond: Double?
+    private let bucket: BandwidthBucket?
     private let latency: TimeAmount
     private let lossPercent: Double
     private var nextFree = NIODeadline.now()
@@ -25,11 +25,10 @@ final class ThrottleHandler: ChannelDuplexHandler, RemovableChannelHandler {
     private var blackhole = false
     private let closeOnInputClosed: Bool
 
-    init(profile: NetworkProfile, upload: Bool, closeOnInputClosed: Bool = false) {
+    init(profile: NetworkProfile, upload: Bool, bucket: BandwidthBucket?, closeOnInputClosed: Bool = false) {
         self.closeOnInputClosed = closeOnInputClosed
         profileName = profile.name
-        let kbps = upload ? profile.uploadKbps : profile.downloadKbps
-        bytesPerSecond = kbps.map { Double(max($0, 1)) * 1000 / 8 }
+        self.bucket = bucket
         latency = upload ? .zero : .milliseconds(Int64(max(profile.latencyMs, 0)))
         lossPercent = min(max(profile.packetLossPercent, 0), 100)
         blackhole = lossPercent >= 100
@@ -50,11 +49,7 @@ final class ThrottleHandler: ChannelDuplexHandler, RemovableChannelHandler {
         }
         let now = NIODeadline.now()
         while let slice = buffer.readSlice(length: min(Self.sliceBytes, buffer.readableBytes)), slice.readableBytes > 0 {
-            var transmit = TimeAmount.zero
-            if let bytesPerSecond {
-                transmit = .nanoseconds(Int64(Double(slice.readableBytes) / bytesPerSecond * 1_000_000_000))
-            }
-            nextFree = max(nextFree, now) + transmit
+            nextFree = bucket?.reserve(slice.readableBytes, now: now) ?? max(nextFree, now)
             var deliverAt = max(nextFree + latency, lastDelivery)
             if lossPercent > 0, Double.random(in: 0..<100) < lossPercent {
                 deliverAt = deliverAt + max(.milliseconds(200), latency * 2)
@@ -78,7 +73,7 @@ final class ThrottleHandler: ChannelDuplexHandler, RemovableChannelHandler {
     }
 
     func channelReadComplete(context: ChannelHandlerContext) {
-        if bytesPerSecond == nil && latency == .zero && lossPercent == 0 {
+        if bucket == nil && latency == .zero && lossPercent == 0 {
             context.fireChannelReadComplete()
         }
     }

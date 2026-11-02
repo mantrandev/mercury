@@ -19,9 +19,38 @@ final class SOCKS5ServerHandler: ChannelInboundHandler, RemovableChannelHandler 
     private var stage = Stage.greeting
     private var buffer = ByteBuffer()
     private let makeHandler: () -> HTTPProxyHandler
+    private let handshakeTimeout: TimeAmount
+    private var timer: Scheduled<Void>?
 
-    init(makeHandler: @escaping () -> HTTPProxyHandler) {
+    init(handshakeTimeout: TimeAmount = .seconds(10), makeHandler: @escaping () -> HTTPProxyHandler) {
+        self.handshakeTimeout = handshakeTimeout
         self.makeHandler = makeHandler
+    }
+
+    func handlerAdded(context: ChannelHandlerContext) {
+        timer = context.eventLoop.assumeIsolated().scheduleTask(in: handshakeTimeout) {
+            guard self.stage != .handedOff else { return }
+            self.reject(context: context, reason: "handshake timed out")
+        }
+    }
+
+    func handlerRemoved(context: ChannelHandlerContext) {
+        timer?.cancel()
+        timer = nil
+    }
+
+    func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
+        if let channelEvent = event as? ChannelEvent, channelEvent == .inputClosed, stage != .handedOff {
+            reject(context: context, reason: "client closed before handshake finished")
+            return
+        }
+        context.fireUserInboundEventTriggered(event)
+    }
+
+    func channelInactive(context: ChannelHandlerContext) {
+        timer?.cancel()
+        timer = nil
+        context.fireChannelInactive()
     }
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
@@ -79,6 +108,8 @@ final class SOCKS5ServerHandler: ChannelInboundHandler, RemovableChannelHandler 
                 host = String(decoding: address.dropFirst(), as: UTF8.self)
             }
             stage = .handedOff
+            timer?.cancel()
+            timer = nil
             let authority = host.contains(":") ? "[\(host)]:\(port)" : "\(host):\(port)"
             let head = NIOHTTP1.HTTPRequestHead(version: .http1_1, method: .CONNECT, uri: authority, headers: HTTPHeaders([("host", authority)]))
             let handler = makeHandler()

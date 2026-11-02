@@ -40,7 +40,7 @@ let package = Package(
                 .product(name: "SwiftASN1", package: "swift-asn1"),
             ]
         ),
-        .executableTarget(name: "pw-cli", dependencies: ["Domain", "ProxyEngine", "Certificates"]),
+        .executableTarget(name: "pw-cli", dependencies: ["Domain", "ProxyEngine", "Certificates", "Persistence"]),
         .target(name: "Presentation", dependencies: ["Domain"]),
         .target(name: "SystemProxy", dependencies: ["Domain"]),
         .target(name: "Persistence", dependencies: ["Domain"]),

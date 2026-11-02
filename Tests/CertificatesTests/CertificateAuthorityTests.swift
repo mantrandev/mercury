@@ -23,6 +23,14 @@ struct CertificateAuthorityTests {
         #expect(FileManager.default.fileExists(atPath: directory.appending(path: "ca.pem").path))
     }
 
+    @Test func serialNumbersAreTwentyPositiveRandomBytes() throws {
+        let serials = (0..<50).map { _ in CertificateAuthority.randomSerialNumber() }
+        #expect(serials.allSatisfy { $0.bytes.count == 20 && $0.bytes.first! >= 0x01 && $0.bytes.first! <= 0x7F })
+        #expect(Set(serials.map { Array($0.bytes) }).count == 50)
+        let authority = try CertificateAuthority.makeInMemory()
+        #expect(authority.certificate.serialNumber.bytes.count == 20)
+    }
+
     @Test func rootUsesP256AndIsCertificateAuthority() throws {
         let authority = try CertificateAuthority.makeInMemory()
         #expect(P256.Signing.PublicKey(authority.certificate.publicKey) != nil)

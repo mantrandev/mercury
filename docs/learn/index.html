@@ -1,0 +1,2058 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>proxy_woman từ bên trong — khóa học</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23EDF0F4'/%3E%3Crect x='24' y='20' width='16' height='24' fill='%23FBE9E0' stroke='%23C1440E' stroke-width='4'/%3E%3Cpath d='M4 32h18M42 32h18M52 24l8 8-8 8' fill='none' stroke='%231B2A41' stroke-width='4'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#EDF0F4; --grid:#C9D2DC; --ink:#1B2A41; --ink-soft:#4A5A6E;
+    --rust:#C1440E; --rust-soft:#FBE9E0; --peach:#F4B08C; --white:#FFF;
+    --mut:#E7EAEF; --panel:#F4F6F8; --steel:#9AA6B4;
+    --good:#2E7D5B; --warn:#9A6A1F;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --hand:"Patrick Hand",ui-rounded,"Segoe Print",var(--mono);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;min-height:100%}
+  body{
+    font-family:var(--mono);background:var(--paper);color:var(--ink);padding:16px;
+    background-image:linear-gradient(var(--grid) .5px,transparent .5px),linear-gradient(90deg,var(--grid) .5px,transparent .5px);
+    background-size:24px 24px;
+  }
+  .sheet{width:100%;max-width:none;margin:0;border:1.5px solid var(--ink);outline:.5px solid var(--ink);
+         outline-offset:5px;padding:22px;background:rgba(237,240,244,.6)}
+  .content{width:100%;max-width:none;min-width:0}
+  h1{font-size:clamp(17px,3.4vw,24px);letter-spacing:.5px}
+  .sub{font-size:12px;color:var(--rust);font-weight:700;margin:4px 0 14px}
+  .meta{display:flex;flex-wrap:wrap;gap:5px 18px;font-size:10.5px;color:var(--ink-soft);
+        border-top:1px solid var(--grid);border-bottom:1px solid var(--grid);padding:9px 0;margin-bottom:16px}
+  .meta b{color:var(--ink);font-weight:700;letter-spacing:1px}
+  .meta .ok{color:var(--good)} .meta .hot{color:var(--rust)}
+  section{margin-top:22px}
+  h2{font-size:14px;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:9px;
+     padding-bottom:6px;border-bottom:1.2px solid var(--ink)}
+  h3{font-size:13.5px;margin:14px 0 7px}
+  p{font-size:12px;line-height:1.7;color:var(--ink-soft);margin:9px 0}
+  p b,li b,td b{color:var(--ink);font-weight:700}
+  a{color:var(--rust)}
+  .k{font-size:10px;font-weight:700;letter-spacing:2px;color:var(--ink-soft)}
+  .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+  .tab{font-family:var(--mono);font-size:11.5px;padding:8px 12px;cursor:pointer;
+       background:var(--white);border:1.2px solid var(--ink);color:var(--ink);transition:all .15s}
+  .tab:hover{box-shadow:3px 3px 0 var(--ink);transform:translateY(-2px)}
+  .tab.active{background:var(--ink);color:var(--white)}
+  .tab.active .n{color:var(--peach)}
+  .tab .n{font-weight:700;margin-right:6px}
+  .stage-wrap{border:1.2px solid var(--ink);background:var(--white);position:relative}
+  .stage-wrap svg{display:block;width:100%;height:auto}
+  .lanehdr{font-size:13px;font-weight:700;letter-spacing:1px}
+  .divider{stroke:var(--grid);stroke-width:1.2;stroke-dasharray:4 4}
+  .node rect{fill:var(--white);stroke:var(--ink);stroke-width:1.2;transition:all .3s}
+  .node .lbl{font-size:12px;font-weight:700;fill:var(--ink)}
+  .node .sub2{font-size:9.5px;fill:var(--ink-soft)}
+  .node.active rect{fill:var(--rust-soft);stroke:var(--rust);stroke-width:2}
+  .node.active .lbl{fill:var(--rust)}
+  .edge{stroke:var(--ink-soft);stroke-width:1.2;fill:none}
+  .panel{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  .desc,.mind{border:1.2px solid var(--ink);background:var(--white);padding:14px;min-height:120px}
+  .desc{border-color:var(--ink-soft)}
+  .mind{border-color:var(--rust)}
+  .mind .k{color:var(--rust)}
+  .desc h3,.mind h3{font-size:13.5px;margin:6px 0 8px}
+  .desc p{color:var(--ink-soft)} .mind p{color:var(--ink)}
+  .cost{margin-top:10px;font-size:11px;font-weight:700}
+  .desc .cost{color:var(--ink)} .mind .cost{color:var(--rust)}
+  .flag{margin-top:8px;font-size:11px;line-height:1.65;font-weight:700;padding:7px 10px;border:1px dashed;
+        color:var(--ink);border-color:var(--steel);background:var(--panel)}
+  .flag.hot{color:var(--rust);border-color:var(--rust);background:var(--rust-soft)}
+  .flag.ok{color:var(--good);border-color:var(--good);background:var(--white)}
+  .tiles{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+  .tile{flex:1 1 150px;border:1.2px solid var(--ink);background:var(--white);padding:11px 13px}
+  .tile .k{display:block;margin-bottom:4px}
+  .tile .v{font-size:21px;font-weight:700;color:var(--ink);line-height:1.2}
+  .tile .u{font-size:10.5px;color:var(--ink-soft)}
+  .tile.hot{border-color:var(--rust)} .tile.hot .v{color:var(--rust)}
+  .bar{margin-bottom:13px}
+  .bar .lbl{display:flex;justify-content:space-between;gap:12px;font-size:11.5px;margin-bottom:4px}
+  .bar .val{font-weight:700}
+  .bar .track{height:13px;background:var(--mut);border:1px solid var(--grid)}
+  .bar .fill{height:100%;background:var(--ink);transition:width .2s}
+  .bar.hot .fill{background:var(--rust)}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:11.5px}
+  thead th{text-align:left;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-soft);
+           font-weight:700;padding:0 12px 7px 0;border-bottom:1.2px solid var(--ink)}
+  tbody td{padding:9px 12px 9px 0;border-bottom:1px solid var(--grid);vertical-align:top;color:var(--ink-soft)}
+  tbody tr:hover td{background:var(--white);color:var(--ink)}
+  thead th:last-child,tbody td:last-child{padding-right:0}
+  .x{color:var(--rust);font-weight:700} .yes{color:var(--good);font-weight:700}
+  .filter-field{display:block;width:100%;font-family:var(--mono);font-size:12px;line-height:1.4;color:var(--ink);
+                background:var(--white);border:1.2px solid var(--ink);padding:12px 14px;margin:0 0 18px;outline:none;
+                transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+  .filter-field:focus{border-color:var(--rust);box-shadow:3px 3px 0 var(--ink);transform:translateY(-2px)}
+  .filter-field::placeholder{color:var(--steel)}
+  .interactive-table{border-collapse:separate;border-spacing:0 8px;margin:4px 0 12px}
+  .interactive-table thead th{padding:0 16px 8px}
+  .interactive-table tbody tr[data-interactive]{cursor:pointer;transition:box-shadow .15s ease,transform .15s ease}
+  .interactive-table tbody tr[data-interactive] td{padding:14px 16px;vertical-align:middle;background:rgba(255,255,255,.48);
+                                                     border-top:1px solid var(--grid);border-bottom:1px solid var(--grid)}
+  .interactive-table tbody tr[data-interactive] td:first-child{border-left:1px solid var(--grid)}
+  .interactive-table tbody tr[data-interactive] td:last-child{border-right:1px solid var(--grid)}
+  .interactive-table tbody tr[data-interactive]:not(.selected):hover{box-shadow:3px 3px 0 var(--ink);transform:translateY(-2px)}
+  .interactive-table tbody tr[data-interactive]:not(.selected):hover td{background:var(--white);border-color:var(--ink)}
+  .interactive-table tbody tr.selected td,.interactive-table tbody tr.selected:hover td{background:var(--rust-soft);color:var(--ink);border-color:var(--rust)}
+  .interactive-table tbody tr.selected:hover{box-shadow:none;transform:none}
+  .inline-detail-row td{padding:0;border-bottom:0;background:transparent!important}
+  .detail-reveal{display:grid;grid-template-rows:0fr;opacity:0;transform:translateY(-4px);
+                 transition:grid-template-rows .28s cubic-bezier(.2,.8,.2,1),opacity .18s ease,transform .28s cubic-bezier(.2,.8,.2,1)}
+  .detail-reveal-inner{min-height:0;overflow:hidden}
+  .inline-detail-row.open .detail-reveal{grid-template-rows:1fr;opacity:1;transform:translateY(0)}
+  [hidden]{display:none!important}
+  pre{background:var(--white);border:1.2px solid var(--ink-soft);padding:12px 14px;overflow-x:auto;margin:12px 0}
+  code{font-family:var(--mono);font-size:11.5px}
+  pre code{color:var(--ink);line-height:1.65}
+  p code,li code,td code{background:var(--white);border:1px solid var(--grid);padding:1px 5px;font-size:11px}
+  .c-red{color:var(--rust)} .c-grn{color:var(--good)} .c-amb{color:var(--warn)}
+  .c-blu{color:var(--ink-soft)} .c-dim{color:var(--steel)}
+  ol.steps{list-style:none;counter-reset:s;margin:12px 0}
+  ol.steps li{counter-increment:s;position:relative;padding-left:26px;margin-bottom:10px;
+              font-size:11.5px;line-height:1.65;color:var(--ink-soft)}
+  ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:17px;height:17px;line-height:17px;
+       text-align:center;border-radius:50%;background:var(--ink);color:var(--white);font-size:10px;font-weight:700}
+  ol.steps li b{display:block;color:var(--ink)}
+  .legend{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  .lg{border:1.2px solid var(--steel);padding:12px}
+  .lg.hot{border-color:var(--rust)}
+  .lg h4{font-size:12px;letter-spacing:1px;margin-bottom:8px;color:var(--ink-soft)}
+  .lg.hot h4{color:var(--rust)}
+  .lg .item{font-size:11.5px;line-height:1.55;margin-bottom:7px;padding-left:22px;position:relative;color:var(--ink-soft)}
+  .lg .item b{position:absolute;left:0;top:0;width:16px;height:16px;line-height:16px;text-align:center;
+              border-radius:50%;font-size:10px;color:var(--white);background:var(--steel)}
+  .lg.hot .item b{background:var(--peach);color:var(--ink)}
+  .lg .item.on{color:var(--ink);font-weight:600}
+  .lg .item.on b{background:var(--rust);color:var(--white)}
+  .controls{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+  button{font-family:var(--mono);font-size:12px;padding:8px 16px;cursor:pointer;
+         background:var(--ink);color:var(--white);border:none;transition:all .15s}
+  button:hover{background:var(--rust)}
+  button.ghost{background:var(--white);color:var(--ink);border:1.2px solid var(--ink)}
+  button.ghost:hover{box-shadow:3px 3px 0 var(--ink)}
+  .dots{display:flex;gap:5px;margin-left:auto}
+  .dot{width:9px;height:9px;border:1px solid var(--ink);background:var(--white);cursor:pointer}
+  .dot.on{background:var(--rust);border-color:var(--rust)}
+  .dot.past{background:var(--ink-soft);border-color:var(--ink-soft)}
+  .foot{font-size:10px;color:var(--ink-soft);margin-top:16px;line-height:1.7;
+        border-top:1px solid var(--grid);padding-top:10px}
+  .card{border:1.2px solid var(--ink-soft);background:var(--white);padding:16px 18px;margin:14px 0}
+  .card > :last-child{margin-bottom:0}
+  .card-top{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  .dang{font-size:10px;font-weight:700;letter-spacing:2px;color:var(--rust);text-transform:uppercase;flex:1;min-width:0;padding-top:4px}
+  .card h3:first-of-type{margin-top:0}
+  .done-btn{font-size:10px;letter-spacing:1px;padding:5px 10px;background:var(--white);color:var(--ink-soft);
+            border:1.2px solid var(--grid);white-space:nowrap}
+  .done-btn:hover{background:var(--white);border-color:var(--ink);color:var(--ink);box-shadow:3px 3px 0 var(--ink);transform:translateY(-2px)}
+  .done-btn.on{background:var(--good);border-color:var(--good);color:var(--white)}
+  .done-btn.on:hover{background:var(--good);box-shadow:3px 3px 0 var(--ink)}
+  pre.mat{font-family:var(--mono);font-size:11.5px;line-height:1.65;color:var(--ink);white-space:pre}
+  .eq{display:block;font-family:var(--mono);font-size:12.5px;text-align:center;color:var(--ink);
+      background:var(--white);border:1.2px solid var(--rust);padding:11px 13px;margin:12px 0;overflow-x:auto;white-space:nowrap}
+  details.ex{border:1.2px solid var(--grid);background:var(--white);margin:12px 0}
+  details.ex[open]{border-color:var(--ink)}
+  details.ex > summary{cursor:pointer;list-style:none;padding:12px 14px;font-size:11.5px;line-height:1.6;
+                       display:flex;gap:10px;align-items:flex-start;color:var(--ink);transition:all .15s}
+  details.ex > summary::-webkit-details-marker{display:none}
+  details.ex > summary:hover{background:var(--panel)}
+  details.ex > summary::after{content:"SHOW SOLUTION";margin-left:auto;flex:none;align-self:center;
+      font-size:10px;letter-spacing:1.5px;color:var(--rust);border:1px solid var(--rust);padding:4px 8px;white-space:nowrap}
+  details.ex[open] > summary::after{content:"HIDE";color:var(--ink-soft);border-color:var(--steel)}
+  .exno{font-size:10px;letter-spacing:1px;color:var(--white);background:var(--ink-soft);padding:3px 6px;flex:none;white-space:nowrap}
+  .sol{padding:2px 14px 14px;border-top:1px solid var(--grid);font-size:11.5px;line-height:1.7;color:var(--ink-soft)}
+  .sol > :last-child{margin-bottom:0}
+  .sol b{color:var(--ink)}
+  .paper{border:1.2px solid var(--ink);background:var(--white);margin:16px 0}
+  .paper-head{padding:14px 16px;border-bottom:1.2px solid var(--ink);background:var(--panel)}
+  .paper-head .sch{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-soft);margin:0 0 5px}
+  .paper-head .ttl{font-family:var(--hand);font-size:19px;letter-spacing:.3px;margin:0;color:var(--ink)}
+  .paper-head .sub{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-soft);margin:6px 0 0;font-weight:400}
+  .paper-body{padding:2px 16px 16px}
+  .q{border-top:1px solid var(--grid);padding-top:14px;margin-top:14px}
+  .q:first-child{border-top:none}
+  .q-head{display:flex;gap:12px;align-items:baseline;margin-bottom:7px}
+  .q-no{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--rust);font-weight:700;white-space:nowrap}
+  .q-pt{font-size:10px;color:var(--steel);margin-left:auto;white-space:nowrap}
+  .q-body{font-size:11.5px;line-height:1.7;color:var(--ink-soft)}
+  .q-body > p:first-child{margin-top:0;color:var(--ink)}
+  .ans{margin-top:12px;padding:13px 15px;background:var(--white);border:1.2px solid var(--rust);overflow-x:auto}
+  .ans > :last-child{margin-bottom:0}
+  .ans .lab{display:block;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--rust);font-weight:700;margin-bottom:7px}
+  .ans p{color:var(--ink)}
+  .view{margin-top:4px}
+  .view > h2:first-child{margin-top:0}
+  .view .controls{margin-top:22px;padding-top:14px;border-top:1px solid var(--grid)}
+  .view .controls .pill{margin-left:auto;margin-right:auto;letter-spacing:1px}
+  .view .controls button[disabled]{opacity:.35;cursor:default;box-shadow:none;transform:none}
+  .app-shell{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:start;width:100%;min-width:0}
+  .sidebar-slot{width:320px;min-width:0;transition:width .22s cubic-bezier(.2,.8,.2,1)}
+  .sidebar{width:320px;max-height:calc(100vh - 54px);position:sticky;top:16px;overflow-y:auto;
+           background:var(--white);border:1.2px solid var(--ink);padding:10px;transform:translateX(0);
+           transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+  .app-shell.nav-collapsed{gap:0}
+  .app-shell.nav-collapsed .sidebar-slot{width:0}
+  .app-shell.nav-collapsed .sidebar{transform:translateX(calc(-100% - 18px))}
+  .app-main{width:100%;min-width:0}
+  .sidebar-top,.nav-progress-head,.nav-topline{display:flex;align-items:center;gap:10px}
+  .sidebar-top{justify-content:space-between;border-bottom:1.2px solid var(--ink);padding-bottom:8px;margin-bottom:10px}
+  .sidebar-close{padding:5px 9px;line-height:1}
+  .nav-progress{border:1px solid var(--grid);background:var(--panel);padding:10px;margin-bottom:10px}
+  .nav-progress-head{justify-content:space-between;font-size:11px;margin-bottom:7px}
+  .nav-progress-head strong{color:var(--rust)}
+  .nav-progress-track{height:9px;background:var(--mut);border:1px solid var(--grid)}
+  .nav-progress-fill{height:100%;width:var(--progress);background:var(--rust)}
+  .nav-section{border-bottom:1.2px solid var(--ink);padding:6px 0;margin:10px 0 8px}
+  .nav-item{display:flex;align-items:center;gap:8px;text-align:left;width:100%;padding:9px 10px;margin-bottom:6px;
+            background:var(--white);border:1.2px solid var(--grid);color:var(--ink)}
+  .nav-item:hover{background:var(--white);border-color:var(--ink);color:var(--ink)}
+  .nav-item.active{background:var(--ink);border-color:var(--ink);color:var(--white)}
+  .nav-item .ic{color:var(--rust)}
+  .nav-item.active .ic{color:var(--peach)}
+  .nav-group{border:1px solid var(--grid);background:var(--white);margin-bottom:6px}
+  .nav-group.open{border-color:var(--ink)}
+  .nav-group-toggle{display:flex;align-items:flex-start;gap:8px;text-align:left;width:100%;padding:16px 12px;
+                    background:transparent;border:0;color:var(--ink)}
+  .nav-group-toggle:hover{background:var(--panel);color:var(--ink)}
+  .nav-arrow{color:var(--rust);font-size:10px;line-height:1.6}
+  .nav-copy{min-width:0;flex:1}
+  .nav-name{display:block;color:var(--ink);font-size:12.5px;font-weight:700;line-height:1.4}
+  .nav-group.done .nav-name{color:var(--good)}
+  .nav-sub{display:block;color:var(--ink-soft);font-size:10.5px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nav-count{color:var(--steel);font-size:11px;font-weight:700;white-space:nowrap}
+  .nav-count.hot{color:var(--rust)}
+  .nav-count.ok{color:var(--good)}
+  .nav-children{display:none;border-top:1px solid var(--grid);padding:8px}
+  .nav-group.open .nav-children{display:block}
+  .nav-child{display:grid;grid-template-columns:12px auto minmax(0,1fr);align-items:baseline;gap:6px;text-align:left;
+             width:100%;padding:16px 12px;background:transparent;border:0;color:var(--ink-soft);line-height:1.6}
+  .nav-child:hover{background:var(--mut);color:var(--ink)}
+  .nav-child.active{background:var(--rust-soft);color:var(--ink)}
+  .nav-mark{color:var(--steel)}
+  .nav-child.done .nav-mark{color:var(--good)}
+  .nav-order{color:var(--ink);font-weight:700;white-space:nowrap}
+  .nav-child.active .nav-order{color:var(--rust)}
+  .nav-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nav-topline{margin-bottom:12px}
+  .pill{border:1px solid var(--grid);background:var(--white);padding:6px 9px;font-size:10.5px;color:var(--ink-soft)}
+  .nav-scrim{display:none}
+  body.nav-lock{overflow:hidden}
+  @media(max-width:900px){
+    .app-shell{display:block}
+    .sidebar-slot{width:0}
+    .sidebar{position:fixed;z-index:60;top:0;bottom:0;left:0;width:min(320px,calc(100vw - 40px));max-height:none;
+             transform:translateX(-100%)}
+    .app-shell.nav-collapsed .sidebar{transform:translateX(-100%)}
+    .app-shell.nav-open .sidebar{transform:translateX(0)}
+    .nav-scrim{display:block;position:fixed;z-index:55;inset:0;background:rgba(27,42,65,.45)}
+  }
+  @media(max-width:660px){body{padding:8px}.sheet{padding:14px}.panel,.legend{grid-template-columns:1fr}
+    .card{padding:13px 14px}.paper-body{padding:2px 12px 12px}pre.mat{font-size:10.3px}.eq{font-size:11px}
+    .interactive-table,.interactive-table tbody,.interactive-table tr,.interactive-table td{display:block;width:100%}
+    .interactive-table thead{display:none}
+    .interactive-table tbody tr[data-interactive]{border:1.2px solid var(--ink);background:var(--white);margin:10px 0;padding:12px}
+    .interactive-table tbody tr.selected{border-color:var(--rust)}
+    .interactive-table tbody tr[data-interactive] td{border:0!important;padding:6px 0;background:transparent!important}
+    .interactive-table tbody tr.inline-detail-row{border:0;background:transparent;padding:0;margin:0}
+    .interactive-table tbody tr.inline-detail-row.open{margin-bottom:16px}}
+  @media(prefers-reduced-motion:reduce){.tab,button,.filter-field,.interactive-table tbody tr[data-interactive],.detail-reveal,.sidebar-slot,.sidebar{transition:none}}
+  h1,h3,h4{font-family:var(--hand)}
+  h1{font-size:clamp(20px,3.6vw,28px)}
+  h3{font-size:16px}
+  h4{font-size:15px;margin:16px 0 6px}
+  .lead{font-size:12.5px;line-height:1.75;color:var(--ink);margin:10px 0}
+  .card ul{margin:8px 0 8px 18px}
+  .card li{font-size:12px;line-height:1.7;color:var(--ink-soft);margin:3px 0}
+  .flag .lab{display:block;font-size:10px;letter-spacing:2px;text-transform:uppercase;margin-bottom:3px}
+  .src{font-size:10.5px;color:var(--ink-soft);margin:-6px 0 12px}
+  .src code{font-size:10.5px}
+  details.ex > summary::after{content:"XEM LỜI GIẢI"}
+  details.ex[open] > summary::after{content:"ẨN"}
+  .player{border:1.2px solid var(--ink);background:var(--white);margin:14px 0}
+  .player-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--grid);background:var(--panel)}
+  .player-head .k{color:var(--rust)}
+  .player-time{font-size:10.5px;color:var(--ink-soft);white-space:nowrap}
+  .player svg{display:block;width:100%;height:auto}
+  .player .nd rect{fill:var(--white);stroke:var(--ink);stroke-width:1.2;transition:fill .3s,stroke .3s}
+  .player .nd{transition:opacity .3s}
+  .player .nd .lbl{font-size:12.5px;font-weight:700;fill:var(--ink)}
+  .player .nd .sub2{font-size:10px;fill:var(--ink-soft)}
+  .player .nd.hot rect{fill:var(--rust-soft);stroke:var(--rust);stroke-width:2}
+  .player .nd.hot .lbl{fill:var(--rust)}
+  .player .nd.ok rect{stroke:var(--good);stroke-width:2}
+  .player .nd.ok .lbl{fill:var(--good)}
+  .player .nd.dim{opacity:.28}
+  .player .wire{stroke:var(--grid);stroke-width:1.4;stroke-dasharray:4 4;fill:none;transition:stroke .3s}
+  .player .wire.on{stroke:var(--ink-soft);stroke-dasharray:none}
+  .player .wire.tls{stroke:var(--good);stroke-width:3;stroke-dasharray:none}
+  .player .wire.raw{stroke:var(--warn);stroke-width:2.2;stroke-dasharray:9 4}
+  .player .wire.cut{stroke:var(--rust);stroke-width:1.6;stroke-dasharray:2 5}
+  .player .pkt rect{stroke-width:1.2}
+  .player .pkt text{font-size:10.5px;font-weight:700}
+  .player .pkt.ink rect{fill:var(--ink);stroke:var(--ink)}
+  .player .pkt.ink text{fill:var(--white)}
+  .player .pkt.rust rect{fill:var(--rust-soft);stroke:var(--rust)}
+  .player .pkt.rust text{fill:var(--rust)}
+  .player .pkt.good rect{fill:var(--white);stroke:var(--good)}
+  .player .pkt.good text{fill:var(--good)}
+  .player .pkt.warn rect{fill:var(--white);stroke:var(--warn)}
+  .player .pkt.warn text{fill:var(--warn)}
+  .player-cap{min-height:62px;padding:11px 14px;border-top:1px solid var(--grid);font-size:12px;line-height:1.7;color:var(--ink)}
+  .player-cap .no{color:var(--rust);font-weight:700;margin-right:8px}
+  .player-cap code{background:var(--panel);border:1px solid var(--grid);padding:1px 5px;font-size:11px}
+  .player-note{margin:0 14px 12px;white-space:pre;overflow-x:auto;font-size:11px;line-height:1.6;background:var(--panel);border:1px dashed var(--steel);padding:8px 10px;color:var(--ink)}
+  .player-bar{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--grid);background:var(--panel)}
+  .player-bar button{padding:6px 11px;font-size:11px}
+  .player-track{flex:1;display:flex;gap:3px;min-width:60px}
+  .player-track i{flex:1;height:8px;background:var(--mut);border:1px solid var(--grid);cursor:pointer}
+  .player-track i.past{background:var(--ink-soft);border-color:var(--ink-soft)}
+  .player-track i.on{background:var(--rust);border-color:var(--rust)}
+  .deck{border:1.2px solid var(--ink);background:var(--white);padding:16px}
+  .deck-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:11px;color:var(--ink-soft)}
+  .deck-top b{color:var(--ink)}
+  .deck-top .pill.on{border-color:var(--rust);color:var(--rust)}
+  .fc{position:relative;min-height:230px;border:1.2px solid var(--ink-soft);background:var(--panel);padding:38px 24px 24px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;transition:box-shadow .15s,transform .15s}
+  .fc:hover{box-shadow:3px 3px 0 var(--ink);transform:translateY(-2px)}
+  .fc.back{border-color:var(--rust);background:var(--white)}
+  .fc-side{position:absolute;top:10px;left:12px;font-size:10px;letter-spacing:2px;color:var(--ink-soft)}
+  .fc-tag{position:absolute;top:10px;right:12px;font-size:10px;letter-spacing:1px;color:var(--rust)}
+  .fc-q{font-size:15px;line-height:1.6;color:var(--ink);font-weight:700}
+  .fc-a{font-size:12.5px;line-height:1.75;color:var(--ink)}
+  .fc-a code,.fc-q code{background:var(--white);border:1px solid var(--grid);padding:1px 5px;font-size:11.5px}
+  .fc-known{position:absolute;bottom:10px;right:12px;font-size:10px;letter-spacing:1.5px;color:var(--good);font-weight:700}
+  .deck .controls{margin-top:12px}
+  .deck button.ok-btn{background:var(--good)}
+  .deck button.ok-btn:hover{background:var(--ink)}
+  @media(prefers-reduced-motion:reduce){.fc,.player .nd,.player .nd rect,.player .wire{transition:none}}
+</style>
+</head>
+<body>
+<div class="sheet">
+<div class="app-shell" id="appShell">
+<div class="sidebar-slot">
+  <aside class="sidebar" id="sidebar" aria-label="Mục lục khóa học">
+    <div class="sidebar-top">
+      <span class="k">MỤC LỤC KHÓA HỌC</span>
+      <button class="ghost sidebar-close" id="navClose" type="button" aria-label="Đóng menu">×</button>
+    </div>
+    <div class="nav-progress">
+      <div class="nav-progress-head"><span>TIẾN ĐỘ</span><strong id="progText">0/0</strong></div>
+      <div class="nav-progress-track"><div class="nav-progress-fill" id="progFill" style="--progress:0%"></div></div>
+    </div>
+    <button class="nav-item" type="button" data-go="overview"><span class="ic">◇</span>Bản đồ khóa học</button>
+
+    <div class="nav-section"><span class="k">BÀI HỌC</span></div>
+    <div class="nav-group open">
+      <button class="nav-group-toggle" type="button" data-nav-group-toggle aria-expanded="true" aria-controls="mod1">
+        <span class="nav-arrow">▾</span>
+        <span class="nav-copy"><span class="nav-name">Module 1 · Nền tảng</span><span class="nav-sub">Bài 01–03 · HTTP, CONNECT, TLS</span></span>
+        <span class="nav-count" data-count="l01,l02,l03">0/3</span>
+      </button>
+      <div class="nav-children" id="mod1">
+        <button class="nav-child" type="button" data-go="l01"><span class="nav-mark">·</span><span class="nav-order">Bài 01</span><span class="nav-title">HTTP đi qua proxy</span></button>
+        <button class="nav-child" type="button" data-go="l02"><span class="nav-mark">·</span><span class="nav-order">Bài 02</span><span class="nav-title">CONNECT và tunnel</span></button>
+        <button class="nav-child" type="button" data-go="l03"><span class="nav-mark">·</span><span class="nav-order">Bài 03</span><span class="nav-title">ClientHello, SNI, ALPN</span></button>
+      </div>
+    </div>
+    <div class="nav-group">
+      <button class="nav-group-toggle" type="button" data-nav-group-toggle aria-expanded="false" aria-controls="mod2">
+        <span class="nav-arrow">▸</span>
+        <span class="nav-copy"><span class="nav-name">Module 2 · HTTPS MITM</span><span class="nav-sub">Bài 04–06 · CA, leaf, pinning</span></span>
+        <span class="nav-count" data-count="l04,l05,l06">0/3</span>
+      </button>
+      <div class="nav-children" id="mod2">
+        <button class="nav-child" type="button" data-go="l04"><span class="nav-mark">·</span><span class="nav-order">Bài 04</span><span class="nav-title">Root CA và chuỗi tin cậy</span></button>
+        <button class="nav-child" type="button" data-go="l05"><span class="nav-mark">·</span><span class="nav-order">Bài 05</span><span class="nav-title">Tạo leaf cert theo yêu cầu</span></button>
+        <button class="nav-child" type="button" data-go="l06"><span class="nav-mark">·</span><span class="nav-order">Bài 06</span><span class="nav-title">MITM đầy đủ và pinning</span></button>
+      </div>
+    </div>
+    <div class="nav-group">
+      <button class="nav-group-toggle" type="button" data-nav-group-toggle aria-expanded="false" aria-controls="mod3">
+        <span class="nav-arrow">▸</span>
+        <span class="nav-copy"><span class="nav-name">Module 3 · SwiftNIO</span><span class="nav-sub">Bài 07–08 · pipeline, upstream</span></span>
+        <span class="nav-count" data-count="l07,l08">0/2</span>
+      </button>
+      <div class="nav-children" id="mod3">
+        <button class="nav-child" type="button" data-go="l07"><span class="nav-mark">·</span><span class="nav-order">Bài 07</span><span class="nav-title">Channel pipeline</span></button>
+        <button class="nav-child" type="button" data-go="l08"><span class="nav-mark">·</span><span class="nav-order">Bài 08</span><span class="nav-title">Upstream, timeout, thử lại</span></button>
+      </div>
+    </div>
+    <div class="nav-group">
+      <button class="nav-group-toggle" type="button" data-nav-group-toggle aria-expanded="false" aria-controls="mod4">
+        <span class="nav-arrow">▸</span>
+        <span class="nav-copy"><span class="nav-name">Module 4 · macOS</span><span class="nav-sub">Bài 09–10 · system proxy, app</span></span>
+        <span class="nav-count" data-count="l09,l10">0/2</span>
+      </button>
+      <div class="nav-children" id="mod4">
+        <button class="nav-child" type="button" data-go="l09"><span class="nav-mark">·</span><span class="nav-order">Bài 09</span><span class="nav-title">Bật system proxy</span></button>
+        <button class="nav-child" type="button" data-go="l10"><span class="nav-mark">·</span><span class="nav-order">Bài 10</span><span class="nav-title">Request từ app nào</span></button>
+      </div>
+    </div>
+    <div class="nav-group">
+      <button class="nav-group-toggle" type="button" data-nav-group-toggle aria-expanded="false" aria-controls="mod5">
+        <span class="nav-arrow">▸</span>
+        <span class="nav-copy"><span class="nav-name">Module 5 · Từ byte tới UI</span><span class="nav-sub">Bài 11 · event, lô, lọc</span></span>
+        <span class="nav-count" data-count="l11">0/1</span>
+      </button>
+      <div class="nav-children" id="mod5">
+        <button class="nav-child" type="button" data-go="l11"><span class="nav-mark">·</span><span class="nav-order">Bài 11</span><span class="nav-title">Từ event tới bảng flow</span></button>
+      </div>
+    </div>
+    <div class="nav-group">
+      <button class="nav-group-toggle" type="button" data-nav-group-toggle aria-expanded="false" aria-controls="mod6">
+        <span class="nav-arrow">▸</span>
+        <span class="nav-copy"><span class="nav-name">Module 6 · Đi tiếp</span><span class="nav-sub">Bài 12 · WebSocket, HTTP/2, rules</span></span>
+        <span class="nav-count" data-count="l12">0/1</span>
+      </button>
+      <div class="nav-children" id="mod6">
+        <button class="nav-child" type="button" data-go="l12"><span class="nav-mark">·</span><span class="nav-order">Bài 12</span><span class="nav-title">Còn thiếu gì, sửa ở đâu</span></button>
+      </div>
+    </div>
+    <div class="nav-section"><span class="k">THỰC HÀNH</span></div>
+    <button class="nav-item" type="button" data-go="lab"><span class="ic">▣</span>Lab với pw-cli</button>
+    <button class="nav-item" type="button" data-go="cards"><span class="ic">◈</span>Flashcard · 33 thẻ</button>
+    <button class="nav-item" type="button" data-go="exam"><span class="ic">✎</span>Kiểm tra cuối khóa</button>
+  </aside>
+</div>
+<div class="nav-scrim" id="navScrim" hidden></div>
+<main class="content app-main">
+
+  <div class="nav-topline">
+    <button class="ghost" id="navToggle" type="button" aria-controls="sidebar" aria-expanded="true">☰ MỤC LỤC</button>
+    <span class="pill">proxy_woman @ 811fd21</span>
+  </div>
+
+  <h1>proxy_woman từ bên trong — debugging proxy hoạt động thế nào</h1>
+  <div class="sub">Học cách một proxy như Proxyman nhìn thấy HTTPS: animation từng bước, code thật trong repo, bài tập có lời giải, flashcard.</div>
+  <div class="meta">
+    <span><b>NGUỒN</b> Sources/ tại commit 811fd21</span>
+    <span><b>CÁCH HỌC</b> xem animation → đọc → làm bài → bấm “ĐÃ HIỂU”</span>
+    <span><b>TIẾN ĐỘ</b> <span class="ok">lưu trong trình duyệt này</span></span>
+  </div>
+
+  <section class="view" data-view="overview" hidden>
+    <h2>Bản đồ khóa học</h2>
+    <p class="lead">Một debugging proxy đứng giữa app và server. Với HTTP thường, nó chỉ cần chuyển tiếp. Với HTTPS, nó phải <b>đóng vai server</b> trước mặt app, dùng cert do chính nó ký, và <b>đóng vai client</b> trước mặt server thật. Animation dưới đây là toàn bộ khóa học thu gọn trong 9 bước.</p>
+    <div class="player" data-scene="big"></div>
+
+    <div class="tiles">
+      <div class="tile"><span class="k">MODULE</span><span class="v">6</span> <span class="u">từ HTTP tới UI</span></div>
+      <div class="tile"><span class="k">BÀI HỌC</span><span class="v">12</span> <span class="u">mỗi bài 1 animation</span></div>
+      <div class="tile"><span class="k">BÀI TẬP</span><span class="v">36+</span> <span class="u">có lời giải ẩn</span></div>
+      <div class="tile hot"><span class="k">LAB</span><span class="v">pw-cli</span> <span class="u">chạy thật trên máy</span></div>
+    </div>
+
+    <h3>Lộ trình</h3>
+    <table>
+      <thead><tr><th>Module</th><th>Câu hỏi sẽ trả lời được</th><th>File chính</th></tr></thead>
+      <tbody>
+        <tr><td><b>1 · Nền tảng</b></td><td>Proxy nhận request ra sao? CONNECT là gì? SNI nằm ở đâu?</td><td><code>HTTPProxyHandler</code>, <code>+Connect</code>, <code>GlueHandler</code></td></tr>
+        <tr><td><b>2 · HTTPS MITM</b></td><td>Vì sao app tin cert giả? Cert được tạo lúc nào? Pinning làm gì?</td><td><code>CertificateAuthority</code>, <code>TLSInterceptor</code></td></tr>
+        <tr><td><b>3 · SwiftNIO</b></td><td>Channel pipeline là gì? Proxy “thay ruột” kết nối thế nào? Giữ kết nối upstream ra sao?</td><td><code>addHTTPServerHandlers</code>, <code>switchToRawBytes</code></td></tr>
+        <tr><td><b>4 · macOS</b></td><td>Bật system proxy bằng gì? Biết request đến từ app nào bằng cách nào?</td><td><code>NetworkSetup</code>, <code>ClientAppResolver</code></td></tr>
+        <tr><td><b>5 · Từ byte tới UI</b></td><td>Flow được ghi, gom lô, lọc và hiển thị thế nào?</td><td><code>FlowEvent</code>, <code>WorkspaceModel</code>, <code>FlowStore</code></td></tr>
+        <tr><td><b>6 · Đi tiếp</b></td><td>Muốn có WebSocket, HTTP/2, Map Local thì sửa ở đâu?</td><td><code>.interceptors</code> stage, <code>TLSInterceptor</code></td></tr>
+      </tbody>
+    </table>
+
+    <h3>Cách dùng trang này</h3>
+    <ol class="steps">
+      <li><b>Xem animation trước.</b> Mỗi animation tự chạy khi cuộn tới. Bấm ◀ ▶ để đi từng bước, bấm vào thanh tiến độ để nhảy tới bước bất kỳ.</li>
+      <li><b>Đọc phần “Ý chính” và “Trong code”.</b> Code được trích nguyên văn từ repo. Mở file đó trong editor để đọc cả hàm.</li>
+      <li><b>Làm bài tập trước khi mở lời giải.</b> Viết câu trả lời ra giấy, rồi mới bấm “XEM LỜI GIẢI”.</li>
+      <li><b>Bấm “ĐÃ HIỂU”</b> khi làm đúng hết bài tập. Thanh tiến độ trong mục lục sẽ cập nhật.</li>
+      <li><b>Ôn flashcard mỗi ngày</b> và làm lab với <code>pw-cli</code> để thấy mọi thứ chạy thật.</li>
+    </ol>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l01" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 01 — HTTP ĐI QUA PROXY</span><button class="done-btn" type="button" data-done="l01">○ ĐÃ HIỂU</button></div>
+      <h3>Proxy nhận request kiểu gì, và sửa gì trước khi gửi tiếp</h3>
+      <p class="flag">Sau bài này: giải thích được vì sao request gửi tới proxy có URL đầy đủ, và header nào proxy bắt buộc phải xoá.</p>
+      <div class="player" data-scene="l01"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>Khi app dùng proxy, request HTTP gửi <b>URL đầy đủ</b> (absolute-form): <code>GET http://example.com/a HTTP/1.1</code>. Server bình thường chỉ nhận <b>đường dẫn</b> (origin-form): <code>GET /a</code>. Proxy cần URL đầy đủ để biết phải nối tới host nào.</li>
+        <li>proxy_woman đọc URL bằng <code>ProxyTarget(absoluteURI:)</code>. Nếu không phải absolute-form, nó trả <code>400</code> và ghi stage <code>detectProtocol</code> là failed.</li>
+        <li><b>Hop-by-hop header</b> là header chỉ có nghĩa cho một chặng kết nối, ví dụ <code>connection</code>, <code>keep-alive</code>, <code>transfer-encoding</code>, <code>upgrade</code>. Proxy phải xoá chúng, và xoá cả mọi tên header được liệt kê trong <code>Connection:</code>.</li>
+        <li>Trước khi gửi upstream, proxy đặt lại <code>Host</code>, tính lại <code>content-length</code> (vì body đã được gom đủ), và thêm <code>connection: close</code> cho HTTP thường.</li>
+        <li>Mỗi request sinh 2 event: <code>.started</code> khi bắt đầu, <code>.completed</code> khi xong. Reason là <code>plainHTTP</code>.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">HTTPProxyHandler.swift</span>
+<span class="c-blu">private static let</span> hopByHopHeaders = [
+    <span class="c-grn">"connection"</span>, <span class="c-grn">"proxy-connection"</span>, <span class="c-grn">"keep-alive"</span>, <span class="c-grn">"proxy-authorization"</span>, <span class="c-grn">"proxy-authenticate"</span>,
+    <span class="c-grn">"te"</span>, <span class="c-grn">"trailer"</span>, <span class="c-grn">"transfer-encoding"</span>, <span class="c-grn">"upgrade"</span>,
+]
+
+<span class="c-blu">private static func</span> upstreamHead(for request: ..., target: ProxyTarget, keepAlive: Bool) -&gt; HTTPRequestHead {
+    <span class="c-blu">var</span> headers = request.head.headers
+    removeHopByHop(from: &amp;headers)
+    headers.replaceOrAdd(name: <span class="c-grn">"host"</span>, value: target.authority)
+    <span class="c-blu">if</span> bodyBytes &gt; 0 { headers.replaceOrAdd(name: <span class="c-grn">"content-length"</span>, value: String(bodyBytes)) }
+    <span class="c-blu">if</span> !keepAlive { headers.add(name: <span class="c-grn">"connection"</span>, value: <span class="c-grn">"close"</span>) }
+    <span class="c-blu">return</span> HTTPRequestHead(version: .http1_1, method: request.head.method, uri: <span class="c-red">target.originForm</span>, headers: headers)
+}
+
+<span class="c-blu">private static func</span> removeHopByHop(from headers: <span class="c-blu">inout</span> HTTPHeaders) {
+    <span class="c-blu">let</span> listed = headers[canonicalForm: <span class="c-grn">"connection"</span>].map(String.init)
+    (hopByHopHeaders + listed).forEach { headers.remove(name: $0) }
+}</code></pre>
+      <p class="src">Sources/ProxyEngine/HTTPProxyHandler.swift · <code>handle(_:context:)</code>, <code>upstreamHead</code>, <code>removeHopByHop</code>, <code>respond(with:to:context:)</code></p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Chạy <code>curl -v -x http://127.0.0.1:9191 http://example.com/</code>. Dòng đầu curl gửi phải là <code>GET http://example.com/ HTTP/1.1</code>, không phải <code>GET /</code>.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span><code>transfer-encoding: chunked</code> bị xoá. Nếu proxy không thêm <code>content-length</code>, client sẽ không biết body dài bao nhiêu. proxy_woman làm được việc này vì nó gom cả body vào bộ nhớ trước, tối đa 64 MB. Đổi lại, nó không stream được response.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 1.1</span><span>Client gửi tới proxy:<br><code>GET http://api.test:8080/v1/items?q=1 HTTP/1.1</code><br><code>Host: api.test:8080</code> · <code>Proxy-Connection: keep-alive</code> · <code>Connection: keep-alive, X-Trace</code> · <code>X-Trace: abc</code> · <code>Accept: */*</code><br>Viết request mà proxy_woman gửi lên upstream.</span></summary>
+        <div class="sol">
+<pre><code>GET /v1/items?q=1 HTTP/1.1
+host: api.test:8080
+Accept: */*
+connection: close</code></pre>
+          <p><b>Vì sao:</b> URI chuyển sang origin-form. <code>Proxy-Connection</code> và <code>Connection</code> nằm trong danh sách hop-by-hop. <code>X-Trace</code> bị xoá vì có tên trong <code>Connection:</code>. <code>connection: close</code> được thêm vì với HTTP thường <code>keepAlive</code> là <code>false</code>.</p>
+          <p><b>Kiểm lại:</b> đếm số header còn lại phải đúng 3: host, Accept, connection.</p>
+        </div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 1.2</span><span>Một client gửi thẳng <code>GET /hello HTTP/1.1</code> tới cổng proxy, không có URL đầy đủ. Proxy trả gì, và Flow ghi những stage nào?</span></summary>
+        <div class="sol"><p>Proxy trả <code>400 Bad Request</code>, body bắt đầu bằng <code>proxy_woman: </code>, có header <code>connection: close</code>, rồi đóng kết nối. Flow có reason <code>badRequest</code>, với stage <code>accept</code> passed → <code>detectProtocol</code> failed. Lỗi bị bắt ngay trong <code>handle(_:context:)</code>, khi <code>ProxyTarget(absoluteURI:)</code> trả về <code>nil</code>.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 1.3</span><span>Với HTTP thường, proxy gửi <code>connection: close</code> lên upstream. Với request đã giải mã từ HTTPS, nó giữ kết nối. Vì sao lại khác nhau?</span></summary>
+        <div class="sol"><p>Trên một kết nối client, các request HTTP thường có thể đi tới nhiều host khác nhau, vì mỗi request mang URL đầy đủ của riêng nó. Giữ kết nối upstream theo từng host sẽ cần một pool. Ngược lại, một tunnel HTTPS đã giải mã chỉ nói chuyện với đúng một origin, nên giữ một kết nối là đủ (<code>persistentUpstream</code>). Trong code: <code>keepAlive: upstreamTLS != nil</code>.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l02" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 02 — CONNECT VÀ TUNNEL</span><button class="done-btn" type="button" data-done="l02">○ ĐÃ HIỂU</button></div>
+      <h3>HTTPS đi qua proxy mà proxy không đọc được gì</h3>
+      <p class="flag">Sau bài này: kể lại được 5 bước của một tunnel, và hiểu vì sao proxy_woman hiện chữ “Tunnel” cho host không nằm trong SSL list.</p>
+      <div class="player" data-scene="l02"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>Với HTTPS, client không đưa URL cho proxy. Nó gửi <code>CONNECT host:443</code>, nghĩa là “mở giúp tôi một đường ống TCP tới host này”.</li>
+        <li>Proxy nối TCP tới server, trả <code>200 Connection Established</code>, rồi chỉ <b>chép byte hai chiều</b>. Mọi thứ sau đó đều đã được TLS mã hoá, nên proxy không đọc được.</li>
+        <li><code>handleConnect</code> từ chối authority có userinfo (<code>user@host</code>), mặc định port 443, rồi so <b>host trong CONNECT</b> với SSL list. Host không khớp sẽ thành tunnel, reason <code>tunneledNotInSSLList</code>.</li>
+        <li><code>openUpstream</code> nối tới server với timeout 10s và đặt <code>autoRead = false</code>: chưa đọc byte nào của server cho tới khi đường ống được lắp xong.</li>
+        <li><code>establishTunnel</code> ghi <code>200</code>, rồi gọi <code>switchToRawBytes</code> để gỡ hết các handler HTTP khỏi pipeline phía client, và lắp một cặp <code>GlueHandler</code>.</li>
+        <li><code>GlueHandler</code> chuyển byte sang handler kia. Nếu phía bên kia đang đầy (not writable), nó tạm dừng đọc (<code>pendingRead</code>). Cơ chế này gọi là backpressure. <code>TunnelRecorder</code> đếm byte và ghi Flow khi cả hai phía đã đóng.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">HTTPProxyHandler+Connect.swift</span>
+<span class="c-blu">private func</span> establishTunnel(_ exchange: Exchange, peer: Channel, ...) {
+    context.write(wrapOutboundOut(.head(Self.connectEstablished)), promise: <span class="c-blu">nil</span>)
+    context.writeAndFlush(wrapOutboundOut(.end(<span class="c-blu">nil</span>))).assumeIsolated().whenComplete { result <span class="c-blu">in</span>
+        <span class="c-blu">let</span> glue = <span class="c-blu">self</span>.makeGlue(exchange, since: tunnelStart)
+        <span class="c-blu">try</span> peer.pipeline.syncOperations.addHandler(glue.upstream)
+        <span class="c-blu">try</span> <span class="c-blu">self</span>.<span class="c-red">switchToRawBytes</span>(context: context, handlers: [glue.client])
+        <span class="c-blu">try</span> peer.syncOptions?.setOption(.autoRead, value: <span class="c-blu">true</span>)
+        peer.read()
+    }
+}
+
+<span class="c-dim">GlueHandler.swift</span>
+<span class="c-blu">func</span> channelRead(context: ChannelHandlerContext, data: NIOAny) {
+    <span class="c-blu">let</span> buffer = unwrapInboundIn(data)
+    recorder.count(buffer.readableBytes, fromClient: isClientSide)
+    partner?.partnerWrite(buffer)
+}
+<span class="c-blu">func</span> read(context: ChannelHandlerContext) {
+    <span class="c-blu">if let</span> partner, partner.partnerWritable { context.read() } <span class="c-blu">else</span> { pendingRead = <span class="c-blu">true</span> }
+}</code></pre>
+      <p class="src">Sources/ProxyEngine/HTTPProxyHandler+Connect.swift · <code>handleConnect</code>, <code>openUpstream</code>, <code>establishTunnel</code> · Sources/ProxyEngine/GlueHandler.swift</p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Chạy <code>pw-cli start --port 9191</code> (không có <code>--ssl-host</code>), rồi chạy <code>curl -x http://127.0.0.1:9191 https://www.iana.org/</code>. Log in ra một dòng dạng <code>CONNECT www.iana.org:443 200 495ms 587B up 10016B down tunnel [curl 238]</code>.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>“Tunnel” không phải là lỗi. Nó chỉ có nghĩa là host không nằm trong SSL list nên proxy không giải mã. Muốn xem nội dung, thêm host vào SSL list. Lưu ý: số byte của tunnel gồm cả handshake TLS và cert, không chỉ body.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 2.1</span><span>Vì sao kết nối upstream được mở với <code>autoRead = false</code>, và chỉ bật lại sau khi đã lắp <code>GlueHandler</code>?</span></summary>
+        <div class="sol"><p>Nếu server gửi byte ngay khi nối (có giao thức gửi banner trước), các byte đó sẽ được đọc vào pipeline trong lúc chưa có handler nào chuyển chúng đi, và bị mất. Tắt autoRead giữ byte lại trong socket buffer của kernel. Khi đường ống đã lắp xong, gọi <code>peer.read()</code> mới bắt đầu chảy.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 2.2</span><span>Client gửi <code>CONNECT user:pw@example.com:443</code>. Kết quả là gì, và vì sao lại chặn?</span></summary>
+        <div class="sol"><p>Proxy trả <code>400</code> với thông báo <code>connectUserInfo</code>, ghi stage <code>connect</code> failed (detail <code>userinfo</code>), và <code>rawURL</code> chỉ giữ phần sau dấu <code>@</code>. Lý do: authority có userinfo không hợp lệ với CONNECT, và nếu không cắt bỏ thì mật khẩu sẽ lộ ra log và UI.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 2.3</span><span>Server thật không chạy (cổng đóng). Còn trường hợp server không trả lời, để connect bị treo. Client nhận status gì trong mỗi trường hợp?</span></summary>
+        <div class="sol"><p>Cổng đóng nghĩa là connect bị từ chối ngay: <code>502 Bad Gateway</code>, reason <code>upstreamUnreachable</code>. Connect bị treo quá 10s: <code>504 Gateway Timeout</code>, reason <code>upstreamTimeout</code>. Cả hai đều được quyết định trong nhánh <code>.failure</code> của <code>openUpstream</code>, dựa vào <code>isTimeout(error)</code>.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l03" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 03 — CLIENTHELLO, SNI, ALPN</span><button class="done-btn" type="button" data-done="l03">○ ĐÃ HIỂU</button></div>
+      <h3>Gói đầu tiên của TLS cho proxy biết client muốn nói chuyện với ai</h3>
+      <p class="flag">Sau bài này: biết SNI nằm ở đâu, vì sao proxy cần nó, và vì sao request đã giải mã luôn là HTTP/1.1.</p>
+      <div class="player" data-scene="l03"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>TLS bắt đầu bằng <b>ClientHello</b>, gói đầu tiên client gửi, và gói này <b>chưa được mã hoá</b>. Nó chứa <b>SNI</b> (Server Name Indication, tên host client muốn tới) và <b>ALPN</b> (danh sách giao thức client nói được, ví dụ <code>h2</code>, <code>http/1.1</code>).</li>
+        <li>Proxy cần SNI để biết phải tạo cert cho tên nào. Thường SNI trùng với host trong CONNECT, nhưng không phải lúc nào cũng vậy.</li>
+        <li>Sau khi trả <code>200</code>, <code>awaitClientHello</code> lắp 3 handler: <code>IdleStateHandler</code> (hết hạn đọc sau 10s), <code>ClientHelloGuard</code> và <code>SNIHandler</code>.</li>
+        <li><code>SNIHandler</code> (của NIOTLS) <b>đọc lén</b> ClientHello mà không lấy byte đi. Byte vẫn còn nguyên để TLS handler phía sau bắt tay.</li>
+        <li>Kết quả là <code>.hostname(name)</code>, hoặc <code>.fallback</code> khi không có SNI. Khi fallback, proxy dùng host của CONNECT và stage <code>readSNI</code> ghi skipped.</li>
+        <li><code>decideInterception</code> so tên đó với SSL list <b>thêm một lần</b>. Không khớp thì lắp glue thành tunnel. Khớp thì vào MITM (Bài 06).</li>
+        <li>ALPN: proxy_woman đặt <code>["http/1.1"]</code> cho cả hai chiều. curl đề nghị <code>h2,http/1.1</code>, proxy chọn <code>http/1.1</code>. Đây là lý do khi giải mã thì không có HTTP/2.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">HTTPProxyHandler+Connect.swift · decideInterception</span>
+<span class="c-blu">switch</span> sni {
+<span class="c-blu">case</span> .hostname(<span class="c-blu">let</span> name):
+    serverName = name
+    exchange.stages.append(PipelineStage(kind: .readSNI, outcome: .passed, detail: name, ...))
+<span class="c-blu">case</span> .fallback:
+    serverName = host
+    exchange.stages.append(PipelineStage(kind: .readSNI, outcome: .skipped, detail: <span class="c-grn">"no SNI, using CONNECT host"</span>, ...))
+}
+<span class="c-blu">guard let</span> pattern = patterns.match(serverName) <span class="c-blu">else</span> {
+    <span class="c-dim">... lắp GlueHandler, thành tunnel ...</span>
+}
+exchange.stages.append(PipelineStage(kind: .sslDecision, outcome: .passed, detail: <span class="c-grn">"matched \(pattern)"</span>))
+connectGuard.phase = .handshaking</code></pre>
+      <p class="src">Sources/ProxyEngine/HTTPProxyHandler+Connect.swift · <code>awaitClientHello</code>, <code>decideInterception</code> · Sources/ProxyEngine/ClientHelloGuard.swift · Sources/ProxyEngine/TLSInterceptor.swift</p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Chạy <code>curl -v --cacert /tmp/pw-ca.pem -x http://127.0.0.1:9191 https://example.com/</code> với <code>--ssl-host example.com</code>. Output có hai dòng <code>ALPN: curl offers h2,http/1.1</code> và <code>ALPN: server accepted http/1.1</code>.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Tunnel giữ được HTTP/2, vì proxy không đụng vào byte. Giải mã thì luôn hạ xuống HTTP/1.1. Nếu một app chạy khác đi khi bật giải mã, hãy nghĩ tới chênh lệch này trước tiên.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 3.1</span><span>SSL list chỉ có <code>example.com</code>. Client gửi <code>CONNECT 93.184.215.14:443</code> (một IP), rồi gửi ClientHello có SNI <code>example.com</code>. Proxy có giải mã không?</span></summary>
+        <div class="sol"><p><b>Không.</b> <code>handleConnect</code> so host trong CONNECT trước: <code>patterns.match("93.184.215.14")</code> trả <code>nil</code>, nên <code>interception = nil</code> và proxy dựng tunnel ngay, <b>không bao giờ đọc SNI</b>. Muốn giải mã, SSL list phải có pattern khớp với IP đó, hoặc dùng <code>*</code>.</p><p><b>Kiểm lại:</b> Flow sẽ có stage <code>sslDecision</code> skipped với detail <code>93.184.215.14 not in SSL Proxying list</code>.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 3.2</span><span>Client nhận <code>200 Connection Established</code> rồi im lặng, không gửi gì. Sau 10 giây chuyện gì xảy ra?</span></summary>
+        <div class="sol"><p><code>IdleStateHandler</code> bắn sự kiện read-idle. <code>ClientHelloGuard</code> nhận được, gọi <code>fail(.clientCancelled, helloTimedOut)</code>, đóng kết nối upstream đã mở sẵn, rồi đóng kết nối client. Flow ghi stage <code>readSNI</code> failed, vì lúc đó phase vẫn là <code>awaitingHello</code>.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 3.3</span><span>Vì sao <code>SNIHandler</code> chỉ được đọc lén ClientHello, không được lấy byte đi?</span></summary>
+        <div class="sol"><p>Handler lắp sau nó, <code>NIOSSLServerHandler</code>, phải nhận <b>toàn bộ</b> ClientHello thì mới bắt tay TLS được. Nếu SNIHandler lấy mất byte, BoringSSL sẽ thấy một luồng byte bắt đầu giữa chừng và báo lỗi. SNIHandler giữ buffer lại, quyết định xong thì tự gỡ mình ra và chuyển nguyên buffer cho handler kế tiếp.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <script>
+  window.SCENES = window.SCENES || {}
+  SCENES.big = {
+    title: 'Toàn cảnh một request HTTPS', h: 250,
+    nodes: [
+      { id: 'app', x: 20, y: 40, w: 190, h: 62, label: 'App', sub: 'Safari / app iOS' },
+      { id: 'px', x: 340, y: 40, w: 200, h: 62, label: 'proxy_woman', sub: '127.0.0.1:9091' },
+      { id: 'sv', x: 670, y: 40, w: 190, h: 62, label: 'api.example.com', sub: 'server thật' },
+      { id: 'ca', x: 230, y: 170, w: 190, h: 62, label: 'Root CA', sub: 'ca.pem + ca-key.pem' },
+      { id: 'ui', x: 460, y: 170, w: 190, h: 62, label: 'UI', sub: 'FlowStore + bảng flow' }
+    ],
+    wires: [['app', 'px'], ['px', 'sv'], ['ca', 'px'], ['px', 'ui']],
+    frames: [
+      { t: 'System proxy của macOS đang trỏ về proxy_woman. App muốn gọi <code>https://api.example.com/v1/me</code>, nên nó gửi <b>CONNECT</b> tới proxy thay vì gửi thẳng tới server.', hot: ['app'], wires: { 'app-px': 'on' }, msg: { from: 'app', to: 'px', text: 'CONNECT api.example.com:443' } },
+      { t: 'Proxy mở kết nối TCP tới server thật <b>trước</b>, để nếu server không tới được thì báo lỗi được ngay.', hot: ['px'], wires: { 'px-sv': 'on' }, msg: { from: 'px', to: 'sv', text: 'TCP connect :443' } },
+      { t: 'Proxy trả <code>200 Connection Established</code>. App nghĩ từ giờ nó đang có một đường ống thẳng tới server.', msg: { from: 'px', to: 'app', text: '200 Connection Established', kind: 'good' } },
+      { t: 'App bắt đầu TLS bằng <b>ClientHello</b>, gói này chưa mã hoá. Proxy đọc SNI <code>api.example.com</code> và thấy tên này nằm trong SSL list.', hot: ['px'], subs: { px: 'SNI khớp SSL list' }, msg: { from: 'app', to: 'px', text: 'ClientHello · SNI=api.example.com', kind: 'rust' } },
+      { t: 'Proxy nhờ Root CA <b>ký ngay một cert</b> mang tên <code>api.example.com</code>. App tin cert này vì Root CA đã được thêm vào Keychain.', hot: ['ca'], wires: { 'ca-px': 'on' }, msg: { from: 'ca', to: 'px', text: 'leaf cert: CN=api.example.com', kind: 'rust' } },
+      { t: 'Có <b>hai phiên TLS riêng</b>: app ↔ proxy dùng cert giả, proxy ↔ server dùng cert thật. Proxy ngồi giữa và thấy được bản rõ.', ok: ['px'], wires: { 'app-px': 'tls', 'px-sv': 'tls' }, subs: { px: 'MITM: 2 phiên TLS' }, msg: [{ from: 'px', to: 'app', text: 'TLS (leaf giả)', kind: 'good' }, { from: 'px', to: 'sv', text: 'TLS (cert thật)', kind: 'good' }] },
+      { t: 'Request đã giải mã: proxy đọc được <code>GET /v1/me</code>, ghi lại, rồi gửi tiếp lên server qua phiên TLS thứ hai.', hot: ['px'], msg: [{ from: 'app', to: 'px', text: 'GET /v1/me' }] },
+      { t: 'Server trả response. Proxy giữ một bản sao, rồi mã hoá lại bằng phiên TLS phía app và gửi đi.', msg: [{ from: 'sv', to: 'px', text: '200 OK {"id":42}' }, { from: 'px', to: 'app', text: '200 OK {"id":42}' }] },
+      { t: 'Proxy phát <code>FlowEvent.completed</code>. UI gom event thành lô rồi thêm một dòng vào bảng flow. Toàn bộ khóa học là để hiểu kỹ 8 bước vừa rồi.', hot: ['ui'], wires: { 'px-ui': 'on' }, msg: { from: 'px', to: 'ui', text: 'FlowEvent.completed', kind: 'rust' } }
+    ]
+  }
+  SCENES.l01 = {
+    title: 'HTTP thường đi qua proxy', h: 200,
+    nodes: [
+      { id: 'c', x: 20, y: 60, w: 200, h: 62, label: 'curl -x', sub: 'client' },
+      { id: 'p', x: 340, y: 60, w: 200, h: 62, label: 'proxy_woman', sub: 'HTTPProxyHandler' },
+      { id: 's', x: 660, y: 60, w: 200, h: 62, label: 'example.com:80', sub: 'server' }
+    ],
+    wires: [['c', 'p'], ['p', 's']],
+    frames: [
+      { t: 'curl gửi request tới proxy với <b>URL đầy đủ</b> (absolute-form).', hot: ['c'], wires: { 'c-p': 'on' }, msg: { from: 'c', to: 'p', text: 'GET http://example.com/a' }, note: 'GET http://example.com/a HTTP/1.1\nHost: example.com\nProxy-Connection: keep-alive\nAccept: */*' },
+      { t: 'Các handler HTTP gom đủ request. <code>ProxyTarget(absoluteURI:)</code> tách ra host <code>example.com</code>, port <code>80</code>, đường dẫn <code>/a</code>.', hot: ['p'], subs: { p: 'parse URL đầy đủ' }, note: 'host        = example.com\nport        = 80\nauthority   = example.com\noriginForm  = /a' },
+      { t: 'Proxy xoá hop-by-hop header, đặt <code>Host</code>, thêm <code>connection: close</code>, rồi gửi request dạng <b>đường dẫn</b> (origin-form) lên server.', hot: ['p'], wires: { 'p-s': 'on' }, msg: { from: 'p', to: 's', text: 'GET /a HTTP/1.1' }, note: 'GET /a HTTP/1.1\nhost: example.com\nAccept: */*\nconnection: close' },
+      { t: 'Server trả response. Aggregator ở phía upstream gom đủ body rồi mới đưa lên.', msg: { from: 's', to: 'p', text: '200 OK · chunked' } },
+      { t: 'Proxy xoá <code>transfer-encoding</code>, thêm <code>content-length</code> tính từ body đã gom, rồi trả về client.', hot: ['p'], msg: { from: 'p', to: 'c', text: '200 OK · content-length: 1256', kind: 'good' }, note: 'HTTP/1.1 200 OK\ncontent-type: text/html\ncontent-length: 1256' },
+      { t: 'Flow hoàn tất với reason <code>plainHTTP</code>. Thứ tự stage: accept → detectProtocol → interceptors (skipped, vì chưa có rule) → upstream → record.', ok: ['p'], subs: { p: 'FlowEvent.completed' } }
+    ]
+  }
+  SCENES.l02 = {
+    title: 'CONNECT tunnel', h: 200,
+    nodes: [
+      { id: 'c', x: 20, y: 60, w: 200, h: 62, label: 'Client', sub: 'curl https://…' },
+      { id: 'p', x: 340, y: 60, w: 200, h: 62, label: 'proxy_woman', sub: 'handleConnect' },
+      { id: 's', x: 660, y: 60, w: 200, h: 62, label: 'www.iana.org:443', sub: 'server' }
+    ],
+    wires: [['c', 'p'], ['p', 's']],
+    frames: [
+      { t: 'Client muốn HTTPS nên xin proxy mở đường ống: <code>CONNECT www.iana.org:443</code>.', hot: ['c'], wires: { 'c-p': 'on' }, msg: { from: 'c', to: 'p', text: 'CONNECT www.iana.org:443' } },
+      { t: '<code>parseAuthority</code> tách host và port. Host không khớp SSL list, nên stage <code>sslDecision</code> ghi skipped và proxy sẽ <b>không giải mã</b>.', hot: ['p'], subs: { p: 'không có trong SSL list' } },
+      { t: 'Proxy nối TCP tới server với timeout 10s và <code>autoRead = false</code>: chưa đọc gì của server lúc này.', wires: { 'p-s': 'on' }, msg: { from: 'p', to: 's', text: 'TCP connect (autoRead off)' } },
+      { t: 'Nối được. Proxy trả <code>200 Connection Established</code> cho client.', msg: { from: 'p', to: 'c', text: '200 Connection Established', kind: 'good' } },
+      { t: '<code>switchToRawBytes</code>: gỡ hết handler HTTP, lắp một cặp <code>GlueHandler</code> ở hai đầu, rồi bật autoRead. Từ giờ proxy chỉ chép byte.', hot: ['p'], wires: { 'c-p': 'raw', 'p-s': 'raw' }, subs: { p: 'GlueHandler ⇄ GlueHandler' } },
+      { t: 'Byte TLS của client đi thẳng qua proxy. Proxy chỉ đếm số byte, không hiểu nội dung.', msg: { from: 'c', to: 's', text: '16 03 01 … (đã mã hoá)', kind: 'warn' } },
+      { t: 'Chiều ngược lại cũng vậy. Nếu một phía không nhận kịp, <code>GlueHandler</code> tạm dừng đọc phía kia (backpressure).', msg: { from: 's', to: 'c', text: '17 03 03 … (đã mã hoá)', kind: 'warn' } },
+      { t: 'Cả hai phía đóng. <code>TunnelRecorder</code> phát Flow: <code>587B up 10016B down</code>, reason <code>tunneledNotInSSLList</code>.', ok: ['p'], wires: { 'c-p': '', 'p-s': '' }, subs: { p: 'Flow: tunnel' } }
+    ]
+  }
+  SCENES.l03 = {
+    title: 'Đọc SNI từ ClientHello', h: 250,
+    nodes: [
+      { id: 'c', x: 20, y: 40, w: 170, h: 62, label: 'Client', sub: 'gửi ClientHello' },
+      { id: 't', x: 230, y: 40, w: 190, h: 62, label: 'IdleStateHandler', sub: 'read timeout 10s' },
+      { id: 'g', x: 460, y: 40, w: 190, h: 62, label: 'ClientHelloGuard', sub: 'phase: awaitingHello' },
+      { id: 'n', x: 690, y: 40, w: 170, h: 62, label: 'SNIHandler', sub: 'đọc lén, không ăn byte' },
+      { id: 'd', x: 460, y: 165, w: 190, h: 62, label: 'decideInterception', sub: 'match(serverName)?' },
+      { id: 'tun', x: 230, y: 165, w: 190, h: 62, label: 'Tunnel', sub: 'GlueHandler' },
+      { id: 'mitm', x: 690, y: 165, w: 170, h: 62, label: 'MITM', sub: 'Bài 06' }
+    ],
+    wires: [['c', 't'], ['t', 'g'], ['g', 'n'], ['n', 'd'], ['d', 'tun'], ['d', 'mitm']],
+    frames: [
+      { t: 'Ngay sau khi trả <code>200</code>, proxy gỡ các handler HTTP và lắp 3 handler mới để chờ ClientHello.', hot: ['t', 'g', 'n'], wires: { 'c-t': 'on', 't-g': 'on', 'g-n': 'on' } },
+      { t: 'Client gửi <b>ClientHello</b>, chưa mã hoá. Bên trong có SNI và ALPN.', hot: ['c'], msg: { from: 'c', to: 't', text: 'ClientHello' }, note: 'TLS record 0x16 (handshake)\n  ClientHello\n    cipher_suites: …\n    ext server_name (SNI): example.com\n    ext ALPN: h2, http/1.1' },
+      { t: 'Byte đi qua timer và guard (hai handler này chỉ theo dõi) rồi tới <code>SNIHandler</code>. Nó tìm extension server_name và đọc ra <code>example.com</code>.', hot: ['n'], subs: { n: 'SNI = example.com' }, msg: { from: 'g', to: 'n', text: 'bytes', kind: 'warn' } },
+      { t: 'Có tên rồi. Stage <code>readSNI</code> passed. Proxy so tên với SSL list thêm một lần.', hot: ['d'], wires: { 'n-d': 'on' }, msg: { from: 'n', to: 'd', text: '.hostname("example.com")', kind: 'rust' } },
+      { t: 'Không khớp thì lắp glue, kết nối thành tunnel, và byte ClientHello được chuyển nguyên vẹn tới server thật.', hot: ['tun'], wires: { 'd-tun': 'on' }, msg: { from: 'd', to: 'tun', text: 'không khớp' } },
+      { t: 'Khớp thì guard chuyển sang <code>phase = .handshaking</code>, proxy lấy cert cho tên này, và lắp TLS server handler (Bài 06).', hot: ['mitm'], subs: { g: 'phase: handshaking' }, wires: { 'd-tun': '', 'd-mitm': 'on' }, msg: { from: 'd', to: 'mitm', text: 'matched example.com', kind: 'good' } },
+      { t: 'Nhánh lỗi: nếu client không gửi gì trong 10s, timer bắn read-idle, guard ghi <code>helloTimedOut</code>, rồi đóng cả hai đầu.', hot: ['t', 'g'], dim: ['n', 'd', 'tun', 'mitm'], wires: { 'c-t': 'cut', 'd-mitm': '' }, subs: { g: 'fail(.clientCancelled)' } }
+    ]
+  }
+  </script>
+
+  <section class="view" data-view="l04" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 04 — ROOT CA VÀ CHUỖI TIN CẬY</span><button class="done-btn" type="button" data-done="l04">○ ĐÃ HIỂU</button></div>
+      <h3>Vì sao app tin một cert do proxy tự ký</h3>
+      <p class="flag">Sau bài này: giải thích được client kiểm tra một cert như thế nào, và vì sao file <code>ca-key.pem</code> là thứ nhạy cảm nhất của proxy_woman.</p>
+      <div class="player" data-scene="l04"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>Cert là một tờ giấy nói “khoá công khai này thuộc về tên X”, có <b>chữ ký</b> của bên cấp (issuer). Client tin cert khi lần theo chuỗi chữ ký và gặp một <b>Root CA</b> nằm trong trust store (kho cert gốc mà máy tin).</li>
+        <li>Lần chạy đầu, <code>CertificateAuthority.loadOrCreate</code> tạo một Root CA riêng và lưu vào <code>~/Library/Application Support/proxy_woman/</code> (<code>ca.pem</code>, <code>ca-key.pem</code>). Những lần sau chỉ đọc lại hai file này.</li>
+        <li>Khoá dùng P-256 (ECDSA), cert có hạn 10 năm. <code>notValidBefore</code> được lùi 1 ngày để máy có đồng hồ chạy chậm vẫn chấp nhận.</li>
+        <li>Extension: <code>BasicConstraints</code> CA=true với <code>maxPathLength 0</code> (chỉ được ký thẳng leaf, không được ký thêm CA trung gian), <code>KeyUsage</code> keyCertSign + cRLSign, và <code>SubjectKeyIdentifier</code>.</li>
+        <li>File khoá được ghi bằng <code>open(O_CREAT | O_EXCL, 0o600)</code>: không ghi đè file có sẵn, và chỉ chủ máy đọc được. Thư mục có quyền <code>0o700</code>.</li>
+        <li>Nút “Tin CA” chạy <code>security add-trusted-cert -r trustRoot -k login.keychain-db ca.pem</code>. Để kiểm lại, app tạo thử một leaf rồi gọi <code>SecTrustEvaluateWithError</code>.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">CertificateAuthority.swift · makeInMemory</span>
+<span class="c-blu">let</span> key = P256.Signing.PrivateKey()
+<span class="c-blu">let</span> certificate = <span class="c-blu">try</span> Certificate(
+    version: .v3,
+    serialNumber: Certificate.SerialNumber(),
+    publicKey: certificateKey.publicKey,
+    notValidBefore: now.addingTimeInterval(<span class="c-red">-86_400</span>),
+    notValidAfter: now.addingTimeInterval(86_400 * <span class="c-red">3650</span>),
+    issuer: name, subject: name,
+    signatureAlgorithm: .ecdsaWithSHA256,
+    extensions: <span class="c-blu">try</span> Certificate.Extensions {
+        Critical(BasicConstraints.isCertificateAuthority(maxPathLength: <span class="c-red">0</span>))
+        Critical(KeyUsage(keyCertSign: <span class="c-blu">true</span>, cRLSign: <span class="c-blu">true</span>))
+        SubjectKeyIdentifier(hash: certificateKey.publicKey)
+    },
+    issuerPrivateKey: certificateKey
+)
+
+<span class="c-dim">CertificateTrust.swift</span>
+[<span class="c-grn">"add-trusted-cert"</span>, <span class="c-grn">"-r"</span>, <span class="c-grn">"trustRoot"</span>, <span class="c-grn">"-k"</span>, loginKeychain.path, caFile.path]</code></pre>
+      <p class="src">Sources/Certificates/CertificateAuthority.swift · <code>makeInMemory</code>, <code>loadOrCreate</code>, <code>writePrivately</code> · Sources/SystemProxy/CertificateTrust.swift</p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span><code>pw-cli ca export /tmp/pw-ca.pem</code>, rồi <code>openssl x509 -in /tmp/pw-ca.pem -noout -subject -dates -ext basicConstraints,keyUsage</code>. Kết quả phải có <code>CA:TRUE, pathlen:0</code> và hai mốc ngày cách nhau 3650 ngày.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>“Đã tin trong Keychain” không có nghĩa mọi chương trình đều tin. Safari, Chrome và curl của macOS đọc Keychain. Python (<code>certifi</code>), Node.js và Firefox mặc định dùng kho cert riêng. iOS Simulator và điện thoại thật cũng có kho riêng. Cho các trường hợp này phải export CA rồi cài riêng.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 4.1</span><span>Ai đó copy được file <code>ca-key.pem</code> của bạn. Họ làm được gì, và vì sao <code>ca.pem</code> thì không nguy hiểm bằng?</span></summary>
+        <div class="sol"><p>Có <code>ca-key.pem</code>, họ ký được cert cho <b>bất kỳ</b> tên miền nào, và máy bạn sẽ tin các cert đó (vì CA đã nằm trong Keychain). Họ có thể giả ngân hàng hay email nếu đứng giữa được đường mạng của bạn. <code>ca.pem</code> chỉ chứa khoá công khai, ai cũng có thể có, không ký được gì. Vì vậy file khoá phải có quyền <code>0600</code>, và nên gỡ tin CA khi không dùng proxy nữa.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 4.2</span><span>Vì sao <code>notValidBefore</code> là “bây giờ trừ 1 ngày” chứ không phải “bây giờ”?</span></summary>
+        <div class="sol"><p>Thiết bị khác (simulator, máy test, máy ảo) có thể có đồng hồ chạy chậm hơn máy chạy proxy. Nếu cert bắt đầu có hiệu lực đúng “bây giờ” theo đồng hồ proxy, thiết bị chạy chậm sẽ thấy cert “chưa tới hạn” và từ chối. Lùi 1 ngày tạo ra khoảng an toàn.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 4.3</span><span>CA đã được tin trong Keychain. curl chạy được, nhưng một script Python dùng <code>requests</code> qua proxy lại báo <code>CERTIFICATE_VERIFY_FAILED</code>. Vì sao, và sửa thế nào?</span></summary>
+        <div class="sol"><p><code>requests</code> kiểm cert bằng bundle <code>certifi</code>, không đọc Keychain. Cách sửa: tạo một bundle gồm CA của proxy_woman và các CA công khai, rồi trỏ <code>REQUESTS_CA_BUNDLE</code> (hoặc <code>SSL_CERT_FILE</code>) tới file đó. Nếu chỉ dùng mỗi <code>/tmp/pw-ca.pem</code>, mọi host không đi qua MITM sẽ lỗi.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l05" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 05 — TẠO LEAF CERT THEO YÊU CẦU</span><button class="done-btn" type="button" data-done="l05">○ ĐÃ HIỂU</button></div>
+      <h3>Mỗi host một cert, tạo lúc cần, giữ trong cache</h3>
+      <p class="flag">Sau bài này: liệt kê được các trường bắt buộc của một leaf cert, và giải thích vì sao việc tạo cert phải chạy ngoài event loop.</p>
+      <div class="player" data-scene="l05"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li><b>Leaf cert</b> là cert cuối chuỗi, cert server đưa ra cho client. proxy_woman tạo leaf khi có SNI lần đầu, mỗi host một cert, không dùng wildcard.</li>
+        <li><code>issueLeaf</code> tạo một khoá P-256 mới cho mỗi leaf. Subject là <code>CN=host</code>, <b>SAN</b> (Subject Alternative Name, danh sách tên mà cert hợp lệ) là <code>dnsName(host)</code>, hoặc <code>ipAddress</code> nếu host là IP. Cert có <code>EKU serverAuth</code> và hạn 365 ngày.</li>
+        <li>Client hiện đại chỉ kiểm <b>SAN</b>, bỏ qua CN. Apple bắt buộc cert TLS phải có SAN và EKU serverAuth, và hạn tối đa 825 ngày. Leaf của proxy_woman đáp ứng cả ba điều kiện.</li>
+        <li>Có <b>hai cache LRU 512</b>. <code>CertificateAuthority.leafCache</code> giữ cert và khoá. <code>TLSInterceptor.serverContexts</code> giữ <code>NIOSSLContext</code> đã dựng sẵn.</li>
+        <li>Sinh khoá, ký cert và dựng context đều tốn CPU, nên chạy trên <code>NIOThreadPool</code>. Event loop phải luôn rảnh để phục vụ I/O của mọi kết nối khác.</li>
+        <li>Cache được ghi theo kiểu <b>kiểm lại trước khi ghi</b>: dựng xong thì xem trong cache đã có bản nào chưa. Có rồi thì dùng bản đó và bỏ bản mình vừa dựng. Nhờ vậy hai kết nối đến cùng lúc vẫn dùng chung một cert.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">CertificateAuthority.swift · issueLeaf</span>
+<span class="c-blu">let</span> alternativeName: GeneralName = Self.ipAddressBytes(host).map {
+    .ipAddress(ASN1OctetString(contentBytes: ArraySlice($0)))
+} ?? .dnsName(host)
+extensions: <span class="c-blu">try</span> Certificate.Extensions {
+    Critical(BasicConstraints.notCertificateAuthority)
+    Critical(KeyUsage(digitalSignature: <span class="c-blu">true</span>))
+    <span class="c-blu">try</span> ExtendedKeyUsage([<span class="c-red">.serverAuth</span>])
+    SubjectAlternativeNames([<span class="c-red">alternativeName</span>])
+    SubjectKeyIdentifier(hash: publicKey)
+    AuthorityKeyIdentifier(keyIdentifier: authorityKeyID)
+}
+<span class="c-blu">return</span> LeafCertificate(certificateChainDER: [leaf, root], privateKeyDER: leafKey.derRepresentation)
+
+<span class="c-dim">TLSInterceptor.swift · serverContext(for:on:)</span>
+<span class="c-blu">if let</span> cached = serverContexts.withLock({ $0.value(for: key) }) {
+    <span class="c-blu">return</span> eventLoop.makeSucceededFuture(cached)
+}
+<span class="c-blu">return</span> NIOThreadPool.singleton.<span class="c-red">runIfActive</span>(eventLoop: eventLoop) {
+    <span class="c-blu">try self</span>.makeServerContext(for: key)
+}</code></pre>
+      <p class="src">Sources/Certificates/CertificateAuthority.swift · <code>leafCertificate(for:)</code>, <code>issueLeaf</code> · Sources/ProxyEngine/TLSInterceptor.swift · <code>serverContext</code>, <code>makeServerContext</code></p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Với <code>--ssl-host example.com</code>, chạy <code>curl -v --cacert /tmp/pw-ca.pem -x http://127.0.0.1:9191 https://example.com/</code>. Output phải có: <code>subject: CN=example.com</code>, <code>subjectAltName: host "example.com" matched</code>, <code>issuer: CN=proxy_woman Root CA; O=proxy_woman</code>.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Khi cache đầy 512 host, entry cũ nhất bị đẩy ra. Lần sau host đó chỉ được cấp một leaf <b>mới</b>, với khoá khác. Chuyện này không gây lỗi, nhưng nếu so fingerprint giữa hai lần chạy thì sẽ thấy khác. Restart proxy cũng ra leaf mới, vì cache chỉ nằm trong RAM.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 5.1</span><span>Cache đang trống. Hai kết nối tới <code>api.example.com</code> đến gần như cùng lúc. Có bao nhiêu leaf được tạo, và hai kết nối dùng bao nhiêu leaf?</span></summary>
+        <div class="sol"><p>Cả hai có thể cùng tra cache, cùng không thấy, và cùng tạo leaf, nên có thể có <b>2 leaf được tạo</b>. Nhưng lúc ghi, ai ghi sau sẽ thấy đã có bản trong cache và dùng bản đó. Kết quả: hai kết nối dùng <b>1 leaf</b>, bản thừa bị bỏ. Ở tầng <code>serverContexts</code> cũng diễn ra y như vậy.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 5.2</span><span>Nếu gọi thẳng <code>makeServerContext</code> trên event loop thì có sao không? Proxy vẫn chạy được mà.</span></summary>
+        <div class="sol"><p>Mỗi event loop là một thread phục vụ rất nhiều kết nối. Trong vài mili giây đó (sinh khoá P-256, ký ECDSA, BoringSSL đọc khoá), mọi kết nối khác trên loop đó đều đứng: tunnel ngừng chép byte, request khác phải chờ. Lúc mở trình duyệt, hàng chục host mới xuất hiện cùng lúc, và độ trễ sẽ cộng dồn. Chuyển sang <code>NIOThreadPool</code> thì event loop chỉ phải chờ một future.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 5.3</span><span>Client gửi SNI rỗng, CONNECT tới <code>10.0.0.5</code>, và SSL list có <code>*</code>. Leaf có SAN kiểu gì? Nếu code ghi IP đó vào <code>dnsName</code> thì sao?</span></summary>
+        <div class="sol"><p>Không có SNI nên proxy dùng host của CONNECT, là <code>10.0.0.5</code>. <code>ipAddressBytes</code> nhận ra đây là IPv4, nên SAN có kiểu <code>iPAddress</code> với 4 byte <code>0A 00 00 05</code>. Nếu ghi IP vào <code>dnsName</code>, client sẽ báo sai host, vì theo chuẩn IP chỉ được khớp với SAN kiểu iPAddress.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l06" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 06 — MITM ĐẦY ĐỦ VÀ PINNING</span><button class="done-btn" type="button" data-done="l06">○ ĐÃ HIỂU</button></div>
+      <h3>Hai phiên TLS, một proxy ngồi giữa</h3>
+      <p class="flag">Sau bài này: vẽ lại được hai phiên TLS, biết request đã giải mã đi đường nào, và nhận ra một app đang dùng pinning.</p>
+      <div class="player" data-scene="l06"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li><b>MITM</b> (man-in-the-middle) nghĩa là proxy đóng vai server với client, và đóng vai client với server. Giữa hai phiên TLS, dữ liệu là bản rõ.</li>
+        <li><b>Phía server:</b> kết nối TCP đã mở từ lúc CONNECT. Proxy lắp lên đó <code>IdleStateHandler</code> (30s), <code>NIOSSLClientHandler</code> (gửi SNI thật, kiểm cert thật bằng root của hệ thống), các handler HTTP client, aggregator và <code>UpstreamResponseHandler</code>.</li>
+        <li><b>Phía client:</b> proxy lắp <code>NIOSSLServerHandler</code> dùng leaf, các handler HTTP server, và một <code>HTTPProxyHandler</code> <b>mới</b> ở <code>mode: .intercepted(origin)</code>. Kết nối phía server được giữ lại làm <code>persistentUpstream</code>.</li>
+        <li>Hai cuộc bắt tay chạy độc lập. Khi phía client xong, sự kiện <code>handshakeCompleted</code> ghi stage <code>tlsIntercept</code> (kèm ALPN), rồi gỡ guard và timer.</li>
+        <li>Bên trong TLS, request ở dạng đường dẫn: <code>GET /v1/me</code>. <code>handleIntercepted</code> ghép lại thành <code>https://host/v1/me</code> để hiển thị. Gặp absolute-form hoặc CONNECT thì trả <code>400</code>.</li>
+        <li>Nếu cert thật của server sai (hết hạn, sai host, tự ký, CA lạ), <code>TLSFailureDescription.upstream</code> đặt tên lỗi, và client nhận <code>502</code> với reason <code>upstreamTLSFailed</code>.</li>
+        <li><b>Pinning</b>: app tự so cert hoặc khoá của server với một giá trị ghi cứng trong app. Leaf giả không khớp, nên app huỷ kết nối dù CA đã được tin. Proxy ghi <code>clientRejectedCertificate</code>.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">HTTPProxyHandler+Connect.swift · decideInterception (rút gọn)</span>
+interceptor.serverContext(for: serverName, on: channel.eventLoop).whenComplete { result <span class="c-blu">in</span>
+    <span class="c-blu">try</span> Self.addUpstreamHandlers(to: peer.pipeline.syncOperations, ...,
+        tls: UpstreamTLSParameters(context: interceptor.upstreamContext, serverName: serverName, ...))
+    <span class="c-blu">let</span> upstream = UpstreamConnection(channel: peer, handler: ...)
+    <span class="c-blu">try</span> pipeline.addHandler(<span class="c-red">NIOSSLServerHandler(context: serverContext)</span>)
+    <span class="c-blu">try</span> Self.addHTTPServerHandlers(to: pipeline, makeHandler: { eofReader <span class="c-blu">in</span>
+        HTTPProxyHandler(..., mode: <span class="c-red">.intercepted(origin)</span>, persistentUpstream: upstream, ...)
+    }, ...)
+}
+
+<span class="c-dim">TLSFailureDescription.swift · client(_:)</span>
+<span class="c-blu">case</span> <span class="c-grn">"unknown_ca"</span>: <span class="c-blu">return</span> (.clientRejectedCertificate, <span class="c-grn">"client không tin CA (\(code))"</span>)
+<span class="c-blu">case</span> <span class="c-grn">"bad_certificate"</span>, <span class="c-grn">"certificate_unknown"</span>, ...: <span class="c-blu">return</span> (.clientRejectedCertificate, <span class="c-grn">"client từ chối cert (\(code))"</span>)</code></pre>
+      <p class="src">Sources/ProxyEngine/HTTPProxyHandler+Connect.swift · <code>decideInterception</code> · HTTPProxyHandler.swift · <code>handleIntercepted</code>, <code>userInboundEventTriggered</code>, <code>errorCaught</code> · TLSFailureDescription.swift</p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Log của <code>pw-cli</code> có dòng <code>GET https://example.com/ 200 88ms 577B decrypted [curl 265]</code>. Chữ <code>decrypted</code> cho biết request đã đi qua cả hai phiên TLS.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Khi giải mã, <b>proxy</b> mới là bên kiểm cert thật. Một site có cert lỗi, đi thẳng thì trình duyệt cho bấm “vẫn tiếp tục”, nhưng qua proxy_woman sẽ nhận <code>502</code>. Còn khi thấy <code>bad_certificate</code> hay <code>certificate_unknown</code> chỉ ở vài host, trong khi host khác giải mã bình thường, gần như chắc chắn là app đang dùng pinning.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 6.1</span><span>Server thật có cert hết hạn. Client có bắt tay xong với proxy không? Nếu có, lỗi hiện ra lúc nào và ở đâu?</span></summary>
+        <div class="sol"><p><b>Có.</b> Bắt tay phía client chỉ cần leaf, không phụ thuộc phía server. Bắt tay phía server thất bại, và <code>UpstreamResponseHandler.errorCaught</code> lưu lỗi đó lại (<code>terminalError</code>), đã được dịch thành <code>cert upstream hết hạn (upstream_cert_expired)</code>. Khi request đầu tiên tới, proxy phát hiện kết nối upstream đã hỏng, thử mở lại, lại lỗi, rồi trả <code>502</code> với reason <code>upstreamTLSFailed</code>.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 6.2</span><span>App ngân hàng báo “SSL error”. proxy_woman ghi <code>client từ chối cert (certificate_unknown)</code> cho <code>api.bank.com</code>, trong khi mọi host khác đều giải mã được. Nguyên nhân là gì, và có mấy cách xử lý?</span></summary>
+        <div class="sol"><p>Nguyên nhân là pinning: app so leaf giả với khoá đã ghim và từ chối. Có ba cách: (1) bỏ <code>api.bank.com</code> khỏi SSL list để nó đi tunnel, app chạy lại bình thường nhưng bạn không xem được nội dung; (2) dùng bản build debug của app có tắt pinning; (3) với app của chính team bạn, thêm cấu hình cho phép CA debug ở bản dev. Proxy không thể tự vượt qua pinning.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 6.3</span><span>Trong một tunnel đã giải mã tới <code>example.com</code>, client gửi <code>GET http://other.com/x HTTP/1.1</code>. proxy_woman làm gì, và vì sao luật này hợp lý?</span></summary>
+        <div class="sol"><p>URI không bắt đầu bằng <code>/</code>, nên <code>handleIntercepted</code> trả <code>400</code> với thông báo <code>notOriginFormInsideTLS</code>. Hợp lý vì kết nối upstream đã gắn với <code>example.com</code> (phiên TLS, SNI, cert đều thuộc host đó). Nếu cho phép absolute-form, client có thể lợi dụng tunnel để gửi request mang danh host này tới host khác.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <script>
+  window.SCENES = window.SCENES || {}
+  SCENES.l04 = {
+    title: 'Client kiểm chuỗi cert', h: 250,
+    nodes: [
+      { id: 'leaf', x: 20, y: 30, w: 260, h: 62, label: 'Leaf: CN=example.com', sub: 'issuer: proxy_woman Root CA' },
+      { id: 'root', x: 20, y: 160, w: 260, h: 62, label: 'proxy_woman Root CA', sub: 'CA:TRUE · pathlen 0' },
+      { id: 'cl', x: 340, y: 95, w: 210, h: 62, label: 'Client TLS', sub: 'đang kiểm chain' },
+      { id: 'kc', x: 610, y: 30, w: 250, h: 62, label: 'Keychain (login)', sub: 'trustRoot: proxy_woman' },
+      { id: 'al', x: 610, y: 160, w: 250, h: 62, label: 'Alert: unknown_ca', sub: 'khi CA chưa được tin' }
+    ],
+    wires: [['leaf', 'cl'], ['root', 'cl'], ['cl', 'kc'], ['cl', 'al']],
+    frames: [
+      { t: 'Proxy (đang đóng vai server) gửi một <b>chain</b> gồm 2 cert: leaf cho <code>example.com</code> và Root CA đã ký leaf đó.', wires: { 'leaf-cl': 'on', 'root-cl': 'on' }, msg: [{ from: 'leaf', to: 'cl', text: 'cert 1: leaf' }, { from: 'root', to: 'cl', text: 'cert 2: root' }] },
+      { t: 'Client kiểm leaf trước: tên có trong <b>SAN</b> không, có <b>EKU serverAuth</b> không, có còn hạn không.', hot: ['cl', 'leaf'], note: 'SAN            dnsName = example.com      ✓ khớp host\nEKU            serverAuth                 ✓\nBasicConstr.   CA:FALSE                   ✓\nhiệu lực       hôm qua → +365 ngày        ✓' },
+      { t: 'Kiểm chữ ký: leaf được ký bằng khoá của Root CA. <code>AuthorityKeyIdentifier</code> của leaf trùng với <code>SubjectKeyIdentifier</code> của root.', hot: ['root', 'leaf'], subs: { root: 'chữ ký leaf hợp lệ ✓' } },
+      { t: 'Câu hỏi cuối cùng: <b>Root CA này có nằm trong trust store không?</b>', hot: ['cl'], wires: { 'cl-kc': 'on' }, msg: { from: 'cl', to: 'kc', text: 'tin proxy_woman Root CA?' } },
+      { t: 'Có, vì đã chạy <code>security add-trusted-cert -r trustRoot</code>. Chain hợp lệ, bắt tay TLS tiếp tục.', ok: ['cl', 'kc'], wires: { 'leaf-cl': 'tls', 'root-cl': 'tls' }, msg: { from: 'kc', to: 'cl', text: 'trustRoot ✓', kind: 'good' } },
+      { t: 'Nếu chưa tin: client gửi alert <code>unknown_ca</code> rồi đóng. proxy_woman ghi lỗi “client không tin CA (unknown_ca)”.', hot: ['al'], dim: ['kc'], wires: { 'leaf-cl': 'cut', 'root-cl': 'cut', 'cl-kc': '', 'cl-al': 'on' }, msg: { from: 'cl', to: 'al', text: 'alert unknown_ca', kind: 'rust' } }
+    ]
+  }
+  SCENES.l05 = {
+    title: 'Tạo leaf và cache', h: 250,
+    nodes: [
+      { id: 'ev', x: 20, y: 40, w: 210, h: 62, label: 'Event loop', sub: 'phục vụ I/O, không được chặn' },
+      { id: 'ic', x: 330, y: 40, w: 220, h: 62, label: 'TLSInterceptor', sub: 'serverContexts · LRU 512' },
+      { id: 'tp', x: 650, y: 40, w: 210, h: 62, label: 'NIOThreadPool', sub: 'chạy việc nặng' },
+      { id: 'ctx', x: 330, y: 165, w: 220, h: 62, label: 'NIOSSLContext', sub: 'leaf + key · ALPN http/1.1' },
+      { id: 'ca', x: 650, y: 165, w: 210, h: 62, label: 'CertificateAuthority', sub: 'leafCache · LRU 512' }
+    ],
+    wires: [['ev', 'ic'], ['ic', 'tp'], ['tp', 'ca'], ['ca', 'ctx'], ['ctx', 'ic']],
+    frames: [
+      { t: 'SNI <code>api.example.com</code> vừa được đọc xong. Event loop xin một context TLS cho tên này.', hot: ['ev'], wires: { 'ev-ic': 'on' }, msg: { from: 'ev', to: 'ic', text: 'serverContext(for: api.example.com)' } },
+      { t: 'Tra <code>serverContexts</code>: chưa có. Đây là lần đầu proxy gặp host này.', hot: ['ic'], subs: { ic: 'cache miss' } },
+      { t: 'Việc tạo cert tốn CPU nên được đẩy sang thread pool. Event loop nhận về một future và quay lại phục vụ kết nối khác.', hot: ['tp'], wires: { 'ic-tp': 'on' }, msg: { from: 'ic', to: 'tp', text: 'runIfActive { makeServerContext }' } },
+      { t: '<code>leafCertificate(for:)</code> cũng chưa có trong <code>leafCache</code>, nên <code>issueLeaf</code> chạy: tạo khoá P-256 mới rồi ký bằng khoá của CA.', hot: ['ca'], wires: { 'tp-ca': 'on' }, msg: { from: 'tp', to: 'ca', text: 'leafCertificate(for:)' }, note: 'subject   CN=api.example.com\nSAN       dnsName: api.example.com\nEKU       serverAuth\nKeyUsage  digitalSignature\nhạn       hôm qua → +365 ngày\nký bởi    proxy_woman Root CA (ECDSA-SHA256)' },
+      { t: 'Kết quả là chain <code>[leaf, root]</code> kèm khoá riêng của leaf. Từ đó dựng <code>NIOSSLContext</code> ở chế độ server, ALPN <code>http/1.1</code>.', hot: ['ctx'], wires: { 'ca-ctx': 'on' }, msg: { from: 'ca', to: 'ctx', text: 'LeafCertificate', kind: 'rust' } },
+      { t: 'Ghi vào cache theo kiểu kiểm lại: nếu kết nối khác đã ghi trước thì dùng bản của nó.', hot: ['ic'], wires: { 'ctx-ic': 'on' }, subs: { ic: 'đã cache api.example.com' }, msg: { from: 'ctx', to: 'ic', text: 'insert (kiểm lại trước)' } },
+      { t: 'Future hoàn tất trên event loop. Proxy lắp <code>NIOSSLServerHandler</code> với context này.', ok: ['ev'], msg: { from: 'ic', to: 'ev', text: 'context sẵn sàng', kind: 'good' } },
+      { t: 'Kết nối sau tới cùng host: <b>cache hit</b>, trả về ngay bằng <code>makeSucceededFuture</code>, không đụng tới thread pool hay CA.', ok: ['ic'], dim: ['tp', 'ca', 'ctx'], wires: { 'ic-tp': '', 'tp-ca': '', 'ca-ctx': '', 'ctx-ic': '' }, msg: { from: 'ic', to: 'ev', text: 'cache hit', kind: 'good' } }
+    ]
+  }
+  SCENES.l06 = {
+    title: 'MITM: hai phiên TLS', h: 260,
+    nodes: [
+      { id: 'c', x: 20, y: 40, w: 150, h: 62, label: 'Client', sub: 'app / curl' },
+      { id: 'f', x: 197, y: 40, w: 150, h: 62, label: 'TLS server', sub: 'leaf giả' },
+      { id: 'h', x: 374, y: 40, w: 150, h: 62, label: 'ProxyHandler', sub: '.intercepted' },
+      { id: 'b', x: 551, y: 40, w: 150, h: 62, label: 'TLS client', sub: 'kiểm cert thật' },
+      { id: 's', x: 728, y: 40, w: 132, h: 62, label: 'Server', sub: 'api.example.com' },
+      { id: 'pin', x: 20, y: 175, w: 327, h: 62, label: 'Pinning', sub: 'app so khoá cert với giá trị ghim' },
+      { id: 'log', x: 374, y: 175, w: 327, h: 62, label: 'Flow', sub: 'stages + reason' }
+    ],
+    wires: [['c', 'f'], ['f', 'h'], ['h', 'b'], ['b', 's'], ['c', 'pin'], ['h', 'log']],
+    frames: [
+      { t: 'SNI khớp SSL list. Trên kết nối TCP đã mở sẵn tới server, proxy lắp <code>NIOSSLClientHandler</code>, rồi bắt tay với SNI thật.', hot: ['b'], wires: { 'b-s': 'on' }, msg: { from: 'b', to: 's', text: 'ClientHello SNI=api.example.com' } },
+      { t: 'Server trả <b>cert thật</b>. TLS client kiểm cert này bằng root CA của hệ thống, giống hệt một trình duyệt.', ok: ['b'], wires: { 'b-s': 'tls' }, msg: { from: 's', to: 'b', text: 'cert thật (CA công khai)', kind: 'good' } },
+      { t: 'Phía client: lắp <code>NIOSSLServerHandler</code> dùng leaf, các handler HTTP server, và một <code>HTTPProxyHandler</code> mới ở chế độ <code>.intercepted</code>.', hot: ['f', 'h'], wires: { 'c-f': 'on', 'f-h': 'on', 'h-b': 'on' }, msg: { from: 'f', to: 'c', text: 'ServerHello + leaf giả', kind: 'rust' } },
+      { t: 'Client tin leaf, vì Root CA đã nằm trong Keychain. Sự kiện <code>handshakeCompleted</code> tới: stage <code>tlsIntercept</code> passed (ALPN http/1.1), guard và timer được gỡ.', ok: ['c', 'f'], wires: { 'c-f': 'tls' }, subs: { f: 'handshake xong' } },
+      { t: 'Client gửi request. Trên dây nó vẫn được mã hoá…', msg: { from: 'c', to: 'f', text: '[TLS] 17 03 03 …', kind: 'warn' } },
+      { t: '…TLS server giải mã, và <code>HTTPProxyHandler</code> nhận được bản rõ: <code>GET /v1/me</code>. <code>handleIntercepted</code> ghép thành <code>https://api.example.com/v1/me</code>.', hot: ['h'], msg: { from: 'f', to: 'h', text: 'GET /v1/me' }, note: 'GET /v1/me HTTP/1.1\nHost: api.example.com\nAuthorization: Bearer eyJ…\nAccept: application/json' },
+      { t: 'Request đi tiếp qua <code>persistentUpstream</code>, được mã hoá lại bằng phiên TLS thứ hai.', msg: { from: 'h', to: 's', text: 'GET /v1/me' } },
+      { t: 'Response quay về dưới dạng bản rõ trong proxy. Proxy giữ bản sao body, rồi gửi lại cho client qua phiên TLS thứ nhất.', msg: [{ from: 's', to: 'h', text: '200 OK {"id":42}' }] },
+      { t: 'Client nhận response. Proxy ghi Flow với reason <code>decrypted</code>: accept → … → tlsIntercept → interceptors → upstream → record.', ok: ['log'], wires: { 'h-log': 'on' }, msg: [{ from: 'h', to: 'c', text: '200 OK', kind: 'good' }, { from: 'h', to: 'log', text: 'Flow: decrypted', kind: 'rust' }] },
+      { t: 'Trường hợp app có <b>pinning</b>: khoá của leaf giả không khớp khoá đã ghim. App gửi alert và đóng kết nối. Proxy ghi <code>clientRejectedCertificate</code>.', reset: true, hot: ['pin', 'c'], wires: { 'c-f': 'cut', 'c-pin': 'on', 'b-s': 'tls' }, msg: { from: 'c', to: 'f', text: 'alert certificate_unknown', kind: 'rust' } }
+    ]
+  }
+  </script>
+
+  <section class="view" data-view="l07" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 07 — CHANNEL PIPELINE CỦA SWIFTNIO</span><button class="done-btn" type="button" data-done="l07">○ ĐÃ HIỂU</button></div>
+      <h3>Một kết nối, nhiều lần “thay ruột”</h3>
+      <p class="flag">Sau bài này: đọc được thứ tự handler trong <code>addHTTPServerHandlers</code>, và giải thích vì sao <code>switchToRawBytes</code> gỡ handler theo đúng thứ tự đó.</p>
+      <div class="player" data-scene="l07"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>Trong SwiftNIO, mỗi kết nối là một <b>Channel</b>. Channel có một <b>pipeline</b>: một dãy handler xếp nối nhau. Byte đọc được đi <b>inbound</b> từ đầu tới cuối dãy. Lệnh <code>write</code> đi <b>outbound</b> theo chiều ngược lại.</li>
+        <li>Mỗi channel gắn cố định với một <b>event loop</b> (một thread). Vì vậy code trong handler không cần lock. <code>NIOProxyServer</code> tạo <code>System.coreCount</code> event loop, backlog 256, bật <code>SO_REUSEADDR</code> và <code>allowRemoteHalfClosure</code>.</li>
+        <li>Pipeline HTTP phía client, theo thứ tự: <code>ClientEOFReader</code> → <code>HTTPResponseEncoder</code> → <code>HTTPRequestDecoder</code> (<code>leftOverBytesStrategy: .forwardBytes</code>) → <code>HTTPServerPipelineHandler</code> → <code>NIOHTTPResponseHeadersValidator</code> → <code>HTTPServerProtocolErrorHandler</code> → <code>NIOHTTPServerRequestAggregator</code> (64 MB) → <code>HTTPProxyHandler</code>.</li>
+        <li>Aggregator ghép <code>.head</code>, <code>.body</code>, <code>.end</code> thành một <code>NIOHTTPServerRequestFull</code>. Nhờ vậy <code>HTTPProxyHandler</code> chỉ nhận request đã hoàn chỉnh. Cái giá là toàn bộ body nằm trong RAM.</li>
+        <li><code>switchToRawBytes</code> <b>thay ruột</b> kết nối: lắp handler mới trước, rồi gỡ các handler HTTP và chính nó, và gỡ <b>decoder sau cùng</b>. Byte còn nằm trong decoder (ví dụ ClientHello mà client gửi sớm) sẽ được chuyển sang handler mới.</li>
+        <li>Một kết nối HTTPS được giải mã đi qua 3 hình dạng: HTTP (đọc CONNECT) → raw (đọc SNI) → TLS + HTTP (một <code>HTTPProxyHandler</code> mới, <code>mode: .intercepted</code>).</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">HTTPProxyHandler.swift · addHTTPServerHandlers</span>
+<span class="c-blu">try</span> pipeline.addHandler(eofReader)
+<span class="c-blu">try</span> pipeline.addHandler(HTTPResponseEncoder())
+<span class="c-blu">try</span> pipeline.addHandler(ByteToMessageHandler(HTTPRequestDecoder(leftOverBytesStrategy: <span class="c-red">.forwardBytes</span>)))
+<span class="c-blu">try</span> pipeline.addHandler(HTTPServerPipelineHandler())
+<span class="c-blu">try</span> pipeline.addHandler(NIOHTTPResponseHeadersValidator())
+<span class="c-blu">try</span> pipeline.addHandler(HTTPServerProtocolErrorHandler())
+<span class="c-blu">try</span> pipeline.addHandler(NIOHTTPServerRequestAggregator(maxContentLength: maxBodyBytes))
+<span class="c-blu">try</span> pipeline.addHandler(makeHandler(eofReader))
+
+<span class="c-dim">HTTPProxyHandler+Connect.swift · switchToRawBytes</span>
+<span class="c-blu">for</span> handler <span class="c-blu">in</span> handlers { <span class="c-blu">try</span> pipeline.addHandler(handler) }
+remove(ClientEOFReader.<span class="c-blu">self</span>)
+remove(HTTPResponseEncoder.<span class="c-blu">self</span>)
+remove(HTTPServerPipelineHandler.<span class="c-blu">self</span>)
+remove(NIOHTTPResponseHeadersValidator.<span class="c-blu">self</span>)
+remove(HTTPServerProtocolErrorHandler.<span class="c-blu">self</span>)
+remove(NIOHTTPServerRequestAggregator&lt;...&gt;.<span class="c-blu">self</span>)
+pipeline.removeHandler(context: context, promise: <span class="c-blu">nil</span>)
+<span class="c-red">remove(ByteToMessageHandler&lt;HTTPRequestDecoder&gt;.self)</span>
+channel.read()</code></pre>
+      <p class="src">Sources/ProxyEngine/NIOProxyServer.swift · <code>start</code> · HTTPProxyHandler.swift · <code>addHTTPServerHandlers</code> · HTTPProxyHandler+Connect.swift · <code>switchToRawBytes</code></p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Đếm handler trong <code>addHTTPServerHandlers</code>: phải ra 8. Đếm lệnh gỡ trong <code>switchToRawBytes</code>: 6 lệnh <code>remove</code> cho handler HTTP, cộng gỡ chính nó, cộng gỡ decoder. Encoder và các handler khác bị gỡ hết, chỉ còn handler mới.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Handler không cần lock vì chỉ chạy trên một event loop. Nhưng những thứ <b>dùng chung</b> giữa nhiều loop và thread pool (cache cert, cache context, <code>ClientAppResolver</code>) thì phải dùng <code>OSAllocatedUnfairLock</code>. Quên lock ở những chỗ này sẽ gây race rất khó tái hiện.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 7.1</span><span>Client gửi <code>CONNECT</code> rồi gửi luôn ClientHello trong cùng một gói TCP, không chờ <code>200</code>. Nhờ chi tiết nào trong code mà proxy không làm mất ClientHello?</span></summary>
+        <div class="sol"><p><code>HTTPRequestDecoder(leftOverBytesStrategy: .forwardBytes)</code>, kết hợp với việc <code>switchToRawBytes</code> lắp handler mới <b>trước</b> và gỡ decoder <b>sau cùng</b>. Khi decoder bị gỡ, các byte thừa sau request CONNECT được đẩy tiếp xuống pipeline, tới <code>SNIHandler</code> hoặc <code>GlueHandler</code> vừa lắp. Nếu gỡ decoder trước khi lắp handler mới, các byte đó không có ai nhận.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 7.2</span><span>Liệt kê các “hình dạng” pipeline mà một kết nối client trải qua, khi nó gửi CONNECT tới một host có trong SSL list và gửi 2 request.</span></summary>
+        <div class="sol"><ol class="steps"><li><b>HTTP</b> 8 handler + <code>HTTPProxyHandler(.forwardProxy)</code>, đọc CONNECT.</li><li><b>Chờ SNI</b> <code>IdleStateHandler</code> + <code>ClientHelloGuard</code> + <code>SNIHandler</code>.</li><li><b>Bắt tay</b> timer + guard + <code>NIOSSLServerHandler</code> + 8 handler HTTP + <code>HTTPProxyHandler(.intercepted)</code>. SNIHandler đã tự gỡ.</li><li><b>Ổn định</b> sau <code>handshakeCompleted</code>, timer và guard được gỡ. Cả 2 request đều đi qua hình dạng này, trên cùng một <code>persistentUpstream</code>.</li></ol></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 7.3</span><span>Vì sao <code>HTTPProxyHandler</code> có nhiều biến <code>var</code> mà không có lock nào, trong khi <code>TLSInterceptor</code> lại bọc cache trong <code>OSAllocatedUnfairLock</code>?</span></summary>
+        <div class="sol"><p>Mỗi <code>HTTPProxyHandler</code> thuộc về đúng một channel, và channel đó chỉ chạy trên một event loop, nên mọi lần truy cập đều nằm trên cùng một thread. Ngược lại, chỉ có <b>một</b> <code>TLSInterceptor</code> cho cả server. Nó được gọi từ mọi event loop, và từ <code>NIOThreadPool</code> khi dựng context, nên cache của nó bị nhiều thread đụng tới cùng lúc.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l08" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 08 — KẾT NỐI UPSTREAM, TIMEOUT, THỬ LẠI</span><button class="done-btn" type="button" data-done="l08">○ ĐÃ HIỂU</button></div>
+      <h3>Giữ kết nối tới server, và khi nào được gửi lại request</h3>
+      <p class="flag">Sau bài này: biết mã lỗi nào (502 hay 504) ứng với tình huống nào, và vì sao chỉ được thử lại các method idempotent.</p>
+      <div class="player" data-scene="l08"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li><code>obtainUpstream</code> dùng lại <code>persistentUpstream</code> khi đang ở chế độ intercepted, channel còn sống, và <code>handler.isReusable</code> đúng. Nếu không, nó đóng kết nối cũ rồi mở kết nối mới (timeout connect 10s).</li>
+        <li>Pipeline phía upstream: <code>IdleStateHandler</code> (30s không đọc được gì thì coi là timeout) → <code>NIOSSLClientHandler</code> (chỉ khi là HTTPS; nếu host là IP thì không gửi SNI) → các handler HTTP client → aggregator 64 MB → <code>UpstreamResponseHandler</code>.</li>
+        <li><code>UpstreamResponseHandler</code> giữ một <code>promise</code> cho request đang chờ. Khi kết nối hỏng, nó lưu lỗi vào <code>terminalError</code>, và <code>isReusable = terminalError == nil</code>.</li>
+        <li>Có một <b>race</b>: proxy chọn dùng lại kết nối, đúng lúc đó server đóng nó. Request nhận lỗi <code>ClosedBeforeResponse</code>. Nếu đây là lần thử đầu, kết nối là kết nối dùng lại, client vẫn còn đó, và method là <b>idempotent</b> (gửi nhiều lần cũng cho cùng kết quả: GET, HEAD, OPTIONS, PUT, DELETE), thì proxy <b>thử lại đúng 1 lần</b> trên kết nối mới.</li>
+        <li>Bảng lỗi: connect timeout hoặc read timeout → <code>504</code> <code>upstreamTimeout</code>. Lỗi TLS → <code>502</code> <code>upstreamTLSFailed</code>. Lỗi khác → <code>502</code> <code>upstreamUnreachable</code>. Body lỗi là text: <code>proxy_woman: &lt;thông báo&gt;</code>.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">HTTPProxyHandler.swift · dispatch</span>
+<span class="c-blu">if</span> attempt == 0, reused, error <span class="c-blu">is</span> UpstreamResponseHandler.ClosedBeforeResponse,
+   <span class="c-blu">self</span>.clientActive, !<span class="c-blu">self</span>.lifecycle.isStopping, Self.<span class="c-red">isIdempotent</span>(exchange.request.head.method) {
+    <span class="c-blu">self</span>.dispatch(exchange, head: head, to: target, upstreamTLS: upstreamTLS, attempt: <span class="c-red">1</span>, ...)
+    <span class="c-blu">return</span>
+}
+
+<span class="c-blu">private static func</span> isIdempotent(_ method: HTTPMethod) -&gt; Bool {
+    [.GET, .HEAD, .OPTIONS, .PUT, .DELETE].contains(method)
+}</code></pre>
+      <p class="src">Sources/ProxyEngine/HTTPProxyHandler.swift · <code>obtainUpstream</code>, <code>dispatch</code>, <code>finishUpstream</code>, <code>fail</code>, <code>addUpstreamHandlers</code> · UpstreamResponseHandler.swift</p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Trong lúc chạy lab, mạng chậm đã cho ra đúng một dòng lỗi thật: <code>GET http://example.com/ 504 10002ms 0B error: kết nối upstream quá hạn (connect_timeout)</code>. Con số 10002ms khớp với timeout connect 10s.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Không bao giờ tự thử lại <code>POST</code> hay <code>PATCH</code>. Server có thể đã xử lý request (trừ tiền, tạo đơn) rồi mới đóng kết nối. Gửi lại sẽ làm việc đó xảy ra hai lần. Thà trả <code>502</code> để client tự quyết định.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 8.1</span><span>Một kết nối keep-alive đã ngồi yên 1 phút, và server đóng nó từ giây thứ 5. Client gửi <code>POST /pay</code>. Proxy có lỗi không?</span></summary>
+        <div class="sol"><p>Thường là <b>không</b>. Proxy đã nhận <code>inputClosed</code> từ lâu, nên <code>terminalError</code> đã được đặt và <code>isReusable</code> là <code>false</code>. <code>obtainUpstream</code> sẽ mở kết nối mới, và POST đi bình thường. Lỗi chỉ xảy ra khi FIN của server tới <b>sau</b> lúc proxy đã chọn dùng lại kết nối. Trong trường hợp đó, vì là POST, proxy không thử lại mà trả <code>502</code> (<code>upstreamUnreachable</code>).</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 8.2</span><span>Server mất 45 giây mới trả response, và không gửi byte nào trong suốt thời gian đó. Client nhận gì? Nếu server gửi một mẩu dữ liệu mỗi 10 giây thì sao?</span></summary>
+        <div class="sol"><p>Trường hợp im lặng: sau 30s, <code>IdleStateHandler</code> bắn read-idle, <code>UpstreamResponseHandler</code> trả lỗi <code>ReadTimeout</code>, và client nhận <code>504</code> với reason <code>upstreamTimeout</code>. Trường hợp gửi mỗi 10s: timer được reset mỗi lần có byte, nên không timeout. Aggregator vẫn chờ cho đủ body mới đưa lên, và client chỉ nhận response khi server gửi xong.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 8.3</span><span>Vì sao <code>addUpstreamHandlers</code> truyền <code>serverHostname: nil</code> khi host là một địa chỉ IP?</span></summary>
+        <div class="sol"><p>Chuẩn SNI (RFC 6066) không cho phép gửi IP trong server_name, nên nhiều server và thư viện sẽ từ chối. Khi không có SNI, việc kiểm cert phải dựa vào SAN kiểu iPAddress. Code dùng <code>TLSInterceptor.isIPAddress</code>, tức <code>inet_pton</code> cho IPv4 và IPv6, để nhận ra trường hợp này.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l09" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 09 — BẬT SYSTEM PROXY CỦA MACOS</span><button class="done-btn" type="button" data-done="l09">○ ĐÃ HIỂU</button></div>
+      <h3>Bật proxy cho cả máy, và trả lại nguyên trạng</h3>
+      <p class="flag">Sau bài này: biết proxy_woman đổi cấu hình mạng bằng lệnh gì, lưu trạng thái cũ ở đâu, và chuyện gì xảy ra nếu app bị crash khi proxy đang bật.</p>
+      <div class="player" data-scene="l09"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>macOS cấu hình proxy riêng cho từng <b>network service</b> (Wi-Fi, Ethernet, …). proxy_woman lấy danh sách bằng <code>networksetup -listallnetworkservices</code>, bỏ qua các service đang bị tắt (dòng có dấu <code>*</code>).</li>
+        <li><code>enable()</code> đọc cấu hình hiện tại: web proxy, secure web proxy và bypass của từng service. Nếu chưa có file lưu, nó ghi trạng thái này vào <code>~/Library/Application Support/proxy_woman/previous-proxy.json</code>, sau khi bỏ các endpoint đang trỏ về chính nó.</li>
+        <li>Mọi lệnh <code>networksetup</code> được nối bằng <code>&amp;&amp;</code> và chạy một lần qua <code>osascript … with administrator privileges</code>. Người dùng chỉ phải nhập mật khẩu một lần.</li>
+        <li>Bypass mặc định: <code>*.local</code>, <code>169.254/16</code>, <code>localhost</code>, <code>127.0.0.1</code>.</li>
+        <li>Khi đang bật, app định kỳ gọi <code>checkOverride</code>. Nếu app khác (VPN, Proxyman) đã đổi system proxy, trạng thái thành <code>.overridden</code> và có nút “lấy lại”.</li>
+        <li><code>disable()</code> khôi phục trạng thái đã lưu. Proxy cũ nào không còn sống (thử nối TCP trong 300ms bằng <code>EndpointProbe</code>) sẽ bị tắt thay vì khôi phục. Xong thì xoá file.</li>
+        <li>Nếu app crash, file vẫn còn. Lần mở sau, <code>onLaunch</code> đọc nó ra làm <code>leftover</code> và cho người dùng khôi phục.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">NetworkSetup.swift · NetworkSetupCommands.enable</span>
+services.flatMap { service <span class="c-blu">in</span> [
+    command([<span class="c-grn">"-setwebproxy"</span>, service, host, String(port)]),
+    command([<span class="c-grn">"-setsecurewebproxy"</span>, service, host, String(port)]),
+    command([<span class="c-grn">"-setproxybypassdomains"</span>, service] + bypassArguments(bypass)),
+    command([<span class="c-grn">"-setwebproxystate"</span>, service, <span class="c-grn">"on"</span>]),
+    command([<span class="c-grn">"-setsecurewebproxystate"</span>, service, <span class="c-grn">"on"</span>]),
+] }.joined(separator: <span class="c-red">" &amp;&amp; "</span>)
+
+<span class="c-dim">SystemProxyModel.swift · enable()</span>
+<span class="c-blu">if</span> store.load() == <span class="c-blu">nil</span> {
+    <span class="c-blu">try</span> store.save(current.<span class="c-red">withoutEndpoints(pointingToHost: host, port: port)</span>)
+}
+<span class="c-blu">try await</span> controller.enable(host: host, port: port, bypass: bypass())</code></pre>
+      <p class="src">Sources/SystemProxy/NetworkSetup.swift · CommandRunner.swift · EndpointProbe.swift · Sources/Presentation/Model/SystemProxyModel.swift · <code>onLaunch</code>, <code>enable</code>, <code>disable</code>, <code>checkOverride</code>, <code>prepareForQuit</code></p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Bật proxy trong app, rồi chạy <code>networksetup -getwebproxy Wi-Fi</code>. Output phải có <code>Enabled: Yes</code>, <code>Server: 127.0.0.1</code>, <code>Port: 9091</code>. Tắt app rồi chạy lại lệnh: giá trị phải trở về như trước khi bật.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>System proxy chỉ là một <b>gợi ý</b>. App dùng URLSession và trình duyệt thì làm theo. curl, Python <code>requests</code> và nhiều tool CLI bỏ qua nó, trừ khi bạn đặt <code>-x</code> hoặc biến <code>https_proxy</code>. Proxyman bắt được cả nhóm này nhờ VPN / Packet Tunnel, còn proxy_woman thì chưa.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 9.1</span><span>Trước khi bật, Wi-Fi đang dùng proxy công ty <code>10.1.1.1:3128</code>. Sau khi bật rồi thoát proxy_woman, Wi-Fi ở trạng thái nào? Nếu proxy công ty đã chết thì sao?</span></summary>
+        <div class="sol"><p>Nếu <code>10.1.1.1:3128</code> vẫn sống, Wi-Fi được khôi phục về proxy công ty, đang bật. Nếu không nối được trong 300ms, <code>withoutDeadEndpoints</code> tắt endpoint đó, và app báo “Proxy cũ 10.1.1.1:3128 không còn chạy nên đã tắt system proxy.” Làm vậy để không trả về cho người dùng một cấu hình làm mất mạng.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 9.2</span><span>proxy_woman crash khi system proxy đang bật. Người dùng thấy gì ngay lúc đó, và lần mở app tiếp theo xảy ra gì?</span></summary>
+        <div class="sol"><p>Ngay lúc đó: system proxy vẫn trỏ về <code>127.0.0.1:9091</code> nhưng không còn ai nghe ở cổng đó, nên mọi app tôn trọng system proxy đều mất mạng. Lần mở sau: <code>onLaunch</code> đọc <code>previous-proxy.json</code> làm <code>leftover</code>. Proxy đã chạy lại và cấu hình vẫn trỏ về nó, nên trạng thái là <code>.on</code>. Người dùng có thể bấm khôi phục, và <code>restoreLeftover</code> sẽ gọi <code>disable()</code>.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 9.3</span><span>Vì sao phải lưu <code>current.withoutEndpoints(pointingToHost: host, port: port)</code>, thay vì lưu nguyên <code>current</code>?</span></summary>
+        <div class="sol"><p>Nếu lần trước app crash và cấu hình vẫn đang trỏ về chính proxy_woman, thì <code>current</code> chứa endpoint của nó. Lưu nguyên và khôi phục lại sẽ bật lại một proxy sắp không còn ai nghe, làm mất mạng ngay sau khi thoát. Bỏ endpoint của chính mình đi bảo đảm rằng “khôi phục” không bao giờ trỏ về proxy_woman.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l10" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 10 — REQUEST NÀY TỪ APP NÀO?</span><button class="done-btn" type="button" data-done="l10">○ ĐÃ HIỂU</button></div>
+      <h3>Từ số port tới tên app</h3>
+      <p class="flag">Sau bài này: biết cách lần từ một kết nối TCP ra process và bundle, và vì sao cách này chỉ dùng được với kết nối trên cùng máy.</p>
+      <div class="player" data-scene="l10"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>Một kết nối TCP có hai đầu. Proxy thấy kết nối đến từ <code>127.0.0.1:52344</code>. Vậy ở đầu kia có một process đang giữ một socket với <b>local port 52344</b> và <b>foreign port 9091</b>. Cần tìm ra process đó.</li>
+        <li>Chỉ tra được khi kết nối là loopback (<code>127.x</code>, <code>::1</code>), vì process phải chạy trên cùng máy.</li>
+        <li>Thứ tự tra: <b>port cache</b> (giữ 3s) → <b>16 pid gần nhất</b> → <b>quét mọi pid</b> bằng <code>proc_listallpids</code>.</li>
+        <li>Với mỗi pid: <code>proc_pidinfo(PROC_PIDLISTFDS)</code> liệt kê file descriptor, giữ lại socket, rồi <code>proc_pidfdinfo(PROC_PIDFDSOCKETINFO)</code> đọc ra cặp port TCP. Tìm được pid nào thì ghi <b>mọi</b> port của pid đó vào cache.</li>
+        <li><code>proc_pidpath</code> cho đường dẫn file chạy. Từ đó lấy <code>.app</code> <b>ngoài cùng</b> để đọc bundle id trong <code>Info.plist</code>, và <code>.app</code> <b>trong cùng</b> làm tên hiển thị.</li>
+        <li>Việc tra chạy trên <code>NIOThreadPool</code>. <code>HTTPProxyHandler</code> chỉ chờ tối đa <b>250ms</b>, quá hạn thì xử lý request mà không có tên app.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">ClientAppResolver.swift · clientPorts(of:connectedTo:)</span>
+<span class="c-blu">let</span> size = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, <span class="c-blu">nil</span>, 0)
+<span class="c-blu">for</span> fd <span class="c-blu">in</span> fds <span class="c-blu">where</span> fd.proc_fdtype == UInt32(PROX_FDTYPE_SOCKET) {
+    <span class="c-blu">var</span> info = socket_fdinfo()
+    proc_pidfdinfo(pid, fd.proc_fd, PROC_PIDFDSOCKETINFO, &amp;info, ...)
+    <span class="c-blu">guard</span> info.psi.soi_kind == SOCKINFO_TCP <span class="c-blu">else</span> { <span class="c-blu">continue</span> }
+    <span class="c-blu">let</span> local = UInt16(bigEndian: ... endpoints.insi_lport)
+    <span class="c-blu">let</span> foreign = UInt16(bigEndian: ... endpoints.insi_fport)
+    <span class="c-blu">if</span> foreign == proxyPort &amp;&amp; local != proxyPort { ports.append(local) }
+}</code></pre>
+      <p class="src">Sources/ProxyEngine/ClientAppResolver.swift · <code>findPid</code>, <code>clientPorts</code>, <code>bundleInfo</code> · HTTPProxyHandler.swift · <code>startClientLookup</code>, <code>clientLookupTimeout</code></p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Trong lúc curl đang chạy qua proxy, gõ <code>lsof -nP -iTCP:9191 -sTCP:ESTABLISHED</code>. Bạn sẽ thấy dòng của curl (local port bất kỳ → 9191) và dòng của pw-cli. Đây chính là việc <code>ClientAppResolver</code> làm, chỉ là gọi thẳng vào kernel. Log của <code>pw-cli</code> in ra <code>[curl 265]</code>.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Cả <code>pw-cli</code> và app đều bind <code>127.0.0.1</code>, nên iPhone hay máy khác trong LAN <b>không nối tới được</b>. Kể cả khi đổi sang bind <code>0.0.0.0</code>, cách tra này cũng không dùng được cho thiết bị khác, vì process nằm trên một máy khác.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 10.1</span><span>Chrome gửi request từ <code>/Applications/Google Chrome.app/Contents/Frameworks/…/Google Chrome Helper.app/Contents/MacOS/Google Chrome Helper</code>. App hiện tên gì, và bundle id là gì?</span></summary>
+        <div class="sol"><p>Tên lấy từ <code>.app</code> trong cùng: <b>Google Chrome Helper</b>. Bundle id lấy từ <code>Info.plist</code> của <code>.app</code> ngoài cùng (<code>Google Chrome.app</code>): <b>com.google.Chrome</b>. Nhờ vậy sidebar gom được các helper process về đúng app cha.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 10.2</span><span>Vì sao tìm được pid rồi, code lại ghi <b>mọi</b> port của pid đó vào cache, chứ không chỉ port đang tìm?</span></summary>
+        <div class="sol"><p>Trình duyệt mở rất nhiều kết nối gần như cùng lúc. Quét mọi pid tốn kém: hàng trăm process, mỗi process hàng chục fd, mỗi fd là một syscall. Ghi hết port của pid vừa tìm thấy giúp các kết nối tiếp theo trong vòng 3s trúng cache ngay, chỉ tốn một lần tra dictionary.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 10.3</span><span>Việc tra mất 400ms (máy đang bận). Request bị chậm đi bao lâu, và Flow có tên app không?</span></summary>
+        <div class="sol"><p>Request bị chậm đi tối đa <b>250ms</b>. <code>startClientLookup</code> đặt một task sau <code>clientLookupTimeout</code> để hoàn thành promise với <code>nil</code>. Request được xử lý tiếp, và Flow <b>không có</b> tên app. Kết quả tra về muộn bị bỏ qua, vì promise đã được hoàn thành rồi.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <script>
+  window.SCENES = window.SCENES || {}
+  SCENES.l07 = {
+    title: 'Pipeline thay ruột', h: 250,
+    nodes: [
+      { id: 'sock', x: 20, y: 40, w: 160, h: 62, label: 'Socket', sub: 'byte vào / ra' },
+      { id: 'eof', x: 192, y: 40, w: 160, h: 62, label: 'ClientEOFReader', sub: 'theo dõi EOF' },
+      { id: 'enc', x: 364, y: 40, w: 160, h: 62, label: 'ResponseEncoder', sub: 'chỉ outbound' },
+      { id: 'dec', x: 536, y: 40, w: 160, h: 62, label: 'RequestDecoder', sub: 'byte → head/body/end' },
+      { id: 'ppl', x: 708, y: 40, w: 160, h: 62, label: 'PipelineHandler', sub: '1 request / lúc' },
+      { id: 'perr', x: 708, y: 170, w: 160, h: 62, label: 'ProtocolError', sub: 'parse lỗi → 400' },
+      { id: 'agg', x: 536, y: 170, w: 160, h: 62, label: 'Aggregator', sub: 'gom ≤ 64 MB' },
+      { id: 'ph', x: 364, y: 170, w: 160, h: 62, label: 'HTTPProxyHandler', sub: '.forwardProxy' },
+      { id: 'glue', x: 192, y: 170, w: 160, h: 62, label: 'GlueHandler', sub: 'nếu là tunnel' },
+      { id: 'tls', x: 20, y: 170, w: 160, h: 62, label: 'NIOSSLServerHandler', sub: 'nếu MITM' }
+    ],
+    wires: [['sock', 'eof'], ['eof', 'enc'], ['enc', 'dec'], ['dec', 'ppl'], ['ppl', 'perr'], ['perr', 'agg'], ['agg', 'ph']],
+    frames: [
+      { t: 'Kết nối mới. <code>childChannelInitializer</code> lắp dãy handler HTTP (hình vẽ lược bớt validator). Channel gắn với một event loop suốt đời.', dim: ['glue', 'tls'], wires: { 'sock-eof': 'on', 'eof-enc': 'on', 'enc-dec': 'on', 'dec-ppl': 'on', 'ppl-perr': 'on', 'perr-agg': 'on', 'agg-ph': 'on' } },
+      { t: 'Byte tới, đi <b>inbound</b> từ đầu dãy. Encoder chỉ xử lý outbound nên byte đi xuyên qua nó.', hot: ['sock'], dim: ['glue', 'tls', 'enc'], msg: { from: 'sock', to: 'dec', text: 'CONNECT example.com:443 …' } },
+      { t: 'Decoder cắt byte thành <code>.head</code> và <code>.end</code>. Các handler sau kiểm thứ tự request và bắt lỗi parse.', hot: ['dec'], dim: ['glue', 'tls'], msg: { from: 'dec', to: 'ppl', text: '.head / .end' } },
+      { t: 'Aggregator ghép các phần thành một <code>NIOHTTPServerRequestFull</code> rồi giao cho <code>HTTPProxyHandler</code>.', hot: ['ph'], dim: ['glue', 'tls'], msg: { from: 'agg', to: 'ph', text: 'RequestFull' } },
+      { t: 'Handler trả <code>200 Connection Established</code>. Lệnh write đi <b>outbound</b> ngược lên, qua encoder thành byte rồi ra socket.', hot: ['enc'], dim: ['glue', 'tls'], msg: { from: 'ph', to: 'sock', text: 'write(.head 200)', kind: 'good' } },
+      { t: '<code>switchToRawBytes</code>: lắp <code>GlueHandler</code> trước, rồi gỡ EOFReader, encoder, pipeline handler, validator, error handler, aggregator và chính handler.', hot: ['glue'], dim: ['eof', 'enc', 'ppl', 'perr', 'agg', 'ph', 'tls'], wires: { 'sock-eof': '', 'eof-enc': '', 'enc-dec': '', 'dec-ppl': '', 'ppl-perr': '', 'perr-agg': '', 'agg-ph': '' }, subs: { ph: 'đã gỡ' } },
+      { t: 'Decoder bị gỡ <b>sau cùng</b>. Byte thừa mà nó đang giữ (ví dụ ClientHello gửi sớm) được chuyển cho handler mới nhờ <code>.forwardBytes</code>.', hot: ['dec', 'glue'], dim: ['eof', 'enc', 'ppl', 'perr', 'agg', 'ph', 'tls'], msg: { from: 'dec', to: 'glue', text: 'byte thừa → handler mới', kind: 'warn' } },
+      { t: 'Trường hợp MITM: thay vì glue, sau khi đọc SNI proxy lắp <code>NIOSSLServerHandler</code>, rồi lắp <b>lại</b> bộ handler HTTP với một <code>HTTPProxyHandler</code> mới. Cùng một channel: HTTP → raw → TLS + HTTP.', reset: true, hot: ['tls', 'ph'], dim: ['glue'], subs: { ph: '.intercepted (handler mới)' }, wires: { 'eof-enc': 'on', 'enc-dec': 'on', 'dec-ppl': 'on', 'ppl-perr': 'on', 'perr-agg': 'on', 'agg-ph': 'on' } }
+    ]
+  }
+  SCENES.l08 = {
+    title: 'Dùng lại kết nối và thử lại', h: 250,
+    nodes: [
+      { id: 'c', x: 20, y: 50, w: 190, h: 62, label: 'Client', sub: 'trong tunnel đã giải mã' },
+      { id: 'p', x: 320, y: 50, w: 240, h: 62, label: 'HTTPProxyHandler', sub: 'persistentUpstream: chưa có' },
+      { id: 's', x: 670, y: 50, w: 190, h: 62, label: 'Server', sub: 'api.example.com' },
+      { id: 'r', x: 320, y: 170, w: 240, h: 62, label: 'UpstreamResponseHandler', sub: 'promise · terminalError' }
+    ],
+    wires: [['c', 'p'], ['p', 's'], ['p', 'r']],
+    frames: [
+      { t: 'Request đầu tiên trong tunnel. <code>obtainUpstream</code> chưa có kết nối để dùng lại, nên mở mới.', hot: ['p'], wires: { 'c-p': 'tls' }, msg: { from: 'c', to: 'p', text: 'GET /a' } },
+      { t: 'Kết nối mới, timeout 10s: TCP rồi TLS, với SNI thật.', wires: { 'p-s': 'tls', 'p-r': 'on' }, msg: { from: 'p', to: 's', text: 'connect + TLS (≤ 10s)' } },
+      { t: 'Gửi request. <code>UpstreamResponseHandler.expect(promise)</code> giữ chỗ chờ response.', msg: { from: 'p', to: 's', text: 'GET /a' }, subs: { r: 'đang chờ 1 promise' } },
+      { t: 'Server trả response kèm keep-alive. Proxy giữ kết nối này làm <code>persistentUpstream</code>.', ok: ['r'], subs: { p: 'persistentUpstream: kết nối #1', r: 'isReusable = true' }, msg: { from: 's', to: 'p', text: '200 OK · keep-alive' } },
+      { t: 'Request thứ hai <b>dùng lại</b> kết nối #1: không tốn thêm bắt tay TCP hay TLS.', msg: { from: 'p', to: 's', text: 'GET /b (dùng lại #1)', kind: 'good' } },
+      { t: 'Race: proxy vừa chọn dùng lại #1 cho <code>GET /c</code> thì server đóng kết nối vì đã ngồi yên quá lâu. Request nhận <code>ClosedBeforeResponse</code>.', hot: ['r'], wires: { 'p-s': 'cut' }, subs: { r: 'ClosedBeforeResponse' }, msg: { from: 's', to: 'p', text: 'FIN', kind: 'rust' } },
+      { t: 'Đây là lần đầu, kết nối là kết nối dùng lại, và GET là idempotent. Proxy <b>thử lại 1 lần</b> trên kết nối mới. Stage upstream ghi chú “thử lại 1 lần”.', ok: ['p'], wires: { 'p-s': 'tls' }, subs: { p: 'persistentUpstream: kết nối #2' }, msg: { from: 'p', to: 's', text: 'GET /c (kết nối #2)', kind: 'good' } },
+      { t: 'Cùng race đó với <code>POST /pay</code>: <b>không thử lại</b>, vì server có thể đã trừ tiền. Client nhận <code>502</code>.', hot: ['c'], msg: { from: 'p', to: 'c', text: '502 Bad Gateway', kind: 'rust' } },
+      { t: 'Server im lặng hơn 30s: <code>IdleStateHandler</code> bắn read-idle, lỗi <code>ReadTimeout</code>, client nhận <code>504</code>.', hot: ['r'], subs: { r: 'ReadTimeout' }, msg: { from: 'p', to: 'c', text: '504 Gateway Timeout', kind: 'rust' } }
+    ]
+  }
+  SCENES.l09 = {
+    title: 'Vòng đời system proxy', h: 250,
+    nodes: [
+      { id: 'off', x: 20, y: 40, w: 170, h: 62, label: 'Tắt', sub: 'status .off' },
+      { id: 'work', x: 220, y: 40, w: 170, h: 62, label: 'Đang đổi', sub: 'status .working' },
+      { id: 'on', x: 420, y: 40, w: 170, h: 62, label: 'Bật', sub: '.on · poll override' },
+      { id: 'ov', x: 620, y: 40, w: 240, h: 62, label: 'Bị app khác chiếm', sub: '.overridden(…)' },
+      { id: 'file', x: 20, y: 170, w: 260, h: 62, label: 'previous-proxy.json', sub: 'trạng thái trước khi bật' },
+      { id: 'net', x: 310, y: 170, w: 260, h: 62, label: 'networksetup', sub: 'osascript · quyền admin' },
+      { id: 'crash', x: 600, y: 170, w: 260, h: 62, label: 'Crash', sub: 'file còn nằm lại' }
+    ],
+    wires: [['off', 'work'], ['work', 'on'], ['on', 'ov'], ['work', 'file'], ['work', 'net']],
+    frames: [
+      { t: 'Bấm bật. App đọc cấu hình proxy hiện tại của từng network service đang hoạt động.', hot: ['work'], wires: { 'off-work': 'on' }, msg: { from: 'off', to: 'work', text: 'enable()' } },
+      { t: 'Nếu chưa có file, app lưu trạng thái cũ (đã bỏ endpoint trỏ về chính mình) vào <code>previous-proxy.json</code>.', hot: ['file'], wires: { 'work-file': 'on' }, msg: { from: 'work', to: 'file', text: 'save(current)' } },
+      { t: 'Mọi lệnh được nối bằng <code>&amp;&amp;</code> và chạy một lần với quyền admin, nên chỉ hỏi mật khẩu một lần.', hot: ['net'], wires: { 'work-net': 'on' }, msg: { from: 'work', to: 'net', text: 'do shell script … with admin' }, note: "networksetup -setwebproxy Wi-Fi 127.0.0.1 9091 &&\nnetworksetup -setsecurewebproxy Wi-Fi 127.0.0.1 9091 &&\nnetworksetup -setproxybypassdomains Wi-Fi '*.local' 169.254/16 localhost 127.0.0.1 &&\nnetworksetup -setwebproxystate Wi-Fi on &&\nnetworksetup -setsecurewebproxystate Wi-Fi on" },
+      { t: 'Xong: trạng thái <code>.on</code>, và app bắt đầu định kỳ kiểm <code>checkOverride</code>.', ok: ['on'], wires: { 'work-on': 'on' }, msg: { from: 'work', to: 'on', text: '.on', kind: 'good' } },
+      { t: 'Một VPN hay Proxyman đổi system proxy. Lần kiểm tiếp theo thấy cấu hình không còn trỏ về mình: <code>.overridden</code>, kèm nút “lấy lại” (bật lại).', hot: ['ov'], wires: { 'on-ov': 'on' }, msg: { from: 'on', to: 'ov', text: 'checkOverride()', kind: 'rust' } },
+      { t: 'Tắt hoặc thoát app: <code>disable()</code> đọc file, tắt endpoint đã chết (thử nối TCP 300ms), khôi phục trạng thái, rồi xoá file.', reset: true, hot: ['work'], wires: { 'work-file': 'on', 'off-work': 'on' }, msg: [{ from: 'file', to: 'work', text: 'load()' }, { from: 'work', to: 'off', text: 'restore → .off', kind: 'good' }] },
+      { t: 'Crash khi đang bật: không ai nghe ở <code>127.0.0.1:9091</code>, các app tôn trọng system proxy mất mạng, và file trạng thái vẫn còn đó.', reset: true, hot: ['crash'], dim: ['on', 'work'], wires: { 'work-file': 'cut' } },
+      { t: 'Mở lại app: <code>onLaunch</code> đọc file làm <code>leftover</code>. Proxy đã chạy lại và cấu hình vẫn trỏ về nó, nên trạng thái là <code>.on</code>. App cho người dùng khôi phục ngay.', reset: true, hot: ['file'], ok: ['on'], wires: { 'work-file': 'on' }, msg: { from: 'file', to: 'work', text: 'leftover → restoreLeftover()' } }
+    ]
+  }
+  SCENES.l10 = {
+    title: 'Tìm app sở hữu kết nối', h: 250,
+    nodes: [
+      { id: 'px', x: 20, y: 40, w: 200, h: 62, label: 'proxy_woman', sub: 'peer 127.0.0.1:52344' },
+      { id: 'cache', x: 250, y: 40, w: 180, h: 62, label: 'Port cache', sub: 'TTL 3s' },
+      { id: 'recent', x: 460, y: 40, w: 180, h: 62, label: 'Pid gần đây', sub: '16 pid' },
+      { id: 'all', x: 670, y: 40, w: 190, h: 62, label: 'proc_listallpids', sub: 'quét mọi process' },
+      { id: 'app', x: 20, y: 170, w: 240, h: 62, label: 'ClientApp', sub: 'name · bundleId · pid' },
+      { id: 'path', x: 290, y: 170, w: 250, h: 62, label: 'proc_pidpath', sub: '→ .app → Info.plist' },
+      { id: 'fd', x: 570, y: 170, w: 290, h: 62, label: 'proc_pidfdinfo', sub: 'socket TCP của từng pid' }
+    ],
+    wires: [['px', 'cache'], ['cache', 'recent'], ['recent', 'all'], ['all', 'fd'], ['fd', 'path'], ['path', 'app']],
+    frames: [
+      { t: 'Kết nối đến từ <code>127.0.0.1:52344</code> tới cổng <code>9091</code>. Đây là loopback nên tra được. Việc tra chạy trên <code>NIOThreadPool</code>.', hot: ['px'] },
+      { t: 'Tra port cache với khoá <code>(52344, 9091)</code>: không có.', hot: ['cache'], wires: { 'px-cache': 'on' }, subs: { cache: 'miss' }, msg: { from: 'px', to: 'cache', text: '(52344, 9091)?' } },
+      { t: 'Thử 16 pid gần đây nhất trước, vì app vừa gửi request thì thường sẽ gửi tiếp: không có.', hot: ['recent'], wires: { 'cache-recent': 'on' }, subs: { recent: 'miss' }, msg: { from: 'cache', to: 'recent', text: 'thử pid gần đây' } },
+      { t: 'Đành quét mọi process. Đây là bước tốn kém nhất.', hot: ['all'], wires: { 'recent-all': 'on' }, msg: { from: 'recent', to: 'all', text: 'mọi pid' } },
+      { t: 'Với từng pid: liệt kê fd, giữ lại socket TCP, đọc cặp port. Pid <code>4242</code> có socket với local port 52344 và foreign port 9091.', hot: ['fd'], wires: { 'all-fd': 'on' }, subs: { fd: 'pid 4242 khớp ✓' }, msg: { from: 'all', to: 'fd', text: 'PROC_PIDLISTFDS' }, note: 'pid 4242  fd 37  TCP  local 52344 → foreign 9091   ✓\npid 4242  fd 41  TCP  local 52351 → foreign 9091   (ghi luôn vào cache)\npid 4242  fd 12  TCP  local 52010 → foreign 443' },
+      { t: 'Ghi <b>mọi</b> port của pid 4242 vào cache trong 3s, và đưa pid lên đầu danh sách gần đây. Kết nối tiếp theo của app này sẽ trúng cache ngay.', ok: ['cache', 'recent'], subs: { cache: '52344, 52351 → 4242', recent: '4242 đứng đầu' } },
+      { t: '<code>proc_pidpath</code> cho đường dẫn file chạy. Bundle id lấy từ <code>.app</code> ngoài cùng, tên lấy từ <code>.app</code> trong cùng.', hot: ['path'], wires: { 'fd-path': 'on' }, msg: { from: 'fd', to: 'path', text: 'pid 4242' }, note: '/Applications/Slack.app/Contents/Frameworks/Slack Helper.app/Contents/MacOS/Slack Helper\n  .app ngoài cùng → Slack.app → Info.plist → com.tinyspeck.slackmacgap\n  .app trong cùng → "Slack Helper"' },
+      { t: 'Kết quả là <code>ClientApp</code>. <code>HTTPProxyHandler</code> chỉ chờ tối đa 250ms; về muộn hơn thì request đi tiếp mà không có tên app.', ok: ['app'], wires: { 'path-app': 'on' }, msg: { from: 'path', to: 'app', text: 'Slack Helper · 4242', kind: 'good' } }
+    ]
+  }
+  </script>
+
+  <section class="view" data-view="l11" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 11 — TỪ EVENT TỚI BẢNG FLOW</span><button class="done-btn" type="button" data-done="l11">○ ĐÃ HIỂU</button></div>
+      <h3>Event đi từ engine lên UI, gom thành lô, rồi được lọc</h3>
+      <p class="flag">Sau bài này: giải thích được vì sao UI không bị đơ khi có hàng trăm request mỗi giây, và đọc đúng một bộ lọc nhiều token.</p>
+      <div class="player" data-scene="l11"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li>Engine không biết gì về UI. Nó chỉ <code>yield</code> hai loại event vào một <code>AsyncStream&lt;FlowEvent&gt;</code>: <code>.started(Flow)</code> khi bắt đầu và <code>.completed(Flow)</code> khi xong. Module <code>Domain</code> là chỗ hai bên gặp nhau.</li>
+        <li><code>WorkspaceModel</code> (chạy trên MainActor) đọc stream và đưa event vào <code>pending</code>. Event đầu tiên hẹn một lần flush sau <b>150ms</b>. Mọi event tới trong khoảng đó được xử lý chung một lô.</li>
+        <li><code>FlowStore.apply(batch:)</code>: flow mới được thêm vào cuối với số thứ tự tăng dần. Flow đã có thì cập nhật. Một <code>.started</code> tới sau <code>.completed</code> bị bỏ qua.</li>
+        <li>Tra flow theo id tốn O(1): <code>index = number - records.first.number</code>. Cách này đúng vì số thứ tự liên tiếp, record chỉ được thêm vào cuối, và chỉ bị xoá từ đầu.</li>
+        <li>Giới hạn: tối đa <b>10.000 flow</b> và <b>512 MB</b> body trong store. Vượt thì xoá flow cũ nhất, và hiện thông báo “Đã xoá N flow cũ”. Đây là giới hạn khác với giới hạn 64 MB cho mỗi message trong engine.</li>
+        <li>Khi tạm dừng ghi (<code>isRecording = false</code>), flow mới bị bỏ qua, nhưng flow đã có vẫn được cập nhật cho tới khi xong.</li>
+        <li><b>Bộ lọc:</b> token được chia theo nhóm (scheme, content, status, pipeline, scope). Trong cùng nhóm là <b>OR</b>, giữa các nhóm là <b>AND</b>. Mọi từ trong ô tìm kiếm phải cùng khớp (AND). Có thể dùng tiền tố <code>host:</code>, <code>method:</code>, <code>status:</code>.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">WorkspaceModel.swift · enqueue</span>
+pending.append(event)
+<span class="c-blu">guard</span> flushTask == <span class="c-blu">nil else</span> { <span class="c-blu">return</span> }
+flushTask = Task { [<span class="c-blu">weak self</span>] <span class="c-blu">in</span>
+    <span class="c-blu">try</span>? <span class="c-blu">await</span> Task.sleep(for: interval)
+    <span class="c-blu">let</span> batch = <span class="c-blu">self</span>.pending
+    <span class="c-blu">self</span>.pending.removeAll(keepingCapacity: <span class="c-blu">true</span>)
+    <span class="c-blu">self</span>.ingest(batch)
+}
+
+<span class="c-dim">FilterState.swift · matches</span>
+<span class="c-blu">var</span> groups: [FilterToken.Category: Bool] = [:]
+<span class="c-blu">for</span> token <span class="c-blu">in</span> tokens {
+    groups[token.category] = (groups[token.category] ?? <span class="c-blu">false</span>) <span class="c-red">||</span> token.matches(record)
+}
+<span class="c-blu">guard</span> groups.values.<span class="c-red">allSatisfy</span>({ $0 }) <span class="c-blu">else</span> { <span class="c-blu">return false</span> }</code></pre>
+      <p class="src">Sources/Domain/FlowEvent.swift · Flow.swift · PipelineStage.swift · Sources/Presentation/Model/WorkspaceModel.swift · <code>consume</code>, <code>enqueue</code>, <code>ingest</code>, <code>applyIncrementally</code> · FlowStore.swift · FilterState.swift</p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Chọn các token <code>HTTPS</code>, <code>4xx</code>, <code>5xx</code> rồi gõ <code>host:api</code>. Kết quả phải là: scheme HTTPS <b>và</b> (status 4xx <b>hoặc</b> 5xx) <b>và</b> host có chứa “api”.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Thêm tính năng “xoá một flow ở giữa danh sách” sẽ làm hỏng <code>index(of:)</code>, vì công thức <code>number - first.number</code> giả định không có lỗ hổng trong dãy. Muốn thêm tính năng này thì phải đổi cách đánh chỉ mục trước.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 11.1</span><span>Token: <code>JSON</code>, <code>Form</code>, <code>2xx</code>. Ô tìm kiếm: <code>method:post login</code>. Viết điều kiện lọc thành một biểu thức logic.</span></summary>
+        <div class="sol"><p><code>(content == json || content == form) &amp;&amp; status ∈ 2xx &amp;&amp; method == "post" &amp;&amp; searchText.contains("login")</code>. JSON và Form cùng nhóm content nên được OR với nhau. <code>2xx</code> là một nhóm khác nên AND. Hai từ tìm kiếm đều phải khớp.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 11.2</span><span>Vì sao một <code>.started</code> tới sau <code>.completed</code> của cùng flow lại bị bỏ qua, chứ không được cập nhật như bình thường?</span></summary>
+        <div class="sol"><p><code>.completed</code> mang dữ liệu đầy đủ: response, body, các stage, thời gian. <code>.started</code> là ảnh chụp lúc mới bắt đầu, chưa có response. Nếu cho nó cập nhật, record đã xong sẽ bị lùi về trạng thái “đang chờ” và mất response. Code chặn ở dòng <code>if records[index].isCompleted &amp;&amp; !completed { return .ignored }</code>.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 11.3</span><span>Một trang web tạo ra 300 event trong 1 giây. Có gom lô 150ms thì UI cập nhật khoảng bao nhiêu lần, và nếu không gom thì sao?</span></summary>
+        <div class="sol"><p>Có gom lô: khoảng <b>7 lần</b> mỗi giây (1000 / 150 ≈ 6,7), mỗi lần xử lý khoảng 45 event. Không gom: <b>300 lần</b> cập nhật <code>visible</code> và vẽ lại bảng, cộng thêm 300 lần làm mới sidebar, tất cả trên main thread, nên UI sẽ giật. Ngoài ra, <code>.started</code> và <code>.completed</code> của cùng một request ngắn thường rơi vào cùng một lô, nên bảng chỉ phải vẽ dòng đó một lần.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="l12" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">BÀI 12 — ĐI TIẾP: WEBSOCKET, HTTP/2, MAP LOCAL</span><button class="done-btn" type="button" data-done="l12">○ ĐÃ HIỂU</button></div>
+      <h3>Còn thiếu gì so với Proxyman, và nên sửa ở đâu</h3>
+      <p class="flag">Sau bài này: chỉ ra được đúng chỗ trong code để gắn mỗi tính năng còn thiếu, và biết tính năng nào cần thay đổi lớn.</p>
+      <div class="player" data-scene="l12"></div>
+
+      <h4>Ý chính</h4>
+      <ul>
+        <li><b>Stage <code>.interceptors</code> đã có sẵn chỗ.</b> <code>forward()</code> luôn ghi <code>interceptors · skipped · "no rules"</code>. Đây là điểm để gắn Map Local, Map Remote, Breakpoint và Block List. Cả HTTP thường lẫn HTTPS đã giải mã đều đi qua <code>forward()</code>.</li>
+        <li><b>Map Local:</b> khi rule khớp, dựng response từ file, gọi thẳng <code>respond(with:to:context:)</code>, và bỏ qua upstream.</li>
+        <li><b>Breakpoint:</b> giữ <code>Exchange</code> lại, chờ UI sửa xong rồi mới <code>dispatch</code>. Cần thêm timeout, và xử lý trường hợp client bỏ đi giữa chừng (<code>clientActive</code>).</li>
+        <li><b>WebSocket:</b> hiện <code>upgrade</code> và <code>connection</code> bị xoá như hop-by-hop, nên lời xin nâng cấp không tới được server. Cần giữ hai header này khi request xin nâng cấp, chờ <code>101</code>, rồi chuyển cả hai đầu sang raw bytes. Muốn hiện từng message thì phải parse frame (NIOWebSocket).</li>
+        <li><b>HTTP/2:</b> đổi ALPN thành <code>["h2", "http/1.1"]</code>. Khi client chọn h2, lắp pipeline HTTP/2 (NIOHTTP2) và cho mỗi stream một bộ handler riêng. Khó nhất là <code>persistentUpstream</code> hiện thuộc về một handler duy nhất, trong khi h2 có nhiều stream song song.</li>
+        <li><b>Streaming:</b> bỏ các aggregator để hỗ trợ SSE và download lớn. Việc này đụng tới gần như mọi chỗ đang giả định body đã có đủ.</li>
+        <li>Lúc viết khóa học này, session <code>proxy-woman-47</code> đang làm <code>RuleEngine</code>, <code>MapLocalLoader</code>, <code>Session</code>, <code>CurlCommand</code> trong working tree (chưa commit). Hãy đối chiếu với code mới khi những phần đó được merge.</li>
+      </ul>
+
+      <h4>Trong code</h4>
+<pre><code><span class="c-dim">HTTPProxyHandler.swift · forward (tại 811fd21)</span>
+<span class="c-blu">private func</span> forward(_ exchange: Exchange, to target: ProxyTarget, upstreamTLS: InterceptedOrigin? = <span class="c-blu">nil</span>, context: ...) {
+    <span class="c-blu">let</span> head = Self.upstreamHead(for: exchange.request, target: target, keepAlive: upstreamTLS != <span class="c-blu">nil</span>)
+    exchange.stages.append(PipelineStage(kind: <span class="c-red">.interceptors</span>, outcome: .skipped, detail: <span class="c-grn">"no rules"</span>))
+    dispatch(exchange, head: head, to: target, upstreamTLS: upstreamTLS, attempt: 0, since: .now, context: context)
+}
+
+<span class="c-dim">TLSInterceptor.swift</span>
+client.applicationProtocols = [<span class="c-red">"http/1.1"</span>]
+server.applicationProtocols = [<span class="c-red">"http/1.1"</span>]</code></pre>
+      <p class="src">Sources/ProxyEngine/HTTPProxyHandler.swift · <code>forward</code>, <code>hopByHopHeaders</code> · TLSInterceptor.swift</p>
+
+      <div class="flag ok"><span class="lab">Tự kiểm tra</span>Với mỗi tính năng, tự trả lời 3 câu: gắn vào hàm nào, ghi stage gì, và có chạy được với tunnel không. Đáp án cho câu thứ ba luôn là <b>không</b>: tunnel chưa giải mã thì proxy không thấy request.</div>
+      <div class="flag hot"><span class="lab">Bẫy</span>Đừng bật <code>h2</code> trong ALPN phía client trước khi pipeline HTTP/2 chạy được. Client sẽ chọn h2 rồi gửi frame nhị phân, mà <code>HTTPRequestDecoder</code> không hiểu, nên mọi request được giải mã sẽ hỏng cùng lúc.</div>
+
+      <h4>Bài tập</h4>
+      <details class="ex">
+        <summary><span class="exno">P 12.1</span><span>Thiết kế Map Local cho rule “<code>GET https://api.example.com/v1/me</code> → file <code>me.json</code>”. Sửa hàm nào? Flow ghi những stage gì?</span></summary>
+        <div class="sol"><ol class="steps"><li><b>Chỗ gắn:</b> trong <code>forward()</code>, thay dòng ghi <code>.interceptors skipped</code> bằng một bước kiểm rule.</li><li><b>Khớp:</b> ghi stage <code>interceptors · passed · "map local: me.json"</code>, đọc file (không làm trên event loop), dựng head <code>200</code> với <code>content-type</code> và <code>content-length</code>, rồi gọi <code>respond</code>.</li><li><b>Stage:</b> không có <code>upstream</code>, hoặc ghi <code>upstream · skipped</code> để UI giải thích được vì sao. Kết thúc bằng <code>record</code> như bình thường.</li><li><b>Điều kiện:</b> host phải nằm trong SSL list, nếu không request đi tunnel và không bao giờ tới <code>forward()</code>.</li></ol></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 12.2</span><span>Hiện nay, khi browser mở WebSocket tới một host đã giải mã, chuyện gì xảy ra theo từng bước?</span></summary>
+        <div class="sol"><p>Browser gửi <code>GET /chat</code> kèm <code>Upgrade: websocket</code> và <code>Connection: Upgrade</code>. <code>removeHopByHop</code> xoá cả hai. Server nhận một GET bình thường, không có lời xin nâng cấp, nên thường trả <code>400</code> hoặc <code>426</code>. Browser không nhận được <code>101 Switching Protocols</code> nên báo WebSocket lỗi. Flow ghi lại một request HTTP bình thường với status lỗi đó.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">P 12.3</span><span>Khi hỗ trợ HTTP/2 phía client, vì sao <code>persistentUpstream</code> trở thành vấn đề thiết kế?</span></summary>
+        <div class="sol"><p>Hiện tại mỗi kết nối client đã giải mã có đúng một <code>HTTPProxyHandler</code>, và nó giữ đúng một kết nối upstream, gửi tuần tự từng request. Với h2, một kết nối client chứa nhiều stream chạy <b>song song</b>, mỗi stream có handler riêng. Có ba hướng: mở một kết nối upstream HTTP/1.1 cho mỗi stream (tốn kém), dùng một pool chung cho cả kết nối, hoặc nói h2 với cả upstream và ánh xạ stream sang stream. Lựa chọn nào cũng phải tách “kết nối upstream” ra khỏi handler.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <script>
+  window.SCENES = window.SCENES || {}
+  SCENES.l11 = {
+    title: 'Từ engine tới bảng flow', h: 250,
+    nodes: [
+      { id: 'eng', x: 20, y: 40, w: 200, h: 62, label: 'HTTPProxyHandler', sub: 'events.yield(…)' },
+      { id: 'st', x: 250, y: 40, w: 180, h: 62, label: 'AsyncStream', sub: 'FlowEvent' },
+      { id: 'wm', x: 460, y: 40, w: 190, h: 62, label: 'WorkspaceModel', sub: '@MainActor · lô 150ms' },
+      { id: 'store', x: 680, y: 40, w: 180, h: 62, label: 'FlowStore', sub: '≤ 10k flow · ≤ 512 MB' },
+      { id: 'flt', x: 250, y: 170, w: 180, h: 62, label: 'FilterState', sub: 'OR trong nhóm · AND giữa' },
+      { id: 'tbl', x: 460, y: 170, w: 190, h: 62, label: 'Bảng flow', sub: 'visible' },
+      { id: 'side', x: 680, y: 170, w: 180, h: 62, label: 'Sidebar', sub: 'domain / app' }
+    ],
+    wires: [['eng', 'st'], ['st', 'wm'], ['wm', 'store'], ['wm', 'flt'], ['flt', 'tbl'], ['wm', 'side']],
+    frames: [
+      { t: 'Request bắt đầu. Engine phát <code>.started(flow)</code>, lúc này chưa có response.', hot: ['eng'], wires: { 'eng-st': 'on' }, msg: { from: 'eng', to: 'st', text: '.started #1' } },
+      { t: '<code>consume()</code> đọc stream trên MainActor rồi đưa event vào <code>pending</code>. Event đầu tiên hẹn một lần flush sau 150ms.', hot: ['wm'], wires: { 'st-wm': 'on' }, subs: { wm: 'pending: 1 · flush sau 150ms' }, msg: { from: 'st', to: 'wm', text: 'enqueue' } },
+      { t: 'Trong 150ms đó còn nhiều event khác tới: <code>.completed #1</code>, <code>.started #2</code>, <code>.started #3</code>… Tất cả chỉ được xếp hàng, chưa có gì được vẽ.', subs: { wm: 'pending: 7' }, msg: { from: 'eng', to: 'wm', text: '.completed #1, .started #2 …' } },
+      { t: 'Flush: <code>store.apply(batch:allowInsert: isRecording)</code> xử lý cả lô trong một lần.', hot: ['store'], wires: { 'wm-store': 'on' }, msg: { from: 'wm', to: 'store', text: 'apply(batch: 7)' }, note: '#1  .started   → inserted\n#1  .completed → updated   (cùng record, giờ đã có response)\n#2  .started   → inserted\n#3  .started   → inserted' },
+      { t: 'Flow cũ được cập nhật tại chỗ, tra theo id tốn O(1). Flow mới được thêm vào cuối với số thứ tự tăng dần.', ok: ['store'], subs: { store: 'records: #1 #2 #3' } },
+      { t: 'Có bộ lọc: record được cập nhật được đặt lại vị trí bằng tìm kiếm nhị phân; record mới khớp lọc thì được thêm vào cuối <code>visible</code>.', hot: ['flt'], wires: { 'wm-flt': 'on' }, msg: { from: 'wm', to: 'flt', text: 'matches(record)?' } },
+      { t: 'Bảng nhận <code>visible</code> mới; sidebar được hẹn làm mới. Cả lô chỉ tốn một lần vẽ lại.', ok: ['tbl', 'side'], wires: { 'flt-tbl': 'on', 'wm-side': 'on' }, msg: [{ from: 'flt', to: 'tbl', text: 'visible' }, { from: 'wm', to: 'side', text: 'refresh' }] },
+      { t: 'Khi vượt 10.000 flow hoặc 512 MB body, <code>evictIfNeeded</code> xoá flow cũ nhất, và UI báo “Đã xoá N flow cũ…”.', hot: ['store'], subs: { store: 'evicted: N cũ nhất' } }
+    ]
+  }
+  SCENES.l12 = {
+    title: 'WebSocket: hiện tại và kế hoạch', h: 230,
+    nodes: [
+      { id: 'c', x: 20, y: 60, w: 200, h: 62, label: 'Browser', sub: 'new WebSocket(…)' },
+      { id: 'p', x: 340, y: 60, w: 200, h: 62, label: 'proxy_woman', sub: 'đã giải mã' },
+      { id: 's', x: 660, y: 60, w: 200, h: 62, label: 'Server', sub: 'wss://chat.example.com' }
+    ],
+    wires: [['c', 'p'], ['p', 's']],
+    frames: [
+      { t: 'Browser xin nâng cấp lên WebSocket bằng một GET đặc biệt.', hot: ['c'], wires: { 'c-p': 'tls' }, msg: { from: 'c', to: 'p', text: 'GET /chat · Upgrade: websocket' }, note: 'GET /chat HTTP/1.1\nHost: chat.example.com\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nSec-WebSocket-Version: 13' },
+      { t: '<b>Hiện tại:</b> <code>removeHopByHop</code> xoá <code>Upgrade</code> và <code>Connection</code>. Server nhận một GET bình thường.', hot: ['p'], wires: { 'p-s': 'tls' }, msg: { from: 'p', to: 's', text: 'GET /chat (mất Upgrade)', kind: 'rust' } },
+      { t: 'Server không thấy lời xin nâng cấp, nên trả lỗi. Browser báo WebSocket thất bại.', hot: ['c'], wires: { 'c-p': 'cut' }, msg: { from: 's', to: 'c', text: '426 Upgrade Required', kind: 'rust' } },
+      { t: '<b>Kế hoạch, bước 1:</b> nhận ra request đang xin nâng cấp, và giữ lại hai header đó cho riêng request này.', reset: true, hot: ['p'], wires: { 'c-p': 'tls', 'p-s': 'tls' }, subs: { p: 'giữ Upgrade + Connection' }, msg: { from: 'p', to: 's', text: 'GET /chat · Upgrade: websocket', kind: 'good' } },
+      { t: '<b>Bước 2:</b> server đồng ý bằng <code>101 Switching Protocols</code>. Proxy chuyển tiếp 101 về browser.', msg: [{ from: 's', to: 'p', text: '101 Switching Protocols', kind: 'good' }] },
+      { t: '<b>Bước 3:</b> gửi 101 về browser, rồi chuyển cả hai đầu sang raw bytes bằng <code>switchToRawBytes</code> + glue, hoặc dùng bộ parse frame WebSocket để hiện từng message.', ok: ['p'], subs: { p: 'raw / WebSocket frames' }, wires: { 'c-p': 'raw', 'p-s': 'raw' }, msg: { from: 'p', to: 'c', text: '101 Switching Protocols', kind: 'good' } },
+      { t: 'Frame đi hai chiều. Nếu đã parse frame, UI có thể hiện từng message, giống tab WebSocket trong Proxyman.', msg: [{ from: 'c', to: 's', text: 'frame: {"type":"ping"}', kind: 'warn' }] },
+      { t: 'Server trả frame. Flow sẽ cần một kiểu dữ liệu mới: một danh sách message kèm thời điểm, thay vì một cặp request/response.', msg: [{ from: 's', to: 'c', text: 'frame: {"type":"pong"}', kind: 'warn' }] }
+    ]
+  }
+  </script>
+
+  <section class="view" data-view="lab" hidden>
+    <div class="card">
+      <div class="card-top"><span class="dang">LAB — CHẠY THẬT VỚI PW-CLI</span><button class="done-btn" type="button" data-done="lab">○ ĐÃ LÀM</button></div>
+      <h3>Tự tay thấy từng thứ trong khóa học</h3>
+      <p class="flag">Mọi output dưới đây đã được chạy thật trên máy macOS, với commit 811fd21, ngày 2026-11-02. Số ms, số byte và pid trên máy bạn sẽ khác.</p>
+      <ol class="steps">
+        <li><b>Build CLI.</b> Ở thư mục gốc của repo:
+<pre><code>swift build --product pw-cli
+<span class="c-grn">Build complete!</span></code></pre></li>
+        <li><b>Xuất Root CA và xem cấu trúc của nó (Bài 04).</b>
+<pre><code>.build/debug/pw-cli ca export /tmp/pw-ca.pem
+<span class="c-dim">wrote CA certificate to /tmp/pw-ca.pem</span>
+openssl x509 -in /tmp/pw-ca.pem -noout -subject -dates -ext basicConstraints,keyUsage
+<span class="c-dim">subject=CN=proxy_woman Root CA, O=proxy_woman
+notBefore=Oct 31 04:26:56 2026 GMT
+notAfter=Oct 29 04:26:56 2036 GMT
+X509v3 Basic Constraints: critical
+    CA:TRUE, pathlen:0
+X509v3 Key Usage: critical
+    Certificate Sign, CRL Sign</span></code></pre></li>
+        <li><b>Chạy proxy, chỉ giải mã <code>example.com</code>.</b> Để terminal này mở, nó in mỗi flow trên một dòng.
+<pre><code>.build/debug/pw-cli start --port 9191 --ssl-host example.com
+<span class="c-dim">listening on 127.0.0.1:9191
+ssl proxying: example.com</span></code></pre></li>
+        <li><b>HTTP thường (Bài 01).</b> Ở terminal thứ hai:
+<pre><code>curl -s -o /dev/null -w "%{http_code}\n" -x http://127.0.0.1:9191 http://example.com/
+<span class="c-dim">log: GET http://example.com/ 200 193ms 577B [curl 5241]</span></code></pre></li>
+        <li><b>Tunnel (Bài 02).</b> <code>www.iana.org</code> không có trong SSL list:
+<pre><code>curl -s -o /dev/null -x http://127.0.0.1:9191 https://www.iana.org/
+<span class="c-dim">log: CONNECT www.iana.org:443 200 495ms 587B up 10016B down tunnel [curl 238]</span></code></pre></li>
+        <li><b>MITM (Bài 03, 05, 06).</b> Xem cert mà curl nhận được:
+<pre><code>curl -sv --cacert /tmp/pw-ca.pem -o /dev/null -x http://127.0.0.1:9191 https://example.com/ 2&gt;&amp;1 \
+  | grep -iE "issuer|subject:|ALPN|subjectAltName|HTTP/1.1 200"
+<span class="c-dim">&lt; HTTP/1.1 200 Connection Established
+* ALPN: curl offers h2,http/1.1
+* ALPN: server accepted http/1.1
+*  subject: CN=example.com
+*  subjectAltName: host "example.com" matched cert's "example.com"
+*  issuer: CN=proxy_woman Root CA; O=proxy_woman
+&lt; HTTP/1.1 200 OK</span>
+<span class="c-dim">log: GET https://example.com/ 200 88ms 577B decrypted [curl 265]</span></code></pre></li>
+        <li><b>Gửi request dạng đường dẫn thẳng tới proxy (Bài 01, P 1.2).</b>
+<pre><code>curl -s -i http://127.0.0.1:9191/hello
+<span class="c-red">HTTP/1.1 400 Bad Request</span>
+<span class="c-dim">content-type: text/plain; charset=utf-8
+content-length: 62
+connection: close
+
+proxy_woman: request thiếu URL tuyệt đối (origin_form)</span></code></pre></li>
+        <li><b>Timeout connect (Bài 08).</b> <code>10.255.255.1</code> là địa chỉ không ai trả lời:
+<pre><code>curl -s -o /dev/null -w "%{http_code} %{time_total}s\n" -x http://127.0.0.1:9191 http://10.255.255.1/
+<span class="c-red">504 10.005669s</span>
+<span class="c-dim">log: GET http://10.255.255.1/ 504 10001ms 0B [curl 59159] error: kết nối upstream quá hạn (connect_timeout)</span></code></pre></li>
+        <li><b>Tìm app sở hữu kết nối bằng tay (Bài 10).</b> Giữ tunnel mở lâu hơn bằng <code>--limit-rate</code>, rồi gõ <code>lsof</code>:
+<pre><code>curl -s -o /dev/null --limit-rate 3k -x http://127.0.0.1:9191 https://www.iana.org/ &amp;
+lsof -nP -iTCP:9191 -sTCP:ESTABLISHED
+<span class="c-dim">pw-cli  59097 maybe  17u  IPv4 …  TCP 127.0.0.1:9191-&gt;127.0.0.1:57140 (ESTABLISHED)
+curl    59376 maybe   5u  IPv4 …  TCP 127.0.0.1:57140-&gt;127.0.0.1:9191 (ESTABLISHED)</span></code></pre>
+          <p>Dòng của curl có local port <code>57140</code> và foreign port <code>9191</code>. <code>ClientAppResolver</code> tìm đúng cặp port này, nhưng gọi thẳng vào kernel.</p></li>
+        <li><b>Một client không đọc Keychain (Bài 04, P 4.3).</b> Python dùng kho cert riêng:
+<pre><code>python3 -c "
+import urllib.request
+h = urllib.request.ProxyHandler({'https': 'http://127.0.0.1:9191'})
+print(urllib.request.build_opener(h).open('https://example.com/', timeout=10).status)"
+<span class="c-red">URLError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate in certificate chain</span>
+<span class="c-dim">log: CONNECT example.com:443 200 44ms 0B [Python 60304] error: bắt tay TLS với client thất bại: bad_packet_length (client_tls_failed)</span></code></pre></li>
+      </ol>
+      <div class="flag"><span class="lab">Lưu ý về curl</span>Trên máy đã tin CA trong Keychain, <code>curl</code> của macOS vẫn chạy được ngay cả với <code>--cacert /etc/ssl/cert.pem</code>, vì nó còn tra Keychain. Muốn thấy cảnh client từ chối CA, hãy dùng Python như bước 10, hoặc gỡ tin CA trước.</div>
+
+      <h4>Bài điều tra mở</h4>
+      <details class="ex">
+        <summary><span class="exno">LAB 1</span><span>Ở bước 10, Python từ chối vì không tin CA, nhưng proxy lại ghi <code>bad_packet_length (client_tls_failed)</code> chứ không phải <code>client không tin CA (unknown_ca)</code>. Hãy điều tra vì sao.</span></summary>
+        <div class="sol"><p>Đây là việc chưa có đáp án. Gợi ý cách làm:</p><ol class="steps"><li><b>Bắt gói tin.</b> Chạy <code>sudo tcpdump -i lo0 -w /tmp/py.pcap port 9191</code>, rồi mở bằng Wireshark và xem client gửi alert gì, ở phiên bản TLS nào.</li><li><b>Xem lỗi gốc.</b> Đọc chuỗi lỗi đầy đủ trong <code>Console.app</code>, lọc theo subsystem <code>proxy_woman</code>, category <code>HTTPProxyHandler</code>.</li><li><b>Đối chiếu bảng mã.</b> Mở <code>TLSFailureDescription.client</code>: mã <code>bad_packet_length</code> rơi vào nhánh <code>default</code>. Có nên phân loại lại không?</li></ol><p>Kết quả điều tra là một issue đáng mở cho repo.</p></div>
+      </details>
+      <details class="ex">
+        <summary><span class="exno">LAB 2</span><span>Chạy <code>pw-cli start --port 9191 --ssl-all</code>, mở vài trang bằng curl, rồi đếm có bao nhiêu leaf được tạo. Gợi ý: chạy lại cùng một URL hai lần và so fingerprint.</span></summary>
+        <div class="sol"><p>So bằng <code>openssl s_client -proxy 127.0.0.1:9191 -connect example.com:443 -servername example.com &lt;/dev/null 2&gt;/dev/null | openssl x509 -noout -fingerprint -sha256</code>. Trong cùng một lần chạy proxy, hai lần cho cùng fingerprint, vì cert lấy từ <code>leafCache</code>. Restart proxy thì fingerprint đổi, vì cache chỉ nằm trong RAM và mỗi leaf có khoá mới.</p></div>
+      </details>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="cards" hidden>
+    <h2>Flashcard</h2>
+    <p class="lead">Bấm vào thẻ để lật. Đánh dấu “Đã nhớ” để lần sau chỉ ôn các thẻ còn lại. Phím tắt: <code>Space</code> lật, <code>←</code> <code>→</code> chuyển thẻ, <code>K</code> đánh dấu đã nhớ.</p>
+    <div class="deck" id="deck">
+      <div class="deck-top">
+        <span>Thẻ <b id="fcPos">1/1</b></span>
+        <span>Đã nhớ <b id="fcKnown">0</b></span>
+        <button class="ghost" type="button" id="fcOnly">Chỉ thẻ chưa nhớ</button>
+        <button class="ghost" type="button" id="fcShuffle">Trộn</button>
+        <button class="ghost" type="button" id="fcReset">Xoá đánh dấu</button>
+      </div>
+      <div class="fc" id="fcCard" tabindex="0" role="button" aria-label="Lật thẻ">
+        <span class="fc-side" id="fcSide">CÂU HỎI</span>
+        <span class="fc-tag" id="fcTag"></span>
+        <div id="fcBody"></div>
+        <span class="fc-known" id="fcMark" hidden>✓ ĐÃ NHỚ</span>
+      </div>
+      <div class="controls">
+        <button class="ghost" type="button" id="fcPrev">◀ Trước</button>
+        <button type="button" id="fcFlip">Lật thẻ</button>
+        <button class="ok-btn" type="button" id="fcOk">✓ Đã nhớ</button>
+        <button class="ghost" type="button" id="fcNext">Sau ▶</button>
+      </div>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <section class="view" data-view="exam" hidden>
+    <h2>Bài kiểm tra cuối khóa</h2>
+    <p class="lead">Làm hết 10 câu ra giấy rồi mới mở lời giải. Mỗi câu 1 điểm. Đạt 8 điểm trở lên thì bạn đã đủ hiểu để đọc và sửa engine của proxy_woman.</p>
+    <div class="paper">
+      <div class="paper-head">
+        <p class="sch">PROXY_WOMAN · KHÓA HỌC NỘI BỘ</p>
+        <p class="ttl">Kiểm tra cuối khóa — debugging proxy</p>
+        <p class="sub">10 CÂU · 45 PHÚT · ĐƯỢC MỞ CODE</p>
+      </div>
+      <div class="paper-body">
+        <div class="q"><div class="q-head"><span class="q-no">Câu 1.</span><span class="q-pt">1 điểm</span></div><div class="q-body">
+          <p>Kể theo thứ tự 10 loại stage trong <code>PipelineStageKind</code>. Với một request HTTPS <b>đi tunnel</b>, stage nào có mặt trong Flow?</p>
+          <details class="ex"><summary><span class="exno">ĐÁP ÁN</span><span>Xem đáp án câu 1</span></summary><div class="sol"><p>accept → detectProtocol → connect → readSNI → sslDecision → tlsIntercept → tunnel → interceptors → upstream → record. Tunnel do không khớp ngay từ host trong CONNECT: <b>accept, detectProtocol (CONNECT), connect, sslDecision (skipped), tunnel, record</b>. <code>sslDecision</code> chỉ xuất hiện khi SSL list không rỗng. <code>record</code> được thêm khi Flow hoàn tất. Nếu host CONNECT khớp nhưng SNI không khớp, có thêm <b>readSNI</b> trước sslDecision.</p></div></details>
+        </div></div>
+        <div class="q"><div class="q-head"><span class="q-no">Câu 2.</span><span class="q-pt">1 điểm</span></div><div class="q-body">
+          <p>Request tới proxy: <code>GET http://a.test/x HTTP/1.1</code> với header <code>Connection: X-A, close</code>, <code>X-A: 1</code>, <code>X-B: 2</code>, <code>TE: trailers</code>. Những header nào được gửi lên upstream?</p>
+          <details class="ex"><summary><span class="exno">ĐÁP ÁN</span><span>Xem đáp án câu 2</span></summary><div class="sol"><p><code>X-B: 2</code>, <code>host: a.test</code>, <code>connection: close</code> (do proxy thêm). <code>Connection</code> và <code>TE</code> là hop-by-hop. <code>X-A</code> bị xoá vì có tên trong <code>Connection</code>. Từ <code>close</code> trong Connection cũng được coi là tên header và bị “xoá”, nhưng vô hại vì không có header nào tên như vậy.</p></div></details>
+        </div></div>
+        <div class="q"><div class="q-head"><span class="q-no">Câu 3.</span><span class="q-pt">1 điểm</span></div><div class="q-body">
+          <p>Giải thích vì sao proxy cần đọc SNI, trong khi đã biết host từ <code>CONNECT</code>. Nêu một trường hợp mà hai giá trị này khác nhau.</p>
+          <details class="ex"><summary><span class="exno">ĐÁP ÁN</span><span>Xem đáp án câu 3</span></summary><div class="sol"><p>Leaf phải mang <b>đúng tên mà client sẽ kiểm</b>, và tên đó là SNI. Ví dụ client CONNECT tới một IP (đã tự phân giải DNS) nhưng gửi SNI là tên miền. Hoặc CONNECT tới một domain của CDN nhưng SNI là domain khác (domain fronting). Lưu ý: trong proxy_woman, nếu host CONNECT không khớp SSL list thì proxy không đọc SNI nữa (P 3.1).</p></div></details>
+        </div></div>
+        <div class="q"><div class="q-head"><span class="q-no">Câu 4.</span><span class="q-pt">1 điểm</span></div><div class="q-body">
+          <p>Kể các thuộc tính của leaf cert mà proxy_woman tạo. Bỏ thuộc tính nào thì iOS hay macOS sẽ từ chối cert?</p>
+          <details class="ex"><summary><span class="exno">ĐÁP ÁN</span><span>Xem đáp án câu 4</span></summary><div class="sol"><p>Khoá P-256 mới, <code>CN=host</code>, SAN (dnsName hoặc iPAddress), EKU serverAuth, KeyUsage digitalSignature, BasicConstraints CA:FALSE, SKI, AKI, hạn 365 ngày tính từ hôm qua, ký ECDSA-SHA256 bởi Root CA. Apple bắt buộc có <b>SAN</b> và <b>EKU serverAuth</b>, và hạn không quá 825 ngày.</p></div></details>
+        </div></div>
+        <div class="q"><div class="q-head"><span class="q-no">Câu 5.</span><span class="q-pt">1 điểm</span></div><div class="q-body">
+          <p>Vẽ hai phiên TLS khi MITM. Ở mỗi phiên, ghi rõ ai là client, ai là server, và cert của ai được dùng.</p>
+          <details class="ex"><summary><span class="exno">ĐÁP ÁN</span><span>Xem đáp án câu 5</span></summary><div class="sol"><pre><code>App ──TLS #1──▶ proxy_woman ──TLS #2──▶ Server
+   client: App              client: proxy (NIOSSLClientHandler, SNI thật)
+   server: proxy            server: Server
+   cert:   leaf giả         cert:   cert thật, kiểm bằng root hệ thống
+           (ký bởi proxy_woman Root CA)</code></pre></div></details>
+        </div></div>
+        <div class="q"><div class="q-head"><span class="q-no">Câu 6.</span><span class="q-pt">1 điểm</span></div><div class="q-body">
+          <p>Một kết nối keep-alive bị server đóng đúng lúc proxy gửi <code>DELETE /items/7</code>. Proxy có thử lại không? Giả sử lần thử lại cũng lỗi, client nhận gì?</p>
+          <details class="ex"><summary><span class="exno">ĐÁP ÁN</span><span>Xem đáp án câu 6</span></summary><div class="sol"><p><b>Có thử lại</b>, vì DELETE là idempotent, và đây là lần đầu trên một kết nối dùng lại. Lần thử lại có <code>attempt = 1</code> nên không thử thêm. Nếu lại lỗi, client nhận <code>502</code> (hoặc <code>504</code> nếu là timeout), và stage upstream có ghi chú “thử lại 1 lần sau khi kết nối cũ bị đóng”.</p></div></details>
+        </div></div>
+        <div class="q"><div class="q-head"><span class="q-no">Câu 7.</span><span class="q-pt">1 điểm</span></div><div class="q-body">
+          <p>Giải thích thứ tự gỡ handler trong <code>switchToRawBytes</code>. Nếu gỡ <code>HTTPRequestDecoder</code> <b>trước</b> khi lắp <code>GlueHandler</code> thì lỗi gì có thể xảy ra?</p>
+          <details class="ex"><summary><span class="exno">ĐÁP ÁN</span><span>Xem đáp án câu 7</span></summary><div class="sol"><p>Lắp handler mới trước, gỡ các handler HTTP, gỡ chính nó, và gỡ decoder sau cùng. Decoder dùng <code>.forwardBytes</code>, nên khi bị gỡ nó đẩy byte thừa xuống handler phía sau. Nếu gỡ decoder trước khi có <code>GlueHandler</code>, byte thừa (ví dụ ClientHello gửi sớm) sẽ rơi vào <code>HTTPProxyHandler</code>, nơi chỉ nhận <code>NIOHTTPServerRequestFull</code>, hoặc bị mất. Kết quả là bắt tay TLS treo hoặc lỗi.</p></div></details>
+        </div></div>
+        <div class="q"><div class="q-head"><span class="q-no">Câu 8.</span><span class="q-pt">1 điểm</span></div><div class="q-body">
+          <p>Viết các lệnh <code>networksetup</code> mà proxy_woman chạy cho service <code>Ethernet</code>, cổng <code>9091</code>, bypass mặc định. Vì sao chúng được nối bằng <code>&amp;&amp;</code>?</p>
+          <details class="ex"><summary><span class="exno">ĐÁP ÁN</span><span>Xem đáp án câu 8</span></summary><div class="sol"><pre><code>networksetup -setwebproxy Ethernet 127.0.0.1 9091 &amp;&amp;
+networksetup -setsecurewebproxy Ethernet 127.0.0.1 9091 &amp;&amp;
+networksetup -setproxybypassdomains Ethernet '*.local' 169.254/16 localhost 127.0.0.1 &amp;&amp;
+networksetup -setwebproxystate Ethernet on &amp;&amp;
+networksetup -setsecurewebproxystate Ethernet on</code></pre><p>Nối lại thành một lệnh để chạy một lần qua <code>osascript … with administrator privileges</code>: chỉ hỏi mật khẩu một lần. Dùng <code>&amp;&amp;</code> để dừng ngay khi một bước lỗi, tránh trạng thái nửa vời.</p></div></details>
+        </div></div>
+        <div class="q"><div class="q-head"><span class="q-no">Câu 9.</span><span class="q-pt">1 điểm</span></div><div class="q-body">
+          <p>Vì sao <code>FlowStore</code> tra được index trong O(1) bằng <code>number - first.number</code>? Viết điều kiện bất biến (invariant) mà công thức này cần.</p>
+          <details class="ex"><summary><span class="exno">ĐÁP ÁN</span><span>Xem đáp án câu 9</span></summary><div class="sol"><p>Invariant: <code>records[i].number == records[0].number + i</code> với mọi <code>i</code>. Nó đúng vì số được cấp tăng dần một đơn vị, record chỉ được thêm vào cuối, và eviction chỉ xoá từ đầu. <code>removeAll</code> xoá hết nhưng <code>nextNumber</code> vẫn tăng tiếp, nên invariant vẫn đúng.</p></div></details>
+        </div></div>
+        <div class="q"><div class="q-head"><span class="q-no">Câu 10.</span><span class="q-pt">1 điểm</span></div><div class="q-body">
+          <p>Đề xuất cách thêm <b>Block List</b>: request tới host bị chặn sẽ nhận <code>403</code>. Sửa ở đâu? Có chặn được host đang đi tunnel không?</p>
+          <details class="ex"><summary><span class="exno">ĐÁP ÁN</span><span>Xem đáp án câu 10</span></summary><div class="sol"><p>Với HTTP thường và HTTPS đã giải mã: kiểm trong <code>forward()</code> (stage <code>.interceptors</code>), rồi gọi <code>fail(exchange, status: .forbidden, …)</code>. <b>Với tunnel thì chặn được</b>, nhưng ở chỗ khác: trong <code>handleConnect</code>, trước <code>openUpstream</code>, trả <code>403</code> cho CONNECT. Ở đó chỉ có host và port, không có đường dẫn, nên chỉ chặn được theo host.</p></div></details>
+        </div></div>
+      </div>
+    </div>
+    <div class="controls"><button class="ghost" data-step="-1">◀</button><span class="pill" data-pos></span><button class="ghost" data-step="1">▶</button></div>
+  </section>
+
+  <script>
+  window.FLASHCARDS = [
+    { tag: 'Bài 01', q: 'Absolute-form và origin-form khác nhau thế nào? Proxy cần dạng nào?', a: 'Absolute-form: <code>GET http://host/path</code>, client gửi cho proxy. Origin-form: <code>GET /path</code>, gửi cho server. Proxy cần absolute-form để biết phải nối tới đâu, rồi đổi sang origin-form khi gửi lên server.' },
+    { tag: 'Bài 01', q: 'Kể các hop-by-hop header mà proxy_woman xoá.', a: 'connection, proxy-connection, keep-alive, proxy-authorization, proxy-authenticate, te, trailer, transfer-encoding, upgrade, cộng mọi tên được liệt kê trong <code>Connection:</code>.' },
+    { tag: 'Bài 01', q: 'Vì sao proxy_woman phải thêm content-length vào response?', a: 'Vì <code>transfer-encoding: chunked</code> bị xoá, và body đã được gom đủ (tối đa 64 MB), nên proxy biết độ dài và ghi vào content-length.' },
+    { tag: 'Bài 02', q: 'CONNECT làm gì?', a: 'Xin proxy mở một đường ống TCP tới <code>host:port</code>. Proxy trả <code>200 Connection Established</code> rồi chỉ chép byte hai chiều, và không đọc được nội dung TLS.' },
+    { tag: 'Bài 02', q: 'Vì sao kết nối upstream của tunnel mở với autoRead = false?', a: 'Để không đọc mất byte server gửi sớm trước khi <code>GlueHandler</code> được lắp. Lắp xong mới bật autoRead và gọi <code>read()</code>.' },
+    { tag: 'Bài 02', q: 'GlueHandler xử lý backpressure thế nào?', a: 'Trong <code>read()</code>: phía bên kia còn ghi được thì đọc tiếp, không thì đặt <code>pendingRead</code>. Khi phía kia ghi được trở lại thì mới đọc.' },
+    { tag: 'Bài 03', q: 'ClientHello chứa những gì mà proxy cần, và có bị mã hoá không?', a: 'SNI (tên host) và ALPN (danh sách giao thức). ClientHello <b>không</b> bị mã hoá.' },
+    { tag: 'Bài 03', q: 'Vì sao SNIHandler chỉ đọc lén mà không lấy byte đi?', a: 'Vì <code>NIOSSLServerHandler</code> phía sau cần nguyên ClientHello để bắt tay TLS.' },
+    { tag: 'Bài 03', q: 'CONNECT tới một IP, SNI là example.com, SSL list chỉ có example.com. Kết quả?', a: 'Tunnel. Proxy so host trong CONNECT (là IP) trước, không khớp nên không bao giờ đọc SNI.' },
+    { tag: 'Bài 03', q: 'Vì sao request đã giải mã luôn là HTTP/1.1?', a: '<code>TLSInterceptor</code> đặt <code>applicationProtocols = ["http/1.1"]</code> cho cả phía client lẫn phía server.' },
+    { tag: 'Bài 04', q: 'Root CA của proxy_woman nằm ở đâu?', a: '<code>~/Library/Application Support/proxy_woman/ca.pem</code> và <code>ca-key.pem</code>. File khoá có quyền 0600, thư mục 0700.' },
+    { tag: 'Bài 04', q: 'maxPathLength 0 nghĩa là gì?', a: 'CA chỉ được ký thẳng leaf, không được ký thêm CA trung gian nào.' },
+    { tag: 'Bài 04', q: 'Lệnh tin CA trên macOS?', a: '<code>security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db ca.pem</code>' },
+    { tag: 'Bài 04', q: 'Vì sao notValidBefore lùi 1 ngày?', a: 'Để thiết bị có đồng hồ chạy chậm hơn máy proxy không coi cert là “chưa tới hạn”.' },
+    { tag: 'Bài 05', q: 'Leaf cert cần những gì để Apple chấp nhận?', a: 'SAN chứa đúng host, EKU serverAuth, hạn không quá 825 ngày. proxy_woman dùng 365 ngày.' },
+    { tag: 'Bài 05', q: 'Hai cache trên đường tạo cert là gì?', a: '<code>CertificateAuthority.leafCache</code> (cert + khoá) và <code>TLSInterceptor.serverContexts</code> (NIOSSLContext). Cả hai đều là LRU 512.' },
+    { tag: 'Bài 05', q: 'Vì sao tạo leaf trên NIOThreadPool?', a: 'Sinh khoá, ký và dựng context tốn CPU. Làm trên event loop sẽ làm đứng mọi kết nối khác trên loop đó.' },
+    { tag: 'Bài 06', q: 'Dấu hiệu nhận ra app dùng pinning?', a: 'Chỉ vài host báo <code>client từ chối cert (bad_certificate / certificate_unknown)</code>, trong khi các host khác giải mã bình thường. CA đã được tin.' },
+    { tag: 'Bài 06', q: 'Cert thật của server hết hạn khi đang MITM thì client nhận gì?', a: '<code>502</code>, reason <code>upstreamTLSFailed</code>, thông báo <code>cert upstream hết hạn (upstream_cert_expired)</code>.' },
+    { tag: 'Bài 06', q: 'Khi nào proxy trả notOriginFormInsideTLS?', a: 'Khi bên trong tunnel đã giải mã, request không bắt đầu bằng <code>/</code> (là absolute-form) hoặc là CONNECT.' },
+    { tag: 'Bài 07', q: 'Inbound và outbound trong pipeline đi theo hướng nào?', a: 'Inbound (byte đọc được) đi từ đầu tới cuối pipeline. Outbound (write) đi từ handler gọi ngược về phía socket.' },
+    { tag: 'Bài 07', q: 'Vì sao handler không cần lock?', a: 'Mỗi channel gắn với một event loop (một thread). Thứ dùng chung giữa nhiều loop, như cache, mới cần lock.' },
+    { tag: 'Bài 07', q: 'Vì sao switchToRawBytes gỡ decoder sau cùng?', a: 'Để byte thừa được <code>.forwardBytes</code> đẩy sang handler mới vừa lắp, không bị mất.' },
+    { tag: 'Bài 08', q: 'Điều kiện để proxy thử lại một request?', a: 'Lần đầu (attempt 0), kết nối là kết nối dùng lại, lỗi <code>ClosedBeforeResponse</code>, client còn đó, proxy không đang dừng, method idempotent.' },
+    { tag: 'Bài 08', q: 'Các method idempotent trong code?', a: 'GET, HEAD, OPTIONS, PUT, DELETE.' },
+    { tag: 'Bài 08', q: '502 hay 504?', a: 'Timeout (connect 10s hoặc read 30s) → 504 <code>upstreamTimeout</code>. Lỗi TLS → 502 <code>upstreamTLSFailed</code>. Lỗi khác → 502 <code>upstreamUnreachable</code>.' },
+    { tag: 'Ôn số', q: 'Các timeout và giới hạn quan trọng?', a: 'Connect 10s · read 30s · chờ ClientHello 10s · tra app 250ms · body 64 MB mỗi message · store 10.000 flow / 512 MB · gom lô 150ms · LRU 512.' },
+    { tag: 'Bài 09', q: 'previous-proxy.json dùng để làm gì?', a: 'Lưu cấu hình proxy trước khi bật (đã bỏ endpoint của chính mình) để khôi phục khi tắt, thoát, hoặc sau crash.' },
+    { tag: 'Bài 09', q: 'Ai bỏ qua system proxy?', a: 'curl, Python requests và nhiều tool CLI, trừ khi đặt <code>-x</code> hoặc <code>https_proxy</code>. Proxyman bắt được nhóm này nhờ VPN / Packet Tunnel.' },
+    { tag: 'Bài 10', q: 'Từ kết nối ra tên app gồm những bước nào?', a: 'Port của peer → port cache / pid gần đây / quét mọi pid → <code>proc_pidfdinfo</code> tìm socket có local port khớp và foreign port là cổng proxy → <code>proc_pidpath</code> → .app ngoài cùng (bundle id) và .app trong cùng (tên).' },
+    { tag: 'Bài 11', q: 'Bộ lọc kết hợp token thế nào?', a: 'Trong cùng nhóm là OR, giữa các nhóm là AND, và mọi từ tìm kiếm phải cùng khớp.' },
+    { tag: 'Bài 12', q: 'Map Local nên gắn vào đâu?', a: 'Trong <code>forward()</code>, chỗ stage <code>.interceptors</code> đang ghi “no rules”. Chỉ áp dụng được cho host đã giải mã.' },
+    { tag: 'Bài 12', q: 'Vì sao WebSocket hiện không chạy qua host đã giải mã?', a: '<code>Upgrade</code> và <code>Connection</code> bị xoá như hop-by-hop, nên server không nhận được lời xin nâng cấp và không trả 101.' }
+  ]
+  </script>
+
+  <div class="foot">
+    Nội dung dựa trên Sources/ của proxy_woman tại commit 811fd21. Code trong bài được rút gọn để dễ đọc; tên hàm và file giữ nguyên để bạn tự mở ra đọc.
+    Tiến độ và trạng thái flashcard chỉ lưu trong trình duyệt đang dùng (localStorage).
+  </div>
+
+</main>
+</div>
+</div>
+<script>
+;(() => {
+  const SCENES = window.SCENES || {}
+  const NS = 'http://www.w3.org/2000/svg'
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const W = 880
+  const make = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag)
+    for (const k in attrs) e.setAttribute(k, attrs[k])
+    if (parent) parent.appendChild(e)
+    return e
+  }
+  const center = n => ({ x: n.x + n.w / 2, y: n.y + n.h / 2 })
+  const anchors = (a, b) => {
+    const ca = center(a), cb = center(b)
+    const dx = cb.x - ca.x, dy = cb.y - ca.y
+    if (Math.abs(dx) >= Math.abs(dy) * 1.4) {
+      const s = Math.sign(dx)
+      return [{ x: ca.x + s * a.w / 2, y: ca.y }, { x: cb.x - s * b.w / 2, y: cb.y }]
+    }
+    const s = Math.sign(dy)
+    return [{ x: ca.x, y: ca.y + s * a.h / 2 }, { x: cb.x, y: cb.y - s * b.h / 2 }]
+  }
+  const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
+
+  document.querySelectorAll('.player[data-scene]').forEach(root => {
+    const sc = SCENES[root.dataset.scene]
+    if (!sc) return
+    const H = sc.h || 240
+    const frames = sc.frames
+    root.innerHTML = ''
+    const head = document.createElement('div')
+    head.className = 'player-head'
+    head.innerHTML = '<span class="k">▶ ANIMATION · ' + sc.title + '</span><span class="player-time"></span>'
+    root.appendChild(head)
+    const time = head.querySelector('.player-time')
+    const svg = make('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': sc.title }, root)
+    const wireLayer = make('g', {}, svg)
+    const nodeLayer = make('g', {}, svg)
+    const pktLayer = make('g', {}, svg)
+    const nodes = {}, wires = {}
+    sc.nodes.forEach(n => {
+      const g = make('g', { class: 'nd' }, nodeLayer)
+      make('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: 2 }, g)
+      const l = make('text', { class: 'lbl', x: n.x + 12, y: n.y + (n.h > 44 ? 24 : n.h / 2 + 4) }, g)
+      l.textContent = n.label
+      const s = make('text', { class: 'sub2', x: n.x + 12, y: n.y + 42 }, g)
+      s.textContent = n.sub || ''
+      if (n.h <= 44) s.setAttribute('display', 'none')
+      nodes[n.id] = { ...n, g, s }
+    })
+    ;(sc.wires || []).forEach(([a, b]) => {
+      const [p, q] = anchors(nodes[a], nodes[b])
+      wires[a + '-' + b] = make('path', { class: 'wire', d: 'M' + p.x + ' ' + p.y + ' L' + q.x + ' ' + q.y }, wireLayer)
+    })
+    const cap = document.createElement('div')
+    cap.className = 'player-cap'
+    root.appendChild(cap)
+    const note = document.createElement('div')
+    note.className = 'player-note'
+    root.appendChild(note)
+    const bar = document.createElement('div')
+    bar.className = 'player-bar'
+    bar.innerHTML = '<button type="button" data-a="play">▶ Chạy</button><button class="ghost" type="button" data-a="prev">◀</button><button class="ghost" type="button" data-a="next">▶</button><div class="player-track"></div><button class="ghost" type="button" data-a="again">↺</button>'
+    root.appendChild(bar)
+    const track = bar.querySelector('.player-track')
+    frames.forEach((_, k) => {
+      const t = document.createElement('i')
+      t.title = 'Bước ' + (k + 1)
+      t.addEventListener('click', () => { pause(); go(k) })
+      track.appendChild(t)
+    })
+    const playBtn = bar.querySelector('[data-a="play"]')
+    let i = -1, playing = false, timer = null, raf = null, started = false
+
+    const flyPacket = (m, done) => {
+      const a = nodes[m.from], b = nodes[m.to]
+      const ca = center(a), cb = center(b)
+      const vertical = Math.abs(cb.x - ca.x) < Math.abs(cb.y - ca.y) * 1.4
+      const g = make('g', { class: 'pkt ' + (m.kind || 'ink') }, pktLayer)
+      const w = Math.min(360, m.text.length * 6.5 + 18)
+      make('rect', { x: -w / 2, y: -10, width: w, height: 20, rx: 2 }, g)
+      const t = make('text', { x: 0, y: 4, 'text-anchor': 'middle' }, g)
+      t.textContent = m.text
+      let p, q
+      if (vertical) {
+        const [pa, qa] = anchors(a, b)
+        const dx = w / 2 + 8
+        p = { x: pa.x + dx, y: pa.y }
+        q = { x: qa.x + dx, y: qa.y }
+      } else if (cb.x >= ca.x) {
+        p = { x: ca.x, y: a.y - 14 }
+        q = { x: cb.x, y: b.y - 14 }
+      } else {
+        p = { x: ca.x, y: a.y + a.h + 14 }
+        q = { x: cb.x, y: b.y + b.h + 14 }
+      }
+      const place = k => {
+        const x = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, p.x + (q.x - p.x) * k))
+        const y = p.y + (q.y - p.y) * k
+        g.setAttribute('transform', 'translate(' + x + ',' + y + ')')
+      }
+      if (reduce) { place(1); done && done(); return }
+      const start = performance.now(), dur = m.dur || 1100
+      const step = now => {
+        const k = Math.max(0, Math.min(1, (now - start) / dur))
+        place(ease(k))
+        if (k < 1) raf = requestAnimationFrame(step)
+        else done && done()
+      }
+      place(0)
+      raf = requestAnimationFrame(step)
+    }
+
+    const go = k => {
+      if (raf) cancelAnimationFrame(raf)
+      i = Math.max(0, Math.min(frames.length - 1, k))
+      const wireState = {}, subs = {}
+      for (let j = 0; j <= i; j++) {
+        const f = frames[j]
+        if (f.reset) { for (const w in wireState) delete wireState[w]; for (const s in subs) delete subs[s] }
+        Object.assign(wireState, f.wires || {})
+        Object.assign(subs, f.subs || {})
+      }
+      const f = frames[i]
+      for (const w in wires) wires[w].setAttribute('class', 'wire ' + (wireState[w] || ''))
+      for (const id in nodes) {
+        const n = nodes[id]
+        const cls = (f.hot || []).includes(id) ? 'hot' : (f.ok || []).includes(id) ? 'ok' : (f.dim || []).includes(id) ? 'dim' : ''
+        n.g.setAttribute('class', 'nd ' + cls)
+        n.s.textContent = subs[id] != null ? subs[id] : (n.sub || '')
+      }
+      cap.innerHTML = '<span class="no">' + (i + 1) + '/' + frames.length + '</span>' + f.t
+      note.textContent = f.note || ''
+      note.hidden = !f.note
+      time.textContent = 'bước ' + (i + 1) + ' / ' + frames.length
+      track.querySelectorAll('i').forEach((t, j) => { t.className = j < i ? 'past' : j === i ? 'on' : '' })
+      pktLayer.innerHTML = ''
+      const msgs = f.msg ? (Array.isArray(f.msg) ? f.msg : [f.msg]) : []
+      msgs.forEach(m => flyPacket(m))
+    }
+    const dwell = f => Math.max(3200, f.t.replace(/<[^>]+>/g, '').length * 48 + (f.note ? 1400 : 0))
+    const tick = () => {
+      clearTimeout(timer)
+      if (!playing) return
+      timer = setTimeout(() => {
+        if (i >= frames.length - 1) { pause(); return }
+        go(i + 1)
+        tick()
+      }, dwell(frames[i]))
+    }
+    const play = () => {
+      started = true
+      if (i >= frames.length - 1) go(0)
+      playing = true
+      playBtn.textContent = '⏸ Dừng'
+      tick()
+    }
+    const pause = () => {
+      playing = false
+      clearTimeout(timer)
+      playBtn.textContent = i >= frames.length - 1 ? '↺ Xem lại' : '▶ Chạy'
+    }
+    playBtn.addEventListener('click', () => playing ? pause() : play())
+    bar.querySelector('[data-a="prev"]').addEventListener('click', () => { pause(); go(i - 1) })
+    bar.querySelector('[data-a="next"]').addEventListener('click', () => { pause(); go(i + 1) })
+    bar.querySelector('[data-a="again"]').addEventListener('click', () => { go(0); play() })
+    go(0)
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(entries => {
+        entries.forEach(e => {
+          if (e.isIntersecting && !started && !reduce) play()
+          if (!e.isIntersecting && playing) pause()
+        })
+      }, { threshold: .45 }).observe(root)
+    }
+  })
+})()
+
+;(() => {
+  const shell = document.getElementById('appShell')
+  const sidebar = document.getElementById('sidebar')
+  const toggle = document.getElementById('navToggle')
+  const close = document.getElementById('navClose')
+  const scrim = document.getElementById('navScrim')
+  const mobile = window.matchMedia('(max-width: 900px)')
+  if (!shell || !sidebar || !toggle || !close || !scrim) return
+
+  const isOpen = () => mobile.matches ? shell.classList.contains('nav-open') : !shell.classList.contains('nav-collapsed')
+  const setOpen = open => {
+    shell.classList.toggle('nav-open', open && mobile.matches)
+    shell.classList.toggle('nav-collapsed', !open && !mobile.matches)
+    toggle.setAttribute('aria-expanded', String(open))
+    sidebar.setAttribute('aria-hidden', String(!open))
+    sidebar.inert = !open
+    scrim.hidden = !open || !mobile.matches
+    document.body.classList.toggle('nav-lock', open && mobile.matches)
+  }
+
+  toggle.addEventListener('click', () => setOpen(!isOpen()))
+  close.addEventListener('click', () => setOpen(false))
+  scrim.addEventListener('click', () => setOpen(false))
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && isOpen()) setOpen(false)
+  })
+  mobile.addEventListener('change', () => setOpen(!mobile.matches))
+  sidebar.querySelectorAll('.nav-item,.nav-child').forEach(item => {
+    item.addEventListener('click', () => {
+      if (mobile.matches) setOpen(false)
+    })
+  })
+  sidebar.querySelectorAll('[data-nav-group-toggle]').forEach(button => {
+    button.addEventListener('click', () => {
+      const group = button.closest('.nav-group')
+      if (!group) return
+      const open = group.classList.toggle('open')
+      button.setAttribute('aria-expanded', String(open))
+      const arrow = button.querySelector('.nav-arrow')
+      if (arrow) arrow.textContent = open ? '▾' : '▸'
+    })
+  })
+  setOpen(!mobile.matches)
+
+  const views = {}
+  document.querySelectorAll('.view[data-view]').forEach(v => { views[v.dataset.view] = v })
+  const ORDER = Object.keys(views)
+  if (ORDER.length) {
+    const label = id => {
+      const b = sidebar.querySelector('[data-go="' + id + '"]')
+      if (!b) return id
+      const o = b.querySelector('.nav-order'), t = b.querySelector('.nav-title')
+      const ic = b.querySelector('.ic')
+      return (o ? o.textContent + ' \u00B7 ' : '') + (t ? t.textContent : b.textContent.replace(ic ? ic.textContent : '', '').trim())
+    }
+    let current = null
+    const show = (id, push) => {
+      if (!views[id]) id = ORDER[0]
+      if (id === current) return
+      current = id
+      for (const k in views) views[k].hidden = k !== id
+      sidebar.querySelectorAll('[data-go]').forEach(btn => {
+        const on = btn.dataset.go === id
+        btn.classList.toggle('active', on)
+        if (!on) return
+        const grp = btn.closest('.nav-group')
+        if (grp && !grp.classList.contains('open')) {
+          grp.classList.add('open')
+          const t = grp.querySelector('[data-nav-group-toggle]')
+          if (t) { t.setAttribute('aria-expanded', 'true'); const ar = t.querySelector('.nav-arrow'); if (ar) ar.textContent = '\u25BE' }
+        }
+      })
+      const i = ORDER.indexOf(id), v = views[id]
+      const prev = v.querySelector('[data-step="-1"]'), next = v.querySelector('[data-step="1"]'), pos = v.querySelector('[data-pos]')
+      if (prev) { prev.disabled = i <= 0; prev.textContent = i > 0 ? '\u25C0 ' + label(ORDER[i - 1]) : '\u25C0 Start' }
+      if (next) { next.disabled = i >= ORDER.length - 1; next.textContent = i < ORDER.length - 1 ? label(ORDER[i + 1]) + ' \u25B6' : 'End \u25B6' }
+      if (pos) pos.textContent = (i + 1) + ' / ' + ORDER.length
+      if (push) { try { history.replaceState(null, '', '#' + id) } catch (e) {} }
+      const main = document.querySelector('.app-main')
+      if (main) main.scrollIntoView({ block: 'start', behavior: 'auto' })
+    }
+    sidebar.querySelectorAll('[data-go]').forEach(btn => {
+      btn.addEventListener('click', () => { show(btn.dataset.go, true); if (mobile.matches) setOpen(false) })
+    })
+    document.querySelectorAll('[data-step]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const i = ORDER.indexOf(current) + parseInt(btn.dataset.step, 10)
+        if (i >= 0 && i < ORDER.length) show(ORDER[i], true)
+      })
+    })
+    window.addEventListener('hashchange', () => show(location.hash.slice(1), false))
+    show(location.hash.slice(1) || ORDER[0], false)
+  }
+})()
+
+;(() => {
+  const DONE_KEY = 'blueprint-done-v1:' + location.pathname
+  const doneBtns = document.querySelectorAll('.done-btn')
+  if (doneBtns.length) {
+    let done = {}
+    try { done = JSON.parse(localStorage.getItem(DONE_KEY) || '{}') || {} } catch (e) { done = {} }
+    const render = () => {
+      let hit = 0
+      doneBtns.forEach(b => {
+        const on = !!done[b.dataset.done]
+        if (on) hit++
+        b.classList.toggle('on', on)
+        b.textContent = (on ? '\u25CF' : '\u25CB') + ' ' + b.textContent.replace(/^[\u25CF\u25CB]\s*/, '')
+        b.setAttribute('aria-pressed', String(on))
+      })
+      document.querySelectorAll('.sidebar .nav-child[data-go]').forEach(c => {
+        const on = !!done[c.dataset.go]
+        c.classList.toggle('done', on)
+        const m = c.querySelector('.nav-mark')
+        if (m) m.textContent = on ? '\u2713' : '\u00B7'
+      })
+      document.querySelectorAll('.sidebar [data-count]').forEach(el => {
+        const ids = (el.dataset.count || '').split(',').filter(Boolean)
+        const c = ids.filter(i => done[i]).length
+        el.textContent = c + '/' + ids.length
+        el.classList.toggle('ok', ids.length > 0 && c === ids.length)
+        el.classList.toggle('hot', c > 0 && c < ids.length)
+      })
+      const pt = document.getElementById('progText'), pf = document.getElementById('progFill')
+      if (pt) pt.textContent = hit + '/' + doneBtns.length
+      if (pf) pf.style.setProperty('--progress', Math.round(hit / doneBtns.length * 100) + '%')
+    }
+    doneBtns.forEach(b => b.addEventListener('click', () => {
+      done[b.dataset.done] = !done[b.dataset.done]
+      try { localStorage.setItem(DONE_KEY, JSON.stringify(done)) } catch (e) {}
+      render()
+    }))
+    render()
+  }
+})()
+;(() => {
+  const cards = window.FLASHCARDS || []
+  const deck = document.getElementById('deck')
+  if (!deck || !cards.length) return
+  const KEY = 'blueprint-fc-v1:' + location.pathname
+  let known = {}
+  try { known = JSON.parse(localStorage.getItem(KEY) || '{}') || {} } catch (e) { known = {} }
+  const $ = id => document.getElementById(id)
+  const card = $('fcCard'), body = $('fcBody'), side = $('fcSide'), tag = $('fcTag'), mark = $('fcMark')
+  const onlyBtn = $('fcOnly'), okBtn = $('fcOk')
+  let order = cards.map((_, i) => i), only = false, pos = 0, back = false
+  const list = () => only ? order.filter(i => !known[i]) : order
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(known)) } catch (e) {} }
+  const render = () => {
+    const l = list()
+    $('fcKnown').textContent = Object.keys(known).filter(k => known[k]).length + '/' + cards.length
+    onlyBtn.classList.toggle('on', only)
+    onlyBtn.textContent = only ? 'Hiện mọi thẻ' : 'Chỉ thẻ chưa nhớ'
+    if (!l.length) {
+      $('fcPos').textContent = '0/0'
+      side.textContent = 'XONG'
+      tag.textContent = ''
+      body.innerHTML = '<div class="fc-q">Bạn đã nhớ hết các thẻ. Bấm “Hiện mọi thẻ” hoặc “Xoá đánh dấu” để ôn lại.</div>'
+      mark.hidden = true
+      card.classList.remove('back')
+      return
+    }
+    pos = Math.max(0, Math.min(pos, l.length - 1))
+    const i = l[pos], c = cards[i]
+    $('fcPos').textContent = (pos + 1) + '/' + l.length
+    side.textContent = back ? 'TRẢ LỜI' : 'CÂU HỎI'
+    tag.textContent = c.tag
+    body.innerHTML = back ? '<div class="fc-a">' + c.a + '</div>' : '<div class="fc-q">' + c.q + '</div>'
+    card.classList.toggle('back', back)
+    mark.hidden = !known[i]
+    okBtn.textContent = known[i] ? '↺ Chưa nhớ' : '✓ Đã nhớ'
+  }
+  const flip = () => { back = !back; render() }
+  const move = d => { const l = list(); if (!l.length) return; pos = (pos + d + l.length) % l.length; back = false; render() }
+  const toggleKnown = () => {
+    const l = list(); if (!l.length) return
+    const i = l[pos]
+    known[i] = !known[i]
+    if (!known[i]) delete known[i]
+    save()
+    back = false
+    if (only && known[i]) render()
+    else move(1)
+  }
+  card.addEventListener('click', flip)
+  $('fcFlip').addEventListener('click', flip)
+  $('fcPrev').addEventListener('click', () => move(-1))
+  $('fcNext').addEventListener('click', () => move(1))
+  okBtn.addEventListener('click', toggleKnown)
+  onlyBtn.addEventListener('click', () => { only = !only; pos = 0; back = false; render() })
+  $('fcShuffle').addEventListener('click', () => {
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]] }
+    pos = 0; back = false; render()
+  })
+  $('fcReset').addEventListener('click', () => { known = {}; save(); pos = 0; back = false; render() })
+  document.addEventListener('keydown', e => {
+    if (deck.closest('.view').hidden) return
+    if (e.target.closest && e.target.closest('input,textarea')) return
+    if (e.key === ' ') { e.preventDefault(); flip() }
+    else if (e.key === 'ArrowRight') move(1)
+    else if (e.key === 'ArrowLeft') move(-1)
+    else if (e.key === 'k' || e.key === 'K') toggleKnown()
+  })
+  render()
+})()
+</script>
+</body>
+</html>

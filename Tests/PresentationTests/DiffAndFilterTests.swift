@@ -138,7 +138,8 @@ struct AdvancedFilterTests {
         #expect(image.bodyText.isEmpty)
         let big = String(repeating: "a", count: FlowRecord.bodySearchLimit) + "needle"
         let large = record(makeFlow(responseHeaders: [HTTPHeader(name: "Content-Type", value: "text/plain")], responseBody: Data(big.utf8)))
-        #expect(large.bodyText.utf8.count == FlowRecord.bodySearchLimit)
+        #expect(large.bodyTextPending)
+        #expect(large.searchableBodyText.utf8.count == FlowRecord.bodySearchLimit)
         #expect(!matches("body:needle", large))
     }
 

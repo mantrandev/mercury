@@ -104,6 +104,8 @@ public final class WorkspaceModel {
     @ObservationIgnored var evictedSinceRelief = (count: 0, bytes: 0)
     @ObservationIgnored public var memoryRelief: @Sendable () -> Void = { _ = malloc_zone_pressure_relief(nil, 0) }
     @ObservationIgnored public var spool: BodySpool?
+    @ObservationIgnored var pendingBodyTexts: [BodyTextResult] = []
+    @ObservationIgnored var bodyTextFlush: Task<Void, Never>?
     @ObservationIgnored var pendingSpoolResults: [SpoolResult] = []
     @ObservationIgnored var spoolFlush: Task<Void, Never>?
     public internal(set) var currentNetwork = NetworkSettings()
@@ -397,6 +399,7 @@ public final class WorkspaceModel {
         if store.lastEvictedCount > 0 { noteEviction() }
         releaseSpools()
         if spool != nil { spoolCompleted(changes) }
+        scheduleBodyTexts(changes)
         var newMatching = 0
         for (event, change) in zip(events, changes) {
             switch change {

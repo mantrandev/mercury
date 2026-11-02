@@ -266,6 +266,7 @@ struct PerfTests {
         var peak = before
         let clock = ContinuousClock()
         var batchTimes: [Double] = []
+        var mergeTimes: [Double] = []
         for batchIndex in 0..<100 {
             let events: [FlowEvent] = (0..<100).map { offset in
                 var bytes = template
@@ -279,14 +280,20 @@ struct PerfTests {
             if batchIndex % 5 == 4 {
                 await spool.flush()
                 for _ in 0..<20 { await Task.yield() }
-                batchTimes.append(clock.measure { model.applySpoolResults() }.milliseconds)
+                mergeTimes.append(clock.measure {
+                    model.applySpoolResults()
+                    model.applyBodyTexts()
+                }.milliseconds)
             }
             if batchIndex % 10 == 9 { peak = max(peak, Self.footprint()) }
         }
         await spool.flush()
-        for _ in 0..<20 { await Task.yield() }
+        for _ in 0..<40 { await Task.yield() }
+        try? await Task.sleep(for: .milliseconds(200))
         model.applySpoolResults()
-        report("ingest with spool (main thread)", batchTimes)
+        model.applyBodyTexts()
+        report("ingest 100 flows x 100 KB (main thread)", batchTimes)
+        report("merge spool + body text (main thread)", mergeTimes)
         let released = malloc_zone_pressure_relief(nil, 0)
         let after = Self.footprint()
         print("PERF memory released=\(released / 1048576)MB")

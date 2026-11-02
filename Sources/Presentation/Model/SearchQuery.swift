@@ -57,7 +57,7 @@ enum SearchTerm: Sendable {
                 return line.dropFirst(prefix.count).contains(value)
             }
         case .body(let text):
-            return record.bodyText.contains(text)
+            return record.searchableBodyText.contains(text)
         case .regex(let regex):
             return regex.matches(record.displayURL)
         case .size(let comparison, let bytes):

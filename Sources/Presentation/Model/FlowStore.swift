@@ -119,6 +119,15 @@ public struct FlowStore: Sendable {
         return contains(result.id)
     }
 
+    @discardableResult
+    mutating func attachBodyText(_ result: BodyTextResult) -> Bool {
+        guard let index = index(of: result.id), records[index].revision == result.revision, records[index].bodyTextPending else { return false }
+        totalBytes -= records[index].estimatedBytes
+        records[index].attachBodyText(result.text)
+        totalBytes += records[index].estimatedBytes
+        return true
+    }
+
     public mutating func takeReleasedSpools() -> [UUID] {
         defer { releasedSpools.removeAll() }
         return releasedSpools

@@ -83,6 +83,7 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
     public private(set) var searchText: String
     public private(set) var headerLines: [String] = []
     public private(set) var bodyText = ""
+    public private(set) var bodyTextPending = false
     public private(set) var methodLower: String
     public private(set) var statusText: String
     public private(set) var scheme: FlowScheme
@@ -241,13 +242,40 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
         searchText = "\(method) \(displayURL.lowercased()) \(request.url.absoluteString.lowercased()) \(status)"
         let responseHeaders = flow.response?.headers ?? []
         headerLines = (request.headers + responseHeaders).map { $0.name.lowercased() + ":" + $0.value.trimmingCharacters(in: .whitespaces).lowercased() }
-        let requestText = Self.searchableBody(flow.requestBody, headers: request.headers)
-        let responseText = Self.searchableBody(flow.responseBody, headers: responseHeaders)
-        bodyText = requestText.isEmpty ? responseText : (responseText.isEmpty ? requestText : requestText + "\n" + responseText)
+        if flow.requestBody.count + flow.responseBody.count <= Self.inlineBodyTextLimit {
+            bodyText = Self.bodyText(request: flow.requestBody, requestHeaders: request.headers, response: flow.responseBody, responseHeaders: responseHeaders)
+            bodyTextPending = false
+        } else {
+            bodyText = ""
+            bodyTextPending = true
+        }
         estimatedBytes = Self.estimate(flow: flow, record: self)
     }
 
     public static let recordOverhead = 1024
+    public static let inlineBodyTextLimit = 8 * 1024
+
+    nonisolated static func bodyText(request: Data, requestHeaders: [HTTPHeader], response: Data, responseHeaders: [HTTPHeader]) -> String {
+        let requestText = searchableBody(request, headers: requestHeaders)
+        let responseText = searchableBody(response, headers: responseHeaders)
+        return requestText.isEmpty ? responseText : (responseText.isEmpty ? requestText : requestText + "\n" + responseText)
+    }
+
+    public var searchableBodyText: String {
+        guard bodyTextPending else { return bodyText }
+        return Self.bodyText(request: requestBody, requestHeaders: flow.request.headers, response: responseBody, responseHeaders: flow.response?.headers ?? [])
+    }
+
+    var bodyTextJob: BodyTextJob? {
+        guard bodyTextPending else { return nil }
+        return BodyTextJob(id: id, revision: revision, request: requestBody, requestHeaders: flow.request.headers, response: responseBody, responseHeaders: flow.response?.headers ?? [])
+    }
+
+    mutating func attachBodyText(_ text: String) {
+        bodyText = text
+        bodyTextPending = false
+        estimatedBytes = Self.estimate(flow: flow, record: self)
+    }
     public static let spoolWeight = 64
 
     static func allocated(_ bytes: Int) -> Int {
@@ -440,4 +468,23 @@ public enum ClientDisplay {
     public static func iconPath(_ client: ClientApp) -> String? {
         client.bundlePath ?? client.executablePath
     }
+}
+
+struct BodyTextJob: Sendable {
+    var id: UUID
+    var revision: Int
+    var request: Data
+    var requestHeaders: [HTTPHeader]
+    var response: Data
+    var responseHeaders: [HTTPHeader]
+
+    func run() -> BodyTextResult {
+        BodyTextResult(id: id, revision: revision, text: FlowRecord.bodyText(request: request, requestHeaders: requestHeaders, response: response, responseHeaders: responseHeaders))
+    }
+}
+
+struct BodyTextResult: Sendable {
+    var id: UUID
+    var revision: Int
+    var text: String
 }

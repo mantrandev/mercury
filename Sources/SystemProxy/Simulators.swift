@@ -102,3 +102,61 @@ public enum LANAddress {
         ipv4Addresses().first?.address
     }
 }
+
+public struct AndroidDevice: Equatable, Sendable, Identifiable {
+    public var id: String { serial }
+    public var serial: String
+    public var state: String
+
+    public init(serial: String, state: String) {
+        self.serial = serial
+        self.state = state
+    }
+
+    public var isEmulator: Bool { serial.hasPrefix("emulator-") }
+}
+
+public enum AndroidDeviceList {
+    public static func parse(_ output: String) -> [AndroidDevice] {
+        output.split(whereSeparator: \.isNewline).compactMap { line in
+            let text = line.trimmingCharacters(in: .whitespaces)
+            guard !text.isEmpty, !text.hasPrefix("List of devices"), !text.hasPrefix("*") else { return nil }
+            let parts = text.split(whereSeparator: { $0 == "\t" || $0 == " " }).map(String.init)
+            guard parts.count >= 2 else { return nil }
+            return AndroidDevice(serial: parts[0], state: parts[1])
+        }
+    }
+}
+
+public struct AndroidTool: Sendable {
+    public static let emulatorHostAddress = "10.0.2.2"
+    public static let candidatePaths = [
+        "/opt/homebrew/bin/adb",
+        "/usr/local/bin/adb",
+        FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Android/sdk/platform-tools/adb").path,
+    ]
+
+    public let adbPath: String
+    let runner: any CommandRunner
+
+    public init(adbPath: String, runner: any CommandRunner = SystemCommandRunner()) {
+        self.adbPath = adbPath
+        self.runner = runner
+    }
+
+    public static func locate(candidates: [String] = candidatePaths, fileManager: FileManager = .default) -> String? {
+        candidates.first { fileManager.isExecutableFile(atPath: $0) }
+    }
+
+    public static func setProxyArguments(serial: String, port: Int?) -> [String] {
+        ["-s", serial, "shell", "settings", "put", "global", "http_proxy", port.map { emulatorHostAddress + ":" + String($0) } ?? ":0"]
+    }
+
+    public func devices() async throws -> [AndroidDevice] {
+        AndroidDeviceList.parse(try await runner.run(adbPath, ["devices"]))
+    }
+
+    public func setProxy(serial: String, port: Int?) async throws {
+        _ = try await runner.run(adbPath, Self.setProxyArguments(serial: serial, port: port))
+    }
+}

@@ -92,6 +92,11 @@ public struct WorkspaceCommands: Commands {
             Group {
             Button("Copy cURL") { copy(.curl) }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
+            Menu("Copy dưới dạng…") {
+                ForEach(CodeLanguage.allCases) { language in
+                    Button(language.title) { copy(.code(language)) }
+                }
+            }
             Button("Copy URL") { copy(.url) }
             Button("Copy request headers") { copy(.requestHeaders) }
             Button("Copy response body") { copy(.responseBody) }

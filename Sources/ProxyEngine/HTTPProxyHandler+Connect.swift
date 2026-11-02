@@ -372,6 +372,7 @@ extension HTTPProxyHandler {
                                     ))
                                 }
                             }
+                            try pipeline.addHandler(HTTP2ConnectionReaper())
                         } else {
                             try Self.addHTTPServerHandlers(
                                 to: pipeline,
@@ -399,6 +400,7 @@ extension HTTPProxyHandler {
         HTTPProxyHandler(
             events: events,
             rules: rules,
+            scripts: scripts,
             network: network,
             mapRemoteTLS: mapRemoteTLS,
             breakpoints: breakpoints,

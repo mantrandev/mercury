@@ -5,6 +5,7 @@ import NIOHTTP1
 import NIOPosix
 import NIOSSL
 import os
+import Scripting
 
 public actor NIOProxyServer: ProxyServer {
     private static let logger = Logger(subsystem: "proxy_woman", category: "NIOProxyServer")
@@ -17,6 +18,9 @@ public actor NIOProxyServer: ProxyServer {
     private let ruleEngine: RuleEngine
     private let breakpointCenter: BreakpointCenter
     public nonisolated let breakpointHits: AsyncStream<BreakpointHit>
+    public nonisolated let remoteAccessRequests: AsyncStream<RemoteAccessRequest>
+    nonisolated let remoteGate: RemoteAccessGate
+    private var wildcardChannel: Channel?
     public nonisolated let webSocketMessages: AsyncStream<(flowID: UUID, message: WebSocketMessage)>
     private let webSocketContinuation: AsyncStream<(flowID: UUID, message: WebSocketMessage)>.Continuation
     private let breakpointTimeout: TimeAmount
@@ -39,6 +43,7 @@ public actor NIOProxyServer: ProxyServer {
     struct HandlerFactory: Sendable {
         let sink: FlowSink
         let rules: RuleEngine
+        let scripts: ScriptHost
         let network: NetworkPolicy
         let mapRemoteTLS: NIOSSLContext?
         let breakpoints: BreakpointCenter
@@ -47,11 +52,19 @@ public actor NIOProxyServer: ProxyServer {
         let clientResolver: ClientAppResolver
         let interceptor: TLSInterceptor?
         let maxBodyBytes: Int
+        let remoteGate: RemoteAccessGate
+        let certificatePage: CertificatePage
 
-        func make(eofReader: ClientEOFReader?, reverse: HTTPProxyHandler.ReverseProxyTarget? = nil, socks: Bool = false) -> HTTPProxyHandler {
+        func make(
+            eofReader: ClientEOFReader?,
+            reverse: HTTPProxyHandler.ReverseProxyTarget? = nil,
+            socks: Bool = false,
+            remote: RemoteAccessGate.Verdict? = nil
+        ) -> HTTPProxyHandler {
             HTTPProxyHandler(
                 events: sink,
                 rules: rules,
+                scripts: scripts,
                 network: network,
                 mapRemoteTLS: mapRemoteTLS,
                 breakpoints: breakpoints,
@@ -61,7 +74,9 @@ public actor NIOProxyServer: ProxyServer {
                 eofReader: eofReader,
                 mode: reverse.map { .reverse($0) } ?? .forwardProxy(interceptor),
                 clientResolver: clientResolver,
-                socksMode: socks
+                socksMode: socks,
+                remote: remote,
+                certificatePage: certificatePage
             )
         }
     }
@@ -73,8 +88,12 @@ public actor NIOProxyServer: ProxyServer {
         sslProxying: SSLProxyingConfiguration? = nil,
         rules: RuleSet = RuleSet(),
         breakpointTimeout: Duration = .seconds(300),
-        network: NetworkSettings = NetworkSettings()
+        network: NetworkSettings = NetworkSettings(),
+        remoteAccess: RemoteAccessSettings = RemoteAccessSettings()
     ) {
+        let gate = RemoteAccessGate(remoteAccess)
+        remoteGate = gate
+        remoteAccessRequests = gate.requests
         ruleEngine = RuleEngine(rules)
         networkPolicy = NetworkPolicy(network)
         let center = BreakpointCenter()
@@ -113,6 +132,7 @@ public actor NIOProxyServer: ProxyServer {
         let factory = HandlerFactory(
             sink: sink,
             rules: ruleEngine,
+            scripts: ScriptHost(),
             network: networkPolicy,
             mapRemoteTLS: mapRemoteTLS,
             breakpoints: breakpointCenter,
@@ -120,7 +140,9 @@ public actor NIOProxyServer: ProxyServer {
             lifecycle: lifecycle,
             clientResolver: clientResolver,
             interceptor: interceptor,
-            maxBodyBytes: Self.maxBodyBytes
+            maxBodyBytes: Self.maxBodyBytes,
+            remoteGate: remoteGate,
+            certificatePage: CertificatePage(provider: sslProxying?.certificates)
         )
         self.factory = factory
         let bootstrap = Self.httpBootstrap(group: group, factory: factory, reverse: nil)
@@ -138,6 +160,10 @@ public actor NIOProxyServer: ProxyServer {
             try? await group.shutdownGracefully()
             throw error
         }
+    }
+
+    public var remoteAccessListening: Bool {
+        wildcardChannel != nil || (channel != nil && (bindHost == "0.0.0.0" || bindHost == "::"))
     }
 
     public var socksPort: Int? {
@@ -160,18 +186,48 @@ public actor NIOProxyServer: ProxyServer {
             .serverChannelOption(.socketOption(.so_reuseaddr), value: 1)
             .childChannelOption(.allowRemoteHalfClosure, value: true)
             .childChannelInitializer { channel in
-                channel.eventLoop.makeCompletedFuture {
+                let remote = factory.remoteGate.verdict(for: channel.remoteAddress)
+                return channel.eventLoop.makeCompletedFuture {
                     try HTTPProxyHandler.addHTTPServerHandlers(
                         to: channel.pipeline.syncOperations,
-                        makeHandler: { eofReader in factory.make(eofReader: eofReader, reverse: reverse) },
+                        makeHandler: { eofReader in factory.make(eofReader: eofReader, reverse: reverse, remote: remote) },
                         maxBodyBytes: factory.maxBodyBytes
                     )
                 }
             }
     }
 
+    public func updateRemoteAccess(_ settings: RemoteAccessSettings) async {
+        remoteGate.update(settings)
+        await reconcileListeners()
+        Self.logger.notice("remote access \(settings.isEnabled ? "on" : "off", privacy: .public), \(settings.allowedClients.count) allowed entries")
+    }
+
+    public func approveRemote(ip: String) async {
+        remoteGate.approve(ip)
+        Self.logger.notice("remote device approved: \(ip, privacy: .public)")
+    }
+
+    public func denyRemote(ip: String) async {
+        remoteGate.deny(ip)
+        Self.logger.notice("remote device denied: \(ip, privacy: .public)")
+    }
+
     private func reconcileListeners() async {
         guard let group, let factory, let proxyPort else { return }
+        let wantsWildcard = remoteGate.settings.isEnabled && bindHost != "0.0.0.0" && bindHost != "::"
+        if !wantsWildcard, let wildcardChannel {
+            try? await wildcardChannel.close()
+            self.wildcardChannel = nil
+        }
+        if wantsWildcard, wildcardChannel == nil {
+            do {
+                wildcardChannel = try await Self.httpBootstrap(group: group, factory: factory, reverse: nil).bind(host: "0.0.0.0", port: proxyPort).get()
+                Self.logger.notice("remote access listening on 0.0.0.0:\(proxyPort)")
+            } catch {
+                Self.logger.error("remote access listener failed on 0.0.0.0:\(proxyPort): \(String(describing: error), privacy: .public)")
+            }
+        }
         let settings = networkPolicy.settings
         let wantedSocksPort = settings.socks.isEnabled ? (settings.socks.port ?? proxyPort + 1) : nil
         if let socksChannel, wantedSocksPort == nil || (settings.socks.port.map { $0 != 0 } == true && socksChannel.localAddress?.port != wantedSocksPort) {
@@ -236,6 +292,8 @@ public actor NIOProxyServer: ProxyServer {
 
     public func stop() async throws {
         lifecycle.markStopping()
+        try? await wildcardChannel?.close()
+        wildcardChannel = nil
         try? await socksChannel?.close()
         socksChannel = nil
         for entry in reverseChannels.values {

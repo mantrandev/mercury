@@ -163,6 +163,13 @@ struct FlowURLBar: View {
             if !record.isConnect {
                 Button("Copy cURL") { onCopy(.curl) }
             }
+            if !record.isConnect {
+                Menu("Copy dưới dạng…") {
+                    ForEach(CodeLanguage.allCases) { language in
+                        Button(language.title) { onCopy(.code(language)) }
+                    }
+                }
+            }
             Button("Copy URL") { onCopy(.url) }
             Button("Copy request headers") { onCopy(.requestHeaders) }
             Button("Copy response body") { onCopy(.responseBody) }
@@ -197,6 +204,7 @@ enum MessageTab: String, CaseIterable, Identifiable {
     case cookie = "Cookie"
     case raw = "Raw"
     case messages = "Messages"
+    case scriptLog = "Script log"
 
     var id: String { rawValue }
 }
@@ -213,7 +221,8 @@ struct MessagePane: View {
 
     private var tabs: [MessageTab] {
         let base: [MessageTab] = side == .request ? [.headers, .query, .body, .cookie, .raw] : [.headers, .body, .cookie, .raw]
-        return showsMessages ? [.messages] + base : base
+        let withLog = side == .response && (!record.flow.scriptLogs.isEmpty || record.isScriptError) ? base + [.scriptLog] : base
+        return showsMessages ? [.messages] + withLog : withLog
     }
 
     private var currentTab: MessageTab {
@@ -259,7 +268,9 @@ struct MessagePane: View {
 
     @ViewBuilder
     private var content: some View {
-        if record.isTunnel && side == .response {
+        if currentTab == .scriptLog {
+            ScriptLogView(record: record)
+        } else if record.isTunnel && side == .response {
             TunnelEmptyState(record: record, compact: false, actions: actions)
         } else if record.isTunnel && currentTab == .body {
             TunnelEmptyState(record: record, compact: true, actions: actions)
@@ -269,6 +280,8 @@ struct MessagePane: View {
             switch currentTab {
             case .messages:
                 WebSocketMessagesView(messages: webSocketMessages)
+            case .scriptLog:
+                ScriptLogView(record: record)
             case .headers:
                 HeaderGrid(rows: (headers ?? []).enumerated().map { KeyValue(id: $0.offset, key: $0.element.name, value: $0.element.value) }, emptyText: "Không có header")
             case .query:

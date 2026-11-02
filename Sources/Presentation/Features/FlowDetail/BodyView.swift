@@ -66,6 +66,16 @@ struct BodyView: View {
     @State private var decoded: DecodedBody?
     @State private var viewer: BodyViewer?
 
+    static let inlineDecodeBytes = 64 * 1024
+
+    init(data: Data, totalBytes: Int, headers: [HTTPHeader], truncated: Bool) {
+        self.data = data
+        self.totalBytes = totalBytes
+        self.headers = headers
+        self.truncated = truncated
+        _decoded = State(initialValue: data.count <= Self.inlineDecodeBytes ? DecodedBody.make(data: data, headers: headers) : nil)
+    }
+
     var body: some View {
         Group {
             if data.isEmpty {
@@ -87,7 +97,11 @@ struct BodyView: View {
         .task(id: data.count) {
             let data = data
             let headers = headers
-            decoded = await Task.detached(priority: .userInitiated) { DecodedBody.make(data: data, headers: headers) }.value
+            if data.count <= Self.inlineDecodeBytes {
+                if decoded?.data.count != data.count || decoded == nil { decoded = DecodedBody.make(data: data, headers: headers) }
+            } else {
+                decoded = await Task.detached(priority: .userInitiated) { DecodedBody.make(data: data, headers: headers) }.value
+            }
             viewer = nil
         }
     }

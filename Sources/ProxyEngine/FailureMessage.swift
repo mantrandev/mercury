@@ -20,7 +20,16 @@ enum FailureMessage {
         "blocked_by_rule", "map_local_file_missing", "map_local_outside_directory", "no_tls_context",
         "aborted_by_breakpoint", "map_remote_loop", "body_too_large", "unexpected_upgrade",
         "external_proxy_unreachable", "external_proxy_auth_failed", "external_proxy_refused",
+        "remote_not_allowed", "script_error",
     ]
+
+    static func scriptFailed(_ name: String, _ error: String) -> String {
+        "script \(name) lỗi: \(error) (script_error)"
+    }
+
+    static func remoteNotAllowed(_ ip: String) -> String {
+        "thiết bị \(ip) chưa được phép dùng proxy (remote_not_allowed)"
+    }
 
     static let proxyStopped = "proxy đã dừng (proxy_stopped)"
     static let clientClosedBeforeResponse = "client đóng kết nối trước khi có response (client_closed)"

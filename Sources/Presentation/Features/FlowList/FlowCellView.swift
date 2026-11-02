@@ -60,7 +60,7 @@ enum FlowCellRenderer {
             if let reason = PWSemantic.pathReason(record) { reason }
             else if record.isTunnel { record.displayURL + " · " + PWSemantic.reasonSummary(record.flow) }
             else { record.displayURL }
-        case .client: record.flow.client.map { $0.name + " (pid " + String($0.pid) + ")" }
+        case .client: record.remoteIP.map(ClientDisplay.deviceName) ?? record.flow.client.map { $0.name + " (pid " + String($0.pid) + ")" }
         case .comment: record.annotation.comment
         case .number: record.annotation.pinned ? "Đã ghim" : nil
         default: nil
@@ -179,7 +179,10 @@ enum FlowCellRenderer {
     static func drawClient(_ record: FlowRecord, in bounds: NSRect, inverted: Bool) {
         let iconRect = NSRect(x: bounds.minX, y: bounds.midY - 8, width: 16, height: 16)
         let textRect = NSRect(x: bounds.minX + 22, y: bounds.minY, width: max(0, bounds.width - 22), height: bounds.height)
-        if let client = record.flow.client {
+        if let ip = record.remoteIP {
+            drawSymbol("iphone", size: 13, color: inverted ? .white : PWNSColor.textSecondary, centeredIn: iconRect)
+            drawText(string(ClientDisplay.deviceName(ip), textFont, inverted ? .white : PWNSColor.textSecondary), in: textRect, alignment: .left)
+        } else if let client = record.flow.client {
             if let icon = AppIconCache.icon(for: client) {
                 icon.draw(in: iconRect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
             } else {

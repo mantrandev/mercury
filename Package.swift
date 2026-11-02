@@ -14,10 +14,12 @@ let package = Package(
     ],
     targets: [
         .target(name: "Domain"),
+        .target(name: "Scripting", dependencies: ["Domain"]),
         .target(
             name: "ProxyEngine",
             dependencies: [
                 "Domain",
+                "Scripting",
                 .product(name: "NIOCore", package: "swift-nio"),
                 .product(name: "NIOPosix", package: "swift-nio"),
                 .product(name: "NIOHTTP1", package: "swift-nio"),
@@ -74,6 +76,7 @@ let package = Package(
             dependencies: [
                 "Domain",
                 "ProxyEngine",
+                "Scripting",
                 "Certificates",
                 .product(name: "NIOCore", package: "swift-nio"),
                 .product(name: "NIOPosix", package: "swift-nio"),

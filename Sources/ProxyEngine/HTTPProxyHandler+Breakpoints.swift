@@ -205,7 +205,7 @@ extension HTTPProxyHandler {
         respond(with: NIOHTTPClientResponseFull(head: head, body: body), to: exchange, failure: (.badRequest, message), skipBreakpoint: true, context: context)
     }
 
-    private func route(for url: URL, current: UpstreamRoute) -> (ProxyTarget, String, UpstreamRoute)? {
+    func route(for url: URL, current: UpstreamRoute) -> (ProxyTarget, String, UpstreamRoute)? {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https", let host = url.host, !host.isEmpty else {
             return nil
         }

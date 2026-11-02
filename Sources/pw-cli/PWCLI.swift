@@ -11,6 +11,7 @@ struct PWCLI {
         var sslHosts: [String]
         var rulesPath: String?
         var network = NetworkSettings()
+        var remote = RemoteAccessSettings()
     }
 
     static let usage = """
@@ -18,6 +19,7 @@ struct PWCLI {
                         [--throttle <3g|edge|lte|loss|down:up:latency:loss>[@<url-pattern>]]...
                         [--dns <host-pattern>=<ip>]... [--upstream-proxy <http|socks5>://[user:pass@]host:port]
                         [--bypass <host-pattern>]... [--socks] [--socks-port <n>] [--reverse <port>=<http(s)://target>]...
+                        [--remote] [--allow <ip|cidr>]...
            pw-cli ca export <path>
     """
 
@@ -52,7 +54,7 @@ struct PWCLI {
                 fail("failed to load rules: \(error)", code: 1)
             }
         }
-        let server = NIOProxyServer(sslProxying: sslProxying, rules: ruleSet, network: options.network)
+        let server = NIOProxyServer(sslProxying: sslProxying, rules: ruleSet, network: options.network, remoteAccess: options.remote)
         let boundPort: Int
         do {
             boundPort = try await server.start(host: "127.0.0.1", port: options.port)
@@ -76,6 +78,18 @@ struct PWCLI {
         }
         for line in await networkSummary(options.network, server: server) {
             writeLine(line, to: .standardOutput)
+        }
+        if options.remote.isEnabled {
+            let allowed = options.remote.allowedClients.isEmpty ? "chưa có" : options.remote.allowedClients.joined(separator: ", ")
+            writeLine("remote: nghe 0.0.0.0:\(boundPort), thiết bị được phép: \(allowed), trang cert: http://pw.cert/", to: .standardOutput)
+            Task {
+                for await request in server.remoteAccessRequests {
+                    writeLine("remote: thiết bị \(request.ip) xin dùng proxy, đã từ chối (thêm --allow \(request.ip) để cho phép)", to: .standardError)
+                }
+            }
+        }
+        if !ruleSet.scripts.isEmpty {
+            writeLine("scripts: \(ruleSet.scripts.filter { $0.isEnabled && $0.validationIssue == nil }.count) enabled", to: .standardOutput)
         }
         if !options.sslHosts.isEmpty {
             writeLine("ssl proxying: \(options.sslHosts.joined(separator: ", "))", to: .standardOutput)
@@ -192,6 +206,7 @@ struct PWCLI {
         var rulesPath: String?
         var network = NetworkSettings()
         var bypass: [String] = []
+        var remote = RemoteAccessSettings()
         var remaining = arguments[...]
         while let flag = remaining.popFirst() {
             switch flag {
@@ -220,6 +235,11 @@ struct PWCLI {
             case "--bypass":
                 guard let value = remaining.popFirst(), !value.isEmpty else { return nil }
                 bypass.append(value)
+            case "--remote":
+                remote.isEnabled = true
+            case "--allow":
+                guard let value = remaining.popFirst(), !value.isEmpty else { return nil }
+                remote.allowedClients.append(value)
             case "--socks":
                 network.socks.isEnabled = true
             case "--socks-port":
@@ -240,7 +260,7 @@ struct PWCLI {
             guard network.externalProxy != nil else { return nil }
             network.externalProxy?.bypassHosts = bypass
         }
-        return port.map { StartOptions(port: $0, sslHosts: sslHosts, rulesPath: rulesPath, network: network) }
+        return port.map { StartOptions(port: $0, sslHosts: sslHosts, rulesPath: rulesPath, network: network, remote: remote) }
     }
 
     static func fail(_ message: String, code: Int32) -> Never {
@@ -266,7 +286,8 @@ struct PWCLI {
         if let client = flow.client {
             line += " [\(client.name) \(client.pid)]"
         }
-        return flow.failure.map { "\(line) error: \($0)" } ?? line
+        let logs = flow.scriptLogs.map { "\n  console: \($0)" }.joined()
+        return (flow.failure.map { "\(line) error: \($0)" } ?? line) + logs
     }
 
     static func writeLine(_ text: String, to handle: FileHandle) {

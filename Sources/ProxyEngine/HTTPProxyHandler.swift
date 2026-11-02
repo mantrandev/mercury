@@ -6,6 +6,7 @@ import NIOPosix
 import NIOSSL
 import NIOTLS
 import os
+import Scripting
 import X509
 
 final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
@@ -81,6 +82,11 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         var stages: [PipelineStage]
         var appliedRules: [AppliedRule] = []
         var webSocketMessages: [WebSocketMessage] = []
+        var scriptLogs: [String] = []
+        var script: ScriptRule?
+        var requestScriptDone = false
+        var responseScriptDone = false
+        var scriptFailure: String?
         var tunnelRuleNote: PipelineStage?
         var networkNote = ""
         var networkProfile: NetworkProfile?
@@ -143,11 +149,12 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
                 bodyTruncated: requestSize > limit || responseSize > limit,
                 stages: completed ? stages + [PipelineStage(kind: .record, outcome: .passed)] : stages,
                 reason: reason,
-                failure: failure,
-                failureCode: failure.flatMap(FailureMessage.code(from:)),
+                failure: failure ?? scriptFailure,
+                failureCode: (failure ?? scriptFailure).flatMap(FailureMessage.code(from:)),
                 client: client,
                 appliedRules: appliedRules,
-                webSocketMessages: webSocketMessages
+                webSocketMessages: webSocketMessages,
+                scriptLogs: scriptLogs
             )
         }
     }
@@ -160,6 +167,7 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
 
     let events: FlowSink
     let rules: RuleEngine
+    let scripts: ScriptHost
     let network: NetworkPolicy
     let socksMode: Bool
     let mapRemoteTLS: NIOSSLContext?
@@ -181,6 +189,8 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
 
     let lifecycle: ProxyLifecycle
     private let eofReader: ClientEOFReader?
+    let remote: RemoteAccessGate.Verdict?
+    let certificatePage: CertificatePage?
     private let clientResolver: ClientAppResolver?
     private(set) var client: ClientApp?
     private var clientLookup: EventLoopFuture<ClientApp?>?
@@ -189,6 +199,7 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
     init(
         events: FlowSink,
         rules: RuleEngine,
+        scripts: ScriptHost,
         network: NetworkPolicy,
         mapRemoteTLS: NIOSSLContext?,
         breakpoints: BreakpointCenter,
@@ -201,17 +212,22 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         tlsStage: PipelineStage? = nil,
         clientResolver: ClientAppResolver? = nil,
         client: ClientApp? = nil,
-        socksMode: Bool = false
+        socksMode: Bool = false,
+        remote: RemoteAccessGate.Verdict? = nil,
+        certificatePage: CertificatePage? = nil
     ) {
         self.socksMode = socksMode
+        self.remote = remote
+        self.certificatePage = certificatePage
         self.clientResolver = clientResolver
-        self.client = client
-        self.clientResolved = clientResolver == nil
+        self.client = remote.map { ClientApp(pid: 0, name: "Thiết bị \($0.ip)") } ?? client
+        self.clientResolved = clientResolver == nil || remote != nil
         self.mode = mode
         self.tlsStage = tlsStage
         self.connectionID = connectionID
         self.events = events
         self.rules = rules
+        self.scripts = scripts
         self.network = network
         self.mapRemoteTLS = mapRemoteTLS
         self.breakpoints = breakpoints
@@ -325,6 +341,14 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
     private func handle(_ request: NIOHTTPServerRequestFull, pipe: RequestBodyPipe, context: ChannelHandlerContext) {
         let accept = PipelineStage(kind: .accept, outcome: .passed, detail: Self.describe(context.channel.remoteAddress))
         let exchange = Exchange(request: request, stages: [accept], client: client, bodyPipe: pipe)
+        if let remote, !remote.allowed {
+            exchange.stages.append(PipelineStage(kind: .detectProtocol, outcome: .failed, detail: "thiết bị ngoài chưa được phép"))
+            fail(exchange, status: .forbidden, reason: .badRequest, message: FailureMessage.remoteNotAllowed(remote.ip), context: context)
+            return
+        }
+        if case .forwardProxy = mode, let certificatePage, serveCertificatePage(certificatePage, exchange: exchange, context: context) {
+            return
+        }
         if case .intercepted(let origin) = mode {
             handleIntercepted(exchange, origin: origin, context: context)
             return
@@ -573,6 +597,10 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         skipBreakpoint: Bool = false,
         context: ChannelHandlerContext
     ) {
+        if failure == nil, exchange.script != nil, !exchange.responseScriptDone {
+            runResponseScript(response, exchange: exchange, skipBreakpoint: skipBreakpoint, context: context)
+            return
+        }
         if !skipBreakpoint, failure == nil,
            let breakpoint = rules.snapshot.firstBreakpoint(url: exchange.rawURL, method: exchange.request.head.method.rawValue, phase: .response) {
             pauseResponse(response, at: breakpoint, exchange: exchange, context: context)
@@ -696,6 +724,7 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
     }
 
     static let clientLookupTimeout = TimeAmount.milliseconds(250)
+    static let keepAliveIdleTimeout = TimeAmount.seconds(60)
 
     static func describe(_ address: SocketAddress?) -> String? {
         guard let address, let ip = address.ipAddress, let port = address.port else {

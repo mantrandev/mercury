@@ -194,6 +194,7 @@ public enum RuleKind: String, Sendable, Codable, CaseIterable {
     case mapRemote
     case block
     case breakpoint
+    case script
 }
 
 public enum RuleAction: Sendable, Equatable, Codable {
@@ -306,18 +307,21 @@ public struct RuleSet: Sendable, Equatable, Codable {
         rules.compactMap { rule in rule.validationIssue.map { "rule \(rule.name): \($0)" } }
             + breakpoints.compactMap { rule in rule.validationIssue.map { "breakpoint \(rule.name): \($0)" } }
             + allowList.compactMap { matcher in matcher.validationIssue.map { "allow list: \($0)" } }
+            + scripts.compactMap { rule in rule.validationIssue.map { "script \(rule.name): \($0)" } }
     }
 
     public var rules: [Rule]
     public var allowList: [RuleMatcher]
     public var allowListEnabled: Bool
     public var breakpoints: [BreakpointRule]
+    public var scripts: [ScriptRule]
 
-    public init(rules: [Rule] = [], allowList: [RuleMatcher] = [], allowListEnabled: Bool = false, breakpoints: [BreakpointRule] = []) {
+    public init(rules: [Rule] = [], allowList: [RuleMatcher] = [], allowListEnabled: Bool = false, breakpoints: [BreakpointRule] = [], scripts: [ScriptRule] = []) {
         self.rules = rules
         self.allowList = allowList
         self.allowListEnabled = allowListEnabled
         self.breakpoints = breakpoints
+        self.scripts = scripts
     }
 
     public init(from decoder: Decoder) throws {
@@ -326,6 +330,7 @@ public struct RuleSet: Sendable, Equatable, Codable {
         allowList = try container.decodeIfPresent([RuleMatcher].self, forKey: .allowList) ?? []
         allowListEnabled = try container.decodeIfPresent(Bool.self, forKey: .allowListEnabled) ?? false
         breakpoints = try container.decodeIfPresent([BreakpointRule].self, forKey: .breakpoints) ?? []
+        scripts = try container.decodeIfPresent([ScriptRule].self, forKey: .scripts) ?? []
     }
 }
 

@@ -11,6 +11,7 @@ extension RuleKind: Identifiable {
         case .mapRemote: "Map Remote"
         case .block: "Chặn"
         case .breakpoint: "Breakpoint"
+        case .script: "Script"
         }
     }
 
@@ -20,6 +21,7 @@ extension RuleKind: Identifiable {
         case .mapRemote: "Chuyển request sang host hoặc path khác"
         case .block: "Trả status hoặc ngắt kết nối"
         case .breakpoint: "Dừng request hoặc response để sửa tay"
+        case .script: "Chạy JavaScript trên request và response"
         }
     }
 
@@ -29,6 +31,7 @@ extension RuleKind: Identifiable {
         case .mapRemote: "arrow.triangle.branch"
         case .block: "nosign"
         case .breakpoint: "pause.circle"
+        case .script: "curlybraces"
         }
     }
 }
@@ -78,6 +81,7 @@ public struct RulesWindow: View {
                         Button(kind.title) { rules.beginNew(kind) }
                     }
                     Button("Breakpoint") { rules.beginNewBreakpoint() }
+                    Button("Script") { rules.beginNewScript() }
                 } label: {
                     Label("Thêm rule", systemImage: "plus")
                 }
@@ -121,6 +125,20 @@ public struct RulesWindow: View {
                     .onMove { rules.moveBreakpoints(from: $0, to: $1) }
                 }
                 Section {
+                    GroupHeaderRow(symbol: RuleKind.script.symbol, title: RuleKind.script.title, states: rules.scripts.map(\.isEnabled), help: "Bật/tắt cả nhóm Script", addHelp: "Thêm script") { rules.setScriptsEnabled($0) } onAdd: {
+                        rules.beginNewScript()
+                    }
+                    if rules.scripts.isEmpty {
+                        Text(verbatim: RuleKind.script.subtitle + ". Chưa có script.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(PWColor.textTertiary)
+                    }
+                    ForEach(rules.scripts) { rule in
+                        ScriptRow(rule: rule, rules: rules)
+                    }
+                    .onMove { rules.moveScripts(from: $0, to: $1) }
+                }
+                Section {
                     Toggle(isOn: Binding { rules.ruleSet.allowListEnabled } set: { rules.setAllowListEnabled($0) }) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Chỉ ghi các URL khớp")
@@ -158,6 +176,14 @@ public struct RulesWindow: View {
             .listStyle(.inset)
         }
         .frame(minWidth: 640, minHeight: 480)
+        .sheet(item: $rules.editingScript) { draft in
+            ScriptRuleEditor(draft: draft) { rule in
+                rules.saveScript(rule)
+                rules.editingScript = nil
+            } onCancel: {
+                rules.editingScript = nil
+            }
+        }
         .sheet(item: $rules.editingBreakpoint) { draft in
             BreakpointRuleEditor(draft: draft) { rule in
                 rules.saveBreakpoint(rule)
@@ -354,11 +380,7 @@ struct RuleEditor: View {
                         Text("Không chọn method nào nghĩa là mọi method.").font(.system(size: 11)).foregroundStyle(PWColor.textTertiary)
                     }
                     LabeledContent("Thử URL") {
-                        VStack(alignment: .leading, spacing: 4) {
-                            TextField("https://api.example.com/v1/orders?id=1", text: $draft.testURL)
-                                .font(PWFont.headerValue)
-                            PatternTestBadge(result: draft.testResult)
-                        }
+                        PatternTestField(text: $draft.testURL, result: draft.testResult)
                     }
                 } header: {
                     Text("Khớp request")
@@ -366,7 +388,7 @@ struct RuleEditor: View {
                 switch draft.kind {
                 case .mapLocal: mapLocalSection
                 case .mapRemote: mapRemoteSection
-                case .block, .breakpoint: blockSection
+                case .block, .breakpoint, .script: blockSection
                 }
             }
             .formStyle(.grouped)
@@ -449,6 +471,22 @@ struct RuleEditor: View {
         } header: {
             Text("Chặn")
         }
+    }
+}
+
+struct PatternTestField: View {
+    @Binding var text: String
+    let result: PatternTestResult
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            TextField("Thử URL", text: $text, prompt: Text(verbatim: "https://api.example.com/v1/orders").foregroundStyle(PWColor.textTertiary))
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .font(PWFont.headerValue)
+            PatternTestBadge(result: result)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -559,10 +597,7 @@ struct BreakpointRuleEditor: View {
                         }
                     }
                     LabeledContent("Thử URL") {
-                        VStack(alignment: .leading, spacing: 4) {
-                            TextField("https://api.example.com/v1/orders", text: $draft.testURL).font(PWFont.headerValue)
-                            PatternTestBadge(result: draft.testResult)
-                        }
+                        PatternTestField(text: $draft.testURL, result: draft.testResult)
                     }
                 } header: {
                     Text("Khớp request")

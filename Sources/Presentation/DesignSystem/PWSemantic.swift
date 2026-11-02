@@ -67,6 +67,13 @@ enum PWSemantic {
             let label = flow.response.map { "Chặn " + String($0.statusCode) } ?? "Bị chặn"
             return StatusPresentation(label: label, symbol: "nosign", style: BadgeStyle(foreground: PWNSColor.warning, background: PWNSColor.warningTint), tooltip: flow.failure ?? "Bị chặn bởi rule")
         }
+        if record.isRemoteNotAllowed {
+            return StatusPresentation(label: "Chưa cho phép", symbol: "iphone.slash", style: BadgeStyle(foreground: PWNSColor.warning, background: PWNSColor.warningTint), tooltip: flow.failure ?? "Thiết bị ngoài chưa được cho phép kết nối")
+        }
+        if record.isScriptError {
+            let label = flow.response.map { "Script lỗi · " + String($0.statusCode) } ?? "Script lỗi"
+            return StatusPresentation(label: label, symbol: "curlybraces", style: BadgeStyle(foreground: PWNSColor.warning, background: PWNSColor.warningTint), tooltip: flow.failure ?? "Script ném lỗi khi chạy")
+        }
         if isProxyStopped(flow) {
             return StatusPresentation(label: "Đã dừng", symbol: nil, style: slateStyle, tooltip: flow.failure ?? "Proxy đã dừng", plainInTable: true, tableLabel: "đã dừng")
         }

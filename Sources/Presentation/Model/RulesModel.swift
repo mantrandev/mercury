@@ -41,6 +41,8 @@ public final class RulesModel {
     public private(set) var lastError: String?
     public var editing: RuleDraft?
     public var editingBreakpoint: BreakpointDraft?
+    public var editingScript: ScriptDraft?
+    @ObservationIgnored public var selectedURL: () -> String? = { nil }
 
     @ObservationIgnored private let persist: (RuleSet) throws -> Void
     @ObservationIgnored private let apply: (RuleSet) async -> Void
@@ -155,12 +157,20 @@ public final class RulesModel {
     }
 
     public func beginNew(_ kind: RuleKind, prefill url: String = "", method: String? = nil) {
-        editing = RuleDraft.new(kind, url: url, method: method)
+        var draft = RuleDraft.new(kind, url: url, method: method)
+        draft.testURL = testURL(url)
+        editing = draft
+    }
+
+    public func testURL(_ given: String) -> String {
+        given.isEmpty ? (selectedURL() ?? "") : given
     }
 
     public func beginEdit(_ id: UUID) {
         guard let rule = ruleSet.rules.first(where: { $0.id == id }) else { return }
-        editing = RuleDraft(rule: rule)
+        var draft = RuleDraft(rule: rule)
+        if draft.testURL.isEmpty { draft.testURL = testURL("") }
+        editing = draft
     }
 
     @discardableResult
@@ -229,7 +239,7 @@ public final class RulesModel {
     }
 
     public func beginNewBreakpoint(matcher: RuleMatcher = RuleMatcher(pattern: ""), name: String = "Breakpoint", testURL: String = "") {
-        editingBreakpoint = BreakpointDraft(rule: BreakpointRule(name: name, matcher: matcher), testURL: testURL)
+        editingBreakpoint = BreakpointDraft(rule: BreakpointRule(name: name, matcher: matcher), testURL: self.testURL(testURL))
     }
 
     public func beginBreakpoint(for record: FlowRecord) {
@@ -238,7 +248,7 @@ public final class RulesModel {
 
     public func beginEditBreakpoint(_ id: UUID) {
         guard let rule = ruleSet.breakpoints.first(where: { $0.id == id }) else { return }
-        editingBreakpoint = BreakpointDraft(rule: rule, testURL: "")
+        editingBreakpoint = BreakpointDraft(rule: rule, testURL: testURL(""))
     }
 
     public func blockHost(_ host: String) {
@@ -309,6 +319,7 @@ public struct RuleDraft: Identifiable, Equatable, Sendable {
         case .mapRemote: "Map Remote"
         case .block: "Chặn"
         case .breakpoint: "Breakpoint"
+        case .script: "Script"
         }
         return RuleDraft(
             id: UUID(), kind: kind, name: title + (url.isEmpty ? "" : " " + (URL(string: url)?.host ?? url)), isEnabled: true,
@@ -408,6 +419,8 @@ public struct RuleDraft: Identifiable, Equatable, Sendable {
             if !blockDrops, Int(blockStatus) == nil { return "Status phải là số" }
         case .breakpoint:
             return "Breakpoint sửa ở nhóm Breakpoint"
+        case .script:
+            return "Script sửa ở nhóm Script"
         }
         return nil
     }
@@ -437,7 +450,7 @@ public struct RuleDraft: Identifiable, Equatable, Sendable {
                 return trimmed.isEmpty ? nil : trimmed
             }
             action = .mapRemote(MapRemoteTarget(scheme: value(remoteScheme), host: value(remoteHost), port: Int(remotePort), path: value(remotePath), query: value(remoteQuery), preserveHostHeader: preserveHost))
-        case .block, .breakpoint:
+        case .block, .breakpoint, .script:
             action = .block(blockDrops ? .dropConnection : .returnStatus(Int(blockStatus) ?? 403))
         }
         return Rule(id: id, name: name.trimmingCharacters(in: .whitespaces), isEnabled: isEnabled, matcher: matcher, action: action)

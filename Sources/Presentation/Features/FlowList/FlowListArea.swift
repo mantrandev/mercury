@@ -137,6 +137,9 @@ struct FlowListArea: View {
                 }
                 Divider()
             }
+            if let remote = model.remoteAccess, !model.isReadOnly {
+                RemoteRequestBanner(remote: remote)
+            }
             SearchIssuesBanner(model: model)
             if model.store.evictedCount > 0 {
                 InlineBanner(

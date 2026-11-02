@@ -453,6 +453,14 @@ struct FlowTableView: NSViewRepresentable {
             let ids = model.targetIDs(clicked: record.id)
             let count = ids.count
             menu.addItem(ClosureMenuItem("Copy cURL", key: "c", modifiers: [.command, .shift]) { [weak self] in self?.copy(.curl, clicked: record.id) })
+            let codeMenu = NSMenu()
+            for language in CodeLanguage.allCases {
+                codeMenu.addItem(ClosureMenuItem(language.title) { [weak self] in self?.copy(.code(language), clicked: record.id) })
+            }
+            let codeItem = NSMenuItem(title: "Copy dưới dạng…", action: nil, keyEquivalent: "")
+            codeItem.submenu = codeMenu
+            codeItem.isEnabled = !record.isConnect
+            menu.addItem(codeItem)
             menu.addItem(ClosureMenuItem("Copy URL") { [weak self] in self?.copy(.url, clicked: record.id) })
             menu.addItem(ClosureMenuItem("Copy request headers") { [weak self] in self?.copy(.requestHeaders, clicked: record.id) })
             let body = ClosureMenuItem("Copy response body") { [weak self] in self?.copy(.responseBody, clicked: record.id) }
@@ -511,6 +519,12 @@ struct FlowTableView: NSViewRepresentable {
                 }
                 breakpoint.isEnabled = !record.isConnect
                 menu.addItem(breakpoint)
+                let script = ClosureMenuItem("Script cho URL này") {
+                    rules.beginScript(for: record)
+                    model.openRules?()
+                }
+                script.isEnabled = !record.isConnect
+                menu.addItem(script)
                 menu.addItem(ClosureMenuItem("Chặn " + record.host) {
                     rules.blockHost(record.host)
                     model.flash("Đã chặn " + record.host + ". Áp dụng cho request mới.")

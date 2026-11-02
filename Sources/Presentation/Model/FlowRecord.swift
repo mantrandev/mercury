@@ -94,6 +94,9 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
     public private(set) var isModified: Bool = false
     public private(set) var isWebSocket: Bool = false
     public private(set) var isBlocked: Bool = false
+    public private(set) var remoteIP: String?
+    public private(set) var isRemoteNotAllowed = false
+    public private(set) var isScriptError = false
     public private(set) var storedBodyBytes: Int
 
     public init(number: Int, flow: Flow, isCompleted: Bool) {
@@ -151,8 +154,14 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
         let parts = RawURLParts(request: request)
         isConnect = method == "CONNECT"
         httpProtocol = HTTPProtocol(version: request.httpVersion)
-        appKey = flow.client.map(ClientDisplay.key)
-        appName = flow.client.map(ClientDisplay.name)
+        remoteIP = ClientDisplay.remoteIP(flow)
+        if let remoteIP {
+            appKey = ClientDisplay.deviceKey(remoteIP)
+            appName = ClientDisplay.deviceName(remoteIP)
+        } else {
+            appKey = flow.client.map(ClientDisplay.key)
+            appName = flow.client.map(ClientDisplay.name)
+        }
         host = parts.host.lowercased()
         port = parts.port
         displayURL = parts.display
@@ -162,9 +171,11 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
         isTunnel = flow.reason == .tunneledNotInSSLList
         isDecrypted = flow.reason == .decrypted
         isBlocked = flow.failureCode == Self.blockedCode
+        isRemoteNotAllowed = flow.failureCode == Self.remoteNotAllowedCode
+        isScriptError = flow.failureCode == Self.scriptErrorCode
         isModified = !flow.appliedRules.isEmpty
         isWebSocket = flow.response?.statusCode == 101 || HeaderLookup.value("Upgrade", in: request.headers)?.lowercased() == "websocket"
-        isError = flow.failureCode != Self.proxyStoppedCode && !isBlocked && (flow.failure != nil || Self.errorReasons.contains(flow.reason))
+        isError = flow.failureCode != Self.proxyStoppedCode && !isBlocked && !isRemoteNotAllowed && !isScriptError && (flow.failure != nil || Self.errorReasons.contains(flow.reason))
         statusClass = isConnect ? nil : flow.response.map { Self.statusClass(for: $0.statusCode) }
         contentKind = Self.contentKind(request: request.headers, response: flow.response?.headers ?? [])
         storedBodyBytes = flow.requestBody.count + flow.responseBody.count
@@ -198,6 +209,8 @@ public struct FlowRecord: Identifiable, Sendable, Equatable {
 
     static let proxyStoppedCode = "proxy_stopped"
     static let blockedCode = "blocked_by_rule"
+    static let remoteNotAllowedCode = "remote_not_allowed"
+    static let scriptErrorCode = "script_error"
 
     static let errorReasons: Set<FlowReason> = [
         .clientRejectedCertificate, .upstreamTLSFailed, .upstreamUnreachable,
@@ -303,6 +316,31 @@ public struct RawURLParts: Equatable, Sendable {
 }
 
 public enum ClientDisplay {
+    public static func remoteIP(_ flow: Flow) -> String? {
+        guard let detail = flow.stages.first(where: { $0.kind == .accept })?.detail else { return nil }
+        let address = String(detail.prefix { $0 != " " })
+        let host: Substring
+        if address.hasPrefix("["), let end = address.firstIndex(of: "]") {
+            host = address[address.index(after: address.startIndex)..<end]
+        } else if let colon = address.lastIndex(of: ":"), address.filter({ $0 == ":" }).count == 1 {
+            host = address[..<colon]
+        } else {
+            return nil
+        }
+        let ip = String(host).lowercased()
+        guard !ip.isEmpty, ip.allSatisfy({ $0.isHexDigit || $0 == "." || $0 == ":" }) else { return nil }
+        if ip.hasPrefix("127.") || ip == "::1" || ip.hasPrefix("::ffff:127.") || ip == "0.0.0.0" { return nil }
+        return ip.hasPrefix("::ffff:") ? String(ip.dropFirst(7)) : ip
+    }
+
+    public static func deviceKey(_ ip: String) -> String {
+        "device:" + ip
+    }
+
+    public static func deviceName(_ ip: String) -> String {
+        "Thiết bị " + ip
+    }
+
     public static func key(_ client: ClientApp) -> String {
         client.bundleIdentifier ?? client.name
     }

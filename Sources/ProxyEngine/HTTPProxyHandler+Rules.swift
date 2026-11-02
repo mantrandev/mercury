@@ -17,6 +17,10 @@ extension HTTPProxyHandler {
         skipBreakpoint: Bool = false,
         context: ChannelHandlerContext
     ) {
+        if !exchange.requestScriptDone, let script = snapshot.firstScript(url: exchange.rawURL, method: exchange.request.head.method.rawValue) {
+            runRequestScript(script, exchange: exchange, snapshot: snapshot, target: target, scheme: scheme, route: route, context: context)
+            return
+        }
         if !skipBreakpoint,
            let breakpoint = snapshot.firstBreakpoint(url: exchange.rawURL, method: exchange.request.head.method.rawValue, phase: .request) {
             pauseRequest(at: breakpoint, exchange: exchange, snapshot: snapshot, target: target, scheme: scheme, route: route, context: context)

@@ -52,6 +52,11 @@ extension WorkspaceModel {
         }
     }
 
+    public var selectedTestURL: String? {
+        guard let record = selectedRecord, !record.isConnect else { return nil }
+        return record.flow.request.rawURL.flatMap { $0.hasPrefix("http") ? $0 : nil } ?? record.flow.request.url.absoluteString
+    }
+
     public func composeFrom(_ id: UUID) {
         guard let compose, let record = store.record(id: id) else { return }
         compose.load(record.flow)

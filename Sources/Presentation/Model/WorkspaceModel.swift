@@ -27,6 +27,7 @@ public struct AppGroup: Identifiable, Equatable, Sendable {
     public let key: String
     public let name: String
     public let iconPath: String?
+    public var isRemoteDevice = false
     public let count: Int
     public let errorCount: Int
     public let domains: [HostCount]
@@ -92,6 +93,9 @@ public final class WorkspaceModel {
     public var compare: CompareModel?
     public var network: NetworkModel?
     public var devices: DevicesModel?
+    public var remoteAccess: RemoteAccessModel?
+    public internal(set) var currentRemoteAccess = RemoteAccessSettings()
+    @ObservationIgnored var remoteTask: Task<Void, Never>?
     public internal(set) var currentNetwork = NetworkSettings()
     @ObservationIgnored var composeTargets: [ComposeTarget] = []
     @ObservationIgnored public var onSavedFiltersChanged: (([SavedFilter]) -> Void)?
@@ -200,10 +204,12 @@ public final class WorkspaceModel {
         consume(server.events)
         consumeHits(server.breakpointHits)
         consumeWebSocket(server.webSocketMessages)
+        consumeRemoteRequests(server.remoteAccessRequests)
         do {
             let bound = try await server.start(host: listenHost, port: listenPort)
             if currentRules != RuleSet() { await server.updateRules(currentRules) }
             if currentNetwork != NetworkSettings() { await server.updateNetworkSettings(currentNetwork) }
+            if currentRemoteAccess != RemoteAccessSettings() { await server.updateRemoteAccess(currentRemoteAccess) }
             proxyState = .running(host: listenHost, port: bound)
             Self.logger.notice("proxy listening on \(self.listenHost, privacy: .public):\(bound) patterns=\(self.sslPatterns.count)")
         } catch {
@@ -523,7 +529,7 @@ public final class WorkspaceModel {
         lastSidebarRefresh = .now
         let records = store.records
         var domains: [String: (count: Int, errors: Int, hosts: [String: Int])] = [:]
-        var apps: [String: (name: String, icon: String?, count: Int, errors: Int, domains: [String: Int])] = [:]
+        var apps: [String: (name: String, icon: String?, count: Int, errors: Int, domains: [String: Int], remote: Bool)] = [:]
         var errors = 0
         var tunnels = 0
         for record in records {
@@ -535,8 +541,8 @@ public final class WorkspaceModel {
             if failing { entry.errors += 1 }
             entry.hosts[record.host, default: 0] += 1
             domains[record.rootDomain] = entry
-            if let key = record.appKey, let client = record.flow.client {
-                var app = apps[key] ?? (record.appName ?? key, ClientDisplay.iconPath(client), 0, 0, [:])
+            if let key = record.appKey {
+                var app = apps[key] ?? (record.appName ?? key, record.remoteIP == nil ? record.flow.client.flatMap(ClientDisplay.iconPath) : nil, 0, 0, [:], record.remoteIP != nil)
                 app.count += 1
                 if failing { app.errors += 1 }
                 app.domains[record.rootDomain, default: 0] += 1
@@ -549,6 +555,7 @@ public final class WorkspaceModel {
                     key: key,
                     name: entry.name,
                     iconPath: entry.icon,
+                    isRemoteDevice: entry.remote,
                     count: entry.count,
                     errorCount: entry.errors,
                     domains: entry.domains.map { HostCount(host: $0.key, count: $0.value) }.sorted { $0.count != $1.count ? $0.count > $1.count : $0.host < $1.host }

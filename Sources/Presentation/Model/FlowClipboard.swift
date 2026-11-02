@@ -39,10 +39,19 @@ public enum FlowClipboard {
             let result = responseBodyText(records[0])
             put(result.text)
             if let warning = result.warning { model.flash(warning) }
+        case .code(let language):
+            let snippets = records.filter { !$0.isConnect }.map { CodeSnippetBuilder.make(language, flow: $0.flow) }
+            guard !snippets.isEmpty else {
+                model.flash("Dòng CONNECT không có request HTTP để chuyển thành code.")
+                return
+            }
+            put(snippets.map(\.code).joined(separator: "\n\n"))
+            model.flash(snippets.compactMap(\.warning).first ?? "Đã copy dạng " + language.title + ".")
         }
     }
 }
 
-public enum CopyKind: Sendable {
+public enum CopyKind: Sendable, Equatable {
     case curl, url, requestHeaders, responseBody
+    case code(CodeLanguage)
 }

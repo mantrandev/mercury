@@ -27,6 +27,11 @@ final class RuleEngine: Sendable {
         let breakpoints: [(rule: BreakpointRule, matcher: CompiledMatcher)]
         let allowList: [CompiledMatcher]
         let allowListActive: Bool
+        var scripts: [(rule: ScriptRule, matcher: CompiledMatcher)] = []
+
+        func firstScript(url: String, method: String) -> ScriptRule? {
+            scripts.first { $0.matcher.matches(url: url, method: method) }?.rule
+        }
 
         func firstRule(url: String, method: String) -> Rule? {
             rules.first { $0.matcher.matches(url: url, method: method) }?.rule
@@ -94,7 +99,8 @@ final class RuleEngine: Sendable {
             rules: rules,
             breakpoints: ruleSet.breakpoints.filter { $0.isEnabled && $0.validationIssue == nil }.map { (rule: $0, matcher: CompiledMatcher($0.matcher)) },
             allowList: ruleSet.allowList.filter { $0.validationIssue == nil }.map(CompiledMatcher.init),
-            allowListActive: ruleSet.allowListEnabled && !ruleSet.allowList.isEmpty
+            allowListActive: ruleSet.allowListEnabled && !ruleSet.allowList.isEmpty,
+            scripts: ruleSet.scripts.filter { $0.isEnabled && $0.validationIssue == nil }.map { (rule: $0, matcher: CompiledMatcher($0.matcher)) }
         )
     }
 }

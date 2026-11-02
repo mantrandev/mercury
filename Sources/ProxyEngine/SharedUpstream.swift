@@ -9,6 +9,7 @@ import os
 import X509
 
 final class SharedUpstream {
+    typealias HTTP2Connection = (channel: Channel, multiplexer: NIOHTTP2Handler.StreamMultiplexer, reaper: HTTP2ConnectionReaper)
     typealias Completion = (Result<(connection: HTTPProxyHandler.UpstreamConnection, reused: Bool), Error>) -> Void
 
     private static let logger = Logger(subsystem: "proxy_woman", category: "SharedUpstream")
@@ -21,7 +22,7 @@ final class SharedUpstream {
     private let readTimeout: TimeAmount
     private let eventLoop: EventLoop
     private let connect: () -> EventLoopFuture<Channel>
-    private var http2: (channel: Channel, multiplexer: NIOHTTP2Handler.StreamMultiplexer)?
+    private var http2: HTTP2Connection?
     private var idleHTTP1: [HTTPProxyHandler.UpstreamConnection] = []
     private var connecting: [Completion]?
     private var closed = false
@@ -67,7 +68,8 @@ final class SharedUpstream {
             return
         }
         if forceNew {
-            http2 = nil
+            retireHTTP2()
+            idleHTTP1.forEach { $0.channel.close(promise: nil) }
             idleHTTP1.removeAll()
         }
         if let http2, http2.channel.isActive {
@@ -80,6 +82,7 @@ final class SharedUpstream {
                 then(.success((candidate, true)))
                 return
             }
+            candidate.channel.close(promise: nil)
         }
         if connecting != nil {
             connecting?.append(then)
@@ -104,6 +107,11 @@ final class SharedUpstream {
     }
 
     func markBroken() {
+        retireHTTP2()
+    }
+
+    private func retireHTTP2() {
+        http2?.reaper.retire()
         http2 = nil
     }
 
@@ -141,7 +149,9 @@ final class SharedUpstream {
                             stream.close(promise: nil)
                             return stream.eventLoop.makeSucceededVoidFuture()
                         }
-                        self.becameHTTP2(channel: channel, multiplexer: multiplexer)
+                        let reaper = HTTP2ConnectionReaper()
+                        try pipeline.addHandler(reaper)
+                        self.becameHTTP2((channel: channel, multiplexer: multiplexer, reaper: reaper))
                     } else {
                         try pipeline.addHandler(IdleStateHandler(allTimeout: readTimeout))
                         try pipeline.addHTTPClientHandlers()
@@ -160,8 +170,8 @@ final class SharedUpstream {
         }
     }
 
-    private func becameHTTP2(channel: Channel, multiplexer: NIOHTTP2Handler.StreamMultiplexer) {
-        let connection = (channel: channel, multiplexer: multiplexer)
+    private func becameHTTP2(_ connection: HTTP2Connection) {
+        let channel = connection.channel
         http2 = connection
         channel.closeFuture.assumeIsolated().whenComplete { _ in
             if self.http2?.channel === channel {
@@ -176,7 +186,7 @@ final class SharedUpstream {
         }
     }
 
-    private func openStream(on connection: (channel: Channel, multiplexer: NIOHTTP2Handler.StreamMultiplexer), reused: Bool, then: @escaping Completion) {
+    private func openStream(on connection: HTTP2Connection, reused: Bool, then: @escaping Completion) {
         let readTimeout = readTimeout
         let serverName = self.serverName
         connection.multiplexer.createStreamChannel { stream in

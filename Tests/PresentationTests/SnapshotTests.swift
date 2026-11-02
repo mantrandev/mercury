@@ -94,7 +94,8 @@ struct SnapshotTests {
             ],
             allowList: [RuleMatcher(pattern: "*://*.acme.dev/*")],
             allowListEnabled: false,
-            breakpoints: [BreakpointRule(name: "Sửa đơn hàng", matcher: RuleMatcher(pattern: "https://api.acme.dev/v1/orders", methods: ["POST"]), onRequest: true, onResponse: true)]
+            breakpoints: [BreakpointRule(name: "Sửa đơn hàng", matcher: RuleMatcher(pattern: "https://api.acme.dev/v1/orders", methods: ["POST"]), onRequest: true, onResponse: true)],
+            scripts: [ScriptRule(name: "Gắn X-Debug", matcher: RuleMatcher(pattern: "*://api.acme.dev/*"), source: ScriptDraft.template)]
         ), mapLocalDirectory: FileManager.default.temporaryDirectory, persist: { _ in }, apply: { _ in })
         return rules
     }
@@ -125,6 +126,64 @@ struct SnapshotTests {
             apply: { _ in },
             secrets: SecretStore(read: { "x" }, write: { _ in })
         )
+    }
+
+    @Test(.enabled(if: outputDirectory != nil))
+    func devicesWindowTabs() async throws {
+        let directory = try #require(Self.outputDirectory)
+        let devices = DevicesModel(actions: DeviceActions(
+            listSimulators: { [SimulatorInfo(udid: "E3795B8F-9DC3-4A74-A2B6-F304126347E2", name: "iPhone 18 Pro", runtime: "iOS 27.0"), SimulatorInfo(udid: "22ACC74D-83BE-4054-88E1-7A8E3382275A", name: "iPad Air 13-inch", runtime: "iOS 26.5")] },
+            installCertificate: { _, _ in },
+            lanAddress: { "192.168.1.23" }
+        ))
+        devices.proxyPort = { 9091 }
+        devices.caFile = { URL(fileURLWithPath: "/tmp/ca.pem") }
+        await devices.refresh()
+        await devices.installCertificate(on: "E3795B8F-9DC3-4A74-A2B6-F304126347E2")
+        for (appearance, suffix) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
+            for tab in DeviceTab.allCases where tab != .android || suffix == "dark" {
+                devices.tab = tab
+                try write(renderView(DevicesWindow(devices: devices, systemProxy: nil), size: NSSize(width: 780, height: 600), appearance: appearance, title: "Thiết bị"), name: "devices-\(tab.rawValue)-\(suffix).png", directory: directory)
+            }
+        }
+    }
+
+    @Test(.enabled(if: outputDirectory != nil))
+    func structuredBodyViewers() throws {
+        let directory = try #require(Self.outputDirectory)
+        let graphQL = Data(#"{"operationName":"GetUser","query":"query GetUser($id: ID!) { user(id: $id) { id name orders(first: 3) { edges { node { id total status } } } } }","variables":{"id":"u_81"}}"#.utf8)
+        let inner: [UInt8] = [0x08, 0xA4, 0x12, 0x12, 0x07] + Array("created".utf8)
+        var message: [UInt8] = [0x0A, 0x04] + Array("u_81".utf8) + [0x10, 0x96, 0x01, 0x1A, UInt8(inner.count)] + inner + [0x25, 0x00, 0x00, 0x80, 0x3F]
+        message += [0x2A, 0x03, 0xFF, 0x00, 0x01]
+        let frame: [UInt8] = [0x00] + withUnsafeBytes(of: UInt32(message.count).bigEndian, Array.init) + message
+        let trailer = Array("grpc-status: 0\r\n".utf8)
+        let grpc = frame + [0x80] + withUnsafeBytes(of: UInt32(trailer.count).bigEndian, Array.init) + trailer
+        let cases: [(String, Data, String)] = [
+            ("graphql", graphQL, "application/json"),
+            ("grpc", Data(grpc), "application/grpc"),
+        ]
+        for (name, data, type) in cases {
+            let view = BodyView(data: data, totalBytes: data.count, headers: [HTTPHeader(name: "Content-Type", value: type)], truncated: false)
+                .frame(width: 620, height: 460)
+                .background(PWColor.bgSurface)
+            try write(renderView(view, size: NSSize(width: 620, height: 460), appearance: .darkAqua, title: "Body"), name: "body-\(name)-dark.png", directory: directory)
+        }
+    }
+
+    @Test(.enabled(if: outputDirectory != nil))
+    func scriptEditorAndRemoteAccess() async throws {
+        let directory = try #require(Self.outputDirectory)
+        let draft = ScriptDraft(rule: ScriptRule(name: "Gắn X-Debug", matcher: RuleMatcher(pattern: "*://api.acme.dev/*"), source: ScriptDraft.template), testURL: "https://api.acme.dev/v1/orders")
+        try write(renderView(ScriptRuleEditor(draft: draft, onSave: { _ in }, onCancel: {}), size: NSSize(width: 720, height: 680), appearance: .darkAqua, title: "Script"), name: "script-editor-dark.png", directory: directory)
+        let devices = DevicesModel(actions: DeviceActions(listSimulators: { [] }, installCertificate: { _, _ in }, lanAddress: { "192.168.1.23" }))
+        devices.proxyPort = { 9091 }
+        let remote = RemoteAccessModel(settings: RemoteAccessSettings(isEnabled: true, allowedClients: ["192.168.1.40", "10.0.0.0/24"]), actions: RemoteAccessActions(persist: { _ in }, apply: { _ in }, approve: { _ in }, deny: { _ in }))
+        devices.remoteAccess = remote
+        await devices.refresh()
+        devices.tab = .iOS
+        try write(renderView(DevicesWindow(devices: devices, systemProxy: nil), size: NSSize(width: 780, height: 760), appearance: .darkAqua, title: "Thiết bị"), name: "devices-remote-dark.png", directory: directory)
+        remote.receive(RemoteAccessRequest(ip: "192.168.1.52"))
+        try write(renderView(RemoteRequestBanner(remote: remote).frame(width: 900), size: NSSize(width: 900, height: 60), appearance: .darkAqua, title: "Banner"), name: "remote-request-dark.png", directory: directory)
     }
 
     @Test(.enabled(if: outputDirectory != nil))

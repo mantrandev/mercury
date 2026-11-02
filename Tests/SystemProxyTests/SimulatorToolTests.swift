@@ -65,3 +65,33 @@ struct SimulatorToolTests {
         #expect(addresses.allSatisfy { $0.address.split(separator: ".").count == 4 })
     }
 }
+
+struct AndroidToolTests {
+    @Test func parsesAdbDevicesOutput() {
+        let output = "* daemon not running; starting now at tcp:5037\n* daemon started successfully\nList of devices attached\nemulator-5554\tdevice\nR58M123ABC\tunauthorized\n\n"
+        let devices = AndroidDeviceList.parse(output)
+        #expect(devices == [AndroidDevice(serial: "emulator-5554", state: "device"), AndroidDevice(serial: "R58M123ABC", state: "unauthorized")])
+        #expect(devices[0].isEmulator)
+        #expect(!devices[1].isEmulator)
+        #expect(AndroidDeviceList.parse("List of devices attached\n\n").isEmpty)
+    }
+
+    @Test func buildsProxyCommandsWithFakeRunner() async throws {
+        let fake = FakeRunner(outputs: ["devices": "List of devices attached\nemulator-5554\tdevice\n"])
+        let tool = AndroidTool(adbPath: "/opt/homebrew/bin/adb", runner: fake)
+        #expect(try await tool.devices().map(\.serial) == ["emulator-5554"])
+        try await tool.setProxy(serial: "emulator-5554", port: 9091)
+        try await tool.setProxy(serial: "emulator-5554", port: nil)
+        #expect(await fake.plain == [
+            ["/opt/homebrew/bin/adb", "devices"],
+            ["/opt/homebrew/bin/adb", "-s", "emulator-5554", "shell", "settings", "put", "global", "http_proxy", "10.0.2.2:9091"],
+            ["/opt/homebrew/bin/adb", "-s", "emulator-5554", "shell", "settings", "put", "global", "http_proxy", ":0"],
+        ])
+        #expect(await fake.privileged.isEmpty)
+    }
+
+    @Test func locateReturnsFirstExecutable() {
+        #expect(AndroidTool.locate(candidates: ["/nonexistent/adb", "/bin/sh"]) == "/bin/sh")
+        #expect(AndroidTool.locate(candidates: ["/nonexistent/adb"]) == nil)
+    }
+}

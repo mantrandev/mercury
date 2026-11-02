@@ -10,6 +10,10 @@ public protocol ProxyServer: Sendable {
     func resolveBreakpoint(_ id: UUID, _ decision: BreakpointDecision) async
     var webSocketMessages: AsyncStream<(flowID: UUID, message: WebSocketMessage)> { get }
     func updateNetworkSettings(_ settings: NetworkSettings) async
+    func updateRemoteAccess(_ settings: RemoteAccessSettings) async
+    var remoteAccessRequests: AsyncStream<RemoteAccessRequest> { get }
+    func approveRemote(ip: String) async
+    func denyRemote(ip: String) async
 }
 
 extension ProxyServer {
@@ -27,4 +31,12 @@ extension ProxyServer {
     }
 
     public func updateNetworkSettings(_ settings: NetworkSettings) async {}
+    public func updateRemoteAccess(_ settings: RemoteAccessSettings) async {}
+
+    public var remoteAccessRequests: AsyncStream<RemoteAccessRequest> {
+        AsyncStream { $0.finish() }
+    }
+
+    public func approveRemote(ip: String) async {}
+    public func denyRemote(ip: String) async {}
 }

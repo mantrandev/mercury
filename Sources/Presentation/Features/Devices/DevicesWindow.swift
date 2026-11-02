@@ -129,7 +129,7 @@ struct SimulatorRow: View {
 
     var body: some View {
         HStack(spacing: PWSpace.s3) {
-            Image(systemName: "iphone")
+            Image(systemName: simulator.name.localizedCaseInsensitiveContains("ipad") ? "ipad" : "iphone")
                 .font(.system(size: 18))
                 .foregroundStyle(PWColor.textSecondary)
             VStack(alignment: .leading, spacing: 2) {
@@ -180,7 +180,7 @@ struct PhysicalDevicePane: View {
             return [
                 "Nối iPhone và Mac vào cùng một mạng Wi-Fi.",
                 "Cài đặt → Wi-Fi → (i) cạnh mạng đang dùng → Định cấu hình proxy → Thủ công. Máy chủ và cổng: " + address + ".",
-                "Mở Safari, quét mã QR hoặc gõ đường dẫn bên cạnh để tải Root CA.",
+                "Mở Safari, quét mã QR hoặc gõ " + DevicesModel.certificateURL + " để tải Root CA. Trang này chỉ mở được khi đã đặt proxy.",
                 "Cài đặt → Cài đặt chung → VPN & Quản lý thiết bị → cài hồ sơ proxy_woman.",
                 "Cài đặt → Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận → bật proxy_woman Root CA.",
             ]
@@ -188,7 +188,7 @@ struct PhysicalDevicePane: View {
             return [
                 "Nối điện thoại và Mac vào cùng một mạng Wi-Fi.",
                 "Cài đặt → Wi-Fi → giữ tên mạng → Sửa → Tuỳ chọn nâng cao → Proxy: Thủ công. Tên máy chủ và cổng: " + address + ".",
-                "Mở Chrome, quét mã QR hoặc gõ đường dẫn bên cạnh để tải Root CA.",
+                "Mở Chrome, quét mã QR hoặc gõ " + DevicesModel.certificateURL + " để tải Root CA. Trang này chỉ mở được khi đã đặt proxy.",
                 "Cài đặt → Bảo mật → Mã hoá và thông tin xác thực → Cài chứng chỉ → Chứng chỉ CA.",
                 "Từ Android 7, app chỉ tin CA người dùng khi network_security_config cho phép. Bản debug của app bạn cần khai báo <certificates src=\"user\"/>.",
             ]
@@ -197,15 +197,9 @@ struct PhysicalDevicePane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PWSpace.s4) {
-            InlineBanner(
-                symbol: "exclamationmark.shield.fill",
-                text: Text("Cần bật cho phép thiết bị ngoài. Proxy hiện chỉ nghe 127.0.0.1, thiết bị khác chưa kết nối được. Phần này engine sẽ làm."),
-                foreground: PWColor.warning,
-                background: PWColor.warningTint
-            ) {
-                EmptyView()
+            if let remote = devices.remoteAccess {
+                RemoteAccessCard(remote: remote)
             }
-            .clipShape(RoundedRectangle(cornerRadius: PWRadius.control))
             HStack(alignment: .top, spacing: PWSpace.s6) {
                 VStack(alignment: .leading, spacing: PWSpace.s3) {
                     Grid(alignment: .leading, horizontalSpacing: PWSpace.s4, verticalSpacing: PWSpace.s2) {
@@ -220,14 +214,12 @@ struct PhysicalDevicePane: View {
                         GridRow {
                             Text("Tải CA").foregroundStyle(PWColor.textSecondary)
                             HStack {
-                                Text(verbatim: devices.certificateURL ?? "-").font(PWFont.capsuleAddress).textSelection(.enabled)
-                                if let url = devices.certificateURL {
-                                    Button("Copy") {
-                                        NSPasteboard.general.clearContents()
-                                        NSPasteboard.general.setString(url, forType: .string)
-                                    }
-                                    .controlSize(.small)
+                                Text(verbatim: devices.certificateURL).font(PWFont.capsuleAddress).textSelection(.enabled)
+                                Button("Copy") {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(devices.certificateURL, forType: .string)
                                 }
+                                .controlSize(.small)
                             }
                         }
                     }
@@ -240,20 +232,99 @@ struct PhysicalDevicePane: View {
                 }
                 Spacer(minLength: 0)
                 VStack(spacing: PWSpace.s2) {
-                    if let url = devices.certificateURL, let image = QRCode.image(for: url) {
+                    if let image = QRCode.image(for: devices.certificateURL) {
                         Image(nsImage: image)
                             .interpolation(.none)
                             .resizable()
                             .frame(width: 168, height: 168)
                             .padding(PWSpace.s2)
                             .background(RoundedRectangle(cornerRadius: PWRadius.card).fill(Color.white))
-                        Text("Quét để tải Root CA").font(.system(size: 11)).foregroundStyle(PWColor.textTertiary)
-                    } else {
-                        Text("Chưa có địa chỉ LAN").font(.system(size: 12)).foregroundStyle(PWColor.textTertiary)
-                            .frame(width: 184, height: 184)
+                        Text("Đặt proxy trước, rồi quét để tải Root CA").font(.system(size: 11)).foregroundStyle(PWColor.textTertiary)
                     }
                 }
             }
+        }
+    }
+}
+
+struct RemoteAccessCard: View {
+    let remote: RemoteAccessModel
+    @State private var newClient = ""
+    @State private var invalid = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PWSpace.s3) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Cho phép thiết bị ngoài").font(.system(size: 13, weight: .semibold))
+                    Text(remote.settings.isEnabled ? "Proxy nghe trên mạng LAN. Chỉ IP trong danh sách được dùng." : "Tắt. Proxy chỉ nhận kết nối từ máy này.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(PWColor.textSecondary)
+                }
+                Spacer()
+                Toggle("Cho phép thiết bị ngoài", isOn: Binding { remote.settings.isEnabled } set: { remote.setEnabled($0) })
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+            }
+            if remote.settings.isEnabled {
+                Toggle("Hỏi khi có thiết bị mới", isOn: Binding { remote.settings.requireApproval } set: { remote.setRequireApproval($0) })
+                    .toggleStyle(.checkbox)
+                VStack(alignment: .leading, spacing: PWSpace.s1) {
+                    SectionLabel(text: "IP hoặc CIDR được phép")
+                    ForEach(remote.settings.allowedClients, id: \.self) { entry in
+                        HStack {
+                            Image(systemName: "iphone").foregroundStyle(PWColor.textTertiary)
+                            Text(verbatim: entry).font(PWFont.capsuleAddress)
+                            Spacer()
+                            Button {
+                                remote.removeClient(entry)
+                            } label: {
+                                Image(systemName: "minus.circle")
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(PWColor.textTertiary)
+                            .help("Bỏ khỏi danh sách")
+                        }
+                    }
+                    HStack {
+                        TextField("192.168.1.0/24", text: $newClient)
+                            .textFieldStyle(.roundedBorder)
+                            .onSubmit(add)
+                        Button("Thêm", action: add)
+                            .disabled(newClient.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                    if invalid {
+                        Text("Nhập IPv4, IPv6 hoặc CIDR như 192.168.1.0/24").font(.system(size: 11)).foregroundStyle(PWColor.warning)
+                    }
+                }
+            }
+        }
+        .padding(PWSpace.s3)
+        .background(RoundedRectangle(cornerRadius: PWRadius.card).fill(remote.settings.isEnabled ? PWColor.bgSurfaceAlt : PWColor.warningTint))
+    }
+
+    private func add() {
+        invalid = !remote.addClient(newClient)
+        if !invalid { newClient = "" }
+    }
+}
+
+struct RemoteRequestBanner: View {
+    let remote: RemoteAccessModel
+
+    var body: some View {
+        if let request = remote.pending.first {
+            InlineBanner(
+                symbol: "iphone.radiowaves.left.and.right",
+                text: Text(verbatim: "Thiết bị " + request.ip + " muốn kết nối" + (remote.pending.count > 1 ? " · còn " + String(remote.pending.count - 1) + " thiết bị chờ" : "")),
+                foreground: PWColor.info,
+                background: PWColor.infoTint
+            ) {
+                Button("Từ chối") { Task { await remote.deny(request) } }
+                Button("Cho phép") { Task { await remote.approve(request) } }
+                    .buttonStyle(.borderedProminent)
+            }
+            Divider()
         }
     }
 }

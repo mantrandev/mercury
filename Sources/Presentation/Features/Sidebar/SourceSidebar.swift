@@ -143,7 +143,13 @@ struct SourceSidebar: View {
                             selected: model.filter.scope == .app(app.key),
                             disclosure: app.domains.isEmpty ? nil : open,
                             onDisclosure: { toggle(&expandedApps, app.key) },
-                            icon: { appIcon(app.iconPath) }
+                            icon: {
+                                if app.isRemoteDevice {
+                                    symbol("iphone")
+                                } else {
+                                    appIcon(app.iconPath)
+                                }
+                            }
                         ) { select(.app(app.key)) }
                         if open {
                             ForEach(app.domains) { domain in

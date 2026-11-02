@@ -28,6 +28,7 @@ actor FakeProxyServer: ProxyServer {
         (events, continuation) = AsyncStream.makeStream(of: FlowEvent.self)
         (hits, hitContinuation) = AsyncStream.makeStream(of: BreakpointHit.self)
         (webSocketStream, webSocketContinuation) = AsyncStream.makeStream(of: (flowID: UUID, message: WebSocketMessage).self)
+        (remoteStream, remoteContinuation) = AsyncStream.makeStream(of: RemoteAccessRequest.self)
     }
 
     func start(host: String, port: Int) async throws -> Int {
@@ -45,6 +46,24 @@ actor FakeProxyServer: ProxyServer {
     }
 
     private(set) var networkUpdates: [NetworkSettings] = []
+    private(set) var remoteUpdates: [RemoteAccessSettings] = []
+    private(set) var approvedIPs: [String] = []
+    private(set) var deniedIPs: [String] = []
+    nonisolated let remoteStream: AsyncStream<RemoteAccessRequest>
+    nonisolated let remoteContinuation: AsyncStream<RemoteAccessRequest>.Continuation
+    nonisolated var remoteAccessRequests: AsyncStream<RemoteAccessRequest> { remoteStream }
+
+    func updateRemoteAccess(_ settings: RemoteAccessSettings) async {
+        remoteUpdates.append(settings)
+    }
+
+    func approveRemote(ip: String) async {
+        approvedIPs.append(ip)
+    }
+
+    func denyRemote(ip: String) async {
+        deniedIPs.append(ip)
+    }
 
     func updateNetworkSettings(_ settings: NetworkSettings) async {
         networkUpdates.append(settings)

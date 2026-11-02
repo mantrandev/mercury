@@ -179,6 +179,25 @@ struct HTTP2Tests {
         try await setup.shutdown()
     }
 
+    @Test func clientAndUpstreamSocketsAreClosedAfterTenHTTP2Requests() async throws {
+        let setup = try await setUp(h2Upstream: true)
+        let ports = [setup.proxyPort, setup.upstreamPort]
+        #expect(try await liveTCPSockets(onPorts: ports).isEmpty)
+        for index in 1...10 {
+            let result = try await setup.curl(["/leak\(index)"])
+            #expect(result.lines == ["2 200 https://localhost:\(setup.upstreamPort)/leak\(index)"])
+        }
+        _ = try await flows(10, from: setup.proxy)
+        var remaining = try await liveTCPSockets(onPorts: ports)
+        for _ in 0..<30 where !remaining.isEmpty {
+            try await Task.sleep(for: .milliseconds(100))
+            remaining = try await liveTCPSockets(onPorts: ports)
+        }
+        #expect(remaining.isEmpty, "\(remaining.joined(separator: "\n"))")
+        #expect(setup.accepted.value == 10)
+        try await setup.shutdown()
+    }
+
     @Test func parallelStreamsShareOneConnectionEachWay() async throws {
         let setup = try await setUp(h2Upstream: true)
         let paths = (1...5).map { "/p\($0)" }

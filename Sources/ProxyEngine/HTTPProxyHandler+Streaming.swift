@@ -45,7 +45,8 @@ extension HTTPProxyHandler {
             detail: relay.target.authority + retryNote + exchange.networkNote,
             duration: ContinuousClock.now - relay.started
         ))
-        if rules.snapshot.firstBreakpoint(url: exchange.rawURL, method: exchange.request.head.method.rawValue, phase: .response) != nil {
+        if exchange.script != nil
+            || rules.snapshot.firstBreakpoint(url: exchange.rawURL, method: exchange.request.head.method.rawValue, phase: .response) != nil {
             relay.state = .buffering(head: response, body: ByteBuffer())
             return
         }

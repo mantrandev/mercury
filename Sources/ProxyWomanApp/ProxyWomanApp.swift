@@ -74,6 +74,7 @@ struct ProxyWomanApp: App {
             apply: { [weak model] ruleSet in await model?.updateRules(ruleSet) }
         )
         model.rulesModel = rules
+        rules.selectedURL = { [weak model] in model?.selectedTestURL }
         Task { await model.updateRules(initialRules) }
         let networkStore = NetworkSettingsStore(url: NetworkSettingsStore.defaultURL)
         let keychain = KeychainPasswordStore.externalProxy
@@ -94,6 +95,19 @@ struct ProxyWomanApp: App {
             lanAddress: { LANAddress.primary() }
         ))
         model.attach(devices)
+        let remoteStore = RemoteAccessStore(url: RemoteAccessStore.defaultURL)
+        let remoteAccess = RemoteAccessModel(
+            settings: (try? remoteStore.load()) ?? RemoteAccessSettings(),
+            actions: RemoteAccessActions(
+                persist: { try remoteStore.save($0) },
+                apply: { [weak model] settings in await model?.updateRemoteAccess(settings) },
+                approve: { [weak model] ip in await model?.approveRemote(ip: ip) },
+                deny: { [weak model] ip in await model?.denyRemote(ip: ip) }
+            )
+        )
+        model.remoteAccess = remoteAccess
+        devices.remoteAccess = remoteAccess
+        Task { await remoteAccess.applyCurrent() }
         _devices = State(initialValue: devices)
         _rules = State(initialValue: rules)
         QuitHandler.shared.action = { await systemProxy.prepareForQuit() }

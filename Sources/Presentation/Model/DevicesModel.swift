@@ -36,26 +36,52 @@ public enum DeviceTab: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+public struct AndroidDeviceInfo: Identifiable, Equatable, Sendable {
+    public var id: String { serial }
+    public var serial: String
+    public var state: String
+    public var isEmulator: Bool
+
+    public init(serial: String, state: String, isEmulator: Bool) {
+        self.serial = serial
+        self.state = state
+        self.isEmulator = isEmulator
+    }
+}
+
+public enum AndroidProxyState: Equatable, Sendable {
+    case applying
+    case set(Int)
+    case cleared
+    case failed(String)
+}
+
 public struct DeviceActions: Sendable {
     public var listSimulators: @Sendable () async throws -> [SimulatorInfo]
     public var installCertificate: @Sendable (_ udid: String, _ caFile: URL) async throws -> Void
     public var lanAddress: @Sendable () -> String?
+    public var listAndroid: (@Sendable () async throws -> [AndroidDeviceInfo])?
+    public var setAndroidProxy: (@Sendable (_ serial: String, _ port: Int?) async throws -> Void)?
 
     public init(
         listSimulators: @escaping @Sendable () async throws -> [SimulatorInfo],
         installCertificate: @escaping @Sendable (String, URL) async throws -> Void,
-        lanAddress: @escaping @Sendable () -> String?
+        lanAddress: @escaping @Sendable () -> String?,
+        listAndroid: (@Sendable () async throws -> [AndroidDeviceInfo])? = nil,
+        setAndroidProxy: (@Sendable (String, Int?) async throws -> Void)? = nil
     ) {
         self.listSimulators = listSimulators
         self.installCertificate = installCertificate
         self.lanAddress = lanAddress
+        self.listAndroid = listAndroid
+        self.setAndroidProxy = setAndroidProxy
     }
 }
 
 @Observable
 @MainActor
 public final class DevicesModel {
-    public static let certificatePath = "/pw-cert"
+    public static let certificateURL = "http://pw.cert/"
 
     public var tab = DeviceTab.simulator
     public private(set) var simulators: [SimulatorInfo] = []
@@ -63,8 +89,12 @@ public final class DevicesModel {
     public private(set) var listError: String?
     public private(set) var installs: [String: CertInstallState] = [:]
     public private(set) var lanAddress: String?
+    public private(set) var androidDevices: [AndroidDeviceInfo] = []
+    public private(set) var androidError: String?
+    public private(set) var androidProxy: [String: AndroidProxyState] = [:]
     @ObservationIgnored public var caFile: () -> URL? = { nil }
     @ObservationIgnored public var proxyPort: () -> Int? = { nil }
+    public var remoteAccess: RemoteAccessModel?
     @ObservationIgnored public var openWindow: (() -> Void)?
     @ObservationIgnored private let actions: DeviceActions
 
@@ -87,7 +117,41 @@ public final class DevicesModel {
             simulators = []
             listError = "Không đọc được danh sách simulator: " + error.localizedDescription
         }
+        await refreshAndroid()
         isLoading = false
+    }
+
+    public var adbAvailable: Bool { actions.listAndroid != nil }
+
+    public func refreshAndroid() async {
+        guard let listAndroid = actions.listAndroid else { return }
+        do {
+            androidDevices = try await listAndroid()
+            androidError = nil
+        } catch {
+            androidDevices = []
+            androidError = "Không chạy được adb devices: " + error.localizedDescription
+        }
+    }
+
+    public func setAndroidProxy(_ serial: String, enabled: Bool) async {
+        guard let setAndroidProxy = actions.setAndroidProxy else { return }
+        let port = enabled ? proxyPort() : nil
+        if enabled && port == nil {
+            androidProxy[serial] = .failed("Proxy chưa chạy")
+            return
+        }
+        androidProxy[serial] = .applying
+        do {
+            try await setAndroidProxy(serial, port)
+            androidProxy[serial] = port.map(AndroidProxyState.set) ?? .cleared
+        } catch {
+            androidProxy[serial] = .failed(error.localizedDescription)
+        }
+    }
+
+    public var androidPushCommand: String {
+        "adb push " + (caFile()?.path ?? "ca.pem") + " /sdcard/Download/proxy_woman-ca.pem"
     }
 
     public func installCertificate(on udid: String) async {
@@ -104,10 +168,7 @@ public final class DevicesModel {
         }
     }
 
-    public var certificateURL: String? {
-        guard let lanAddress, let port = proxyPort() else { return nil }
-        return "http://" + lanAddress + ":" + String(port) + Self.certificatePath
-    }
+    public var certificateURL: String { Self.certificateURL }
 
     public var proxyAddress: String? {
         guard let lanAddress, let port = proxyPort() else { return nil }

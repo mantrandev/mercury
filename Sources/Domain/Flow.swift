@@ -21,6 +21,7 @@ public struct Flow: Sendable, Identifiable, Equatable {
     public var client: ClientApp?
     public var appliedRules: [AppliedRule]
     public var webSocketMessages: [WebSocketMessage]
+    public var scriptLogs: [String]
 
     public init(
         id: UUID = UUID(),
@@ -40,7 +41,8 @@ public struct Flow: Sendable, Identifiable, Equatable {
         failureCode: String? = nil,
         client: ClientApp? = nil,
         appliedRules: [AppliedRule] = [],
-        webSocketMessages: [WebSocketMessage] = []
+        webSocketMessages: [WebSocketMessage] = [],
+        scriptLogs: [String] = []
     ) {
         let limit = Self.maxStoredBodyBytes
         self.id = id
@@ -61,6 +63,7 @@ public struct Flow: Sendable, Identifiable, Equatable {
         self.client = client
         self.appliedRules = appliedRules
         self.webSocketMessages = webSocketMessages
+        self.scriptLogs = scriptLogs
     }
 
     public var durationMilliseconds: Int {

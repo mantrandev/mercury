@@ -16,7 +16,7 @@ struct FlowDetailArea: View {
     var readOnly = false
     var webSocketMessages: [WebSocketMessage] = []
     @State private var singleSide: MessageSide = .response
-    @AppStorage("pw.detail.paneFraction") private var paneFraction = 0.5
+    @AppStorage("mroxy.detail.paneFraction") private var paneFraction = 0.5
 
     var body: some View {
         if let record {

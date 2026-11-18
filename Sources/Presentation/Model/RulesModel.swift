@@ -35,7 +35,7 @@ public enum RuleTester {
 @MainActor
 public final class RulesModel {
     public static let editableKinds: [RuleKind] = [.mapLocal, .mapRemote, .block]
-    private static let logger = Logger(subsystem: "proxy_woman", category: "Rules")
+    private static let logger = Logger(subsystem: "mroxy", category: "Rules")
 
     public private(set) var ruleSet: RuleSet
     public private(set) var lastError: String?

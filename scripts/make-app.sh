@@ -2,21 +2,21 @@
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SCRATCH="${PW_SCRATCH:-/tmp/pw-ui-build}"
-APP="${PW_APP_DIR:-$ROOT/build}/ProxyWoman.app"
-EXECUTABLE="ProxyWoman"
+SCRATCH="${MROXY_SCRATCH:-/tmp/mroxy-ui-build}"
+APP="${MROXY_APP_DIR:-$ROOT/build}/Mroxy.app"
+EXECUTABLE="Mroxy"
 
 cd "$ROOT"
-swift build -c release --scratch-path "$SCRATCH" --product ProxyWomanApp
+swift build -c release --scratch-path "$SCRATCH" --product MroxyApp
 BIN_DIR="$(swift build -c release --scratch-path "$SCRATCH" --show-bin-path)"
 
 if pgrep -f "$APP/Contents/MacOS/" >/dev/null 2>&1; then
-    echo "$APP is running. Quit it or set PW_APP_DIR to another folder." >&2
+    echo "$APP is running. Quit it or set MROXY_APP_DIR to another folder." >&2
     exit 1
 fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/ProxyWomanApp" "$APP/Contents/MacOS/$EXECUTABLE"
+cp "$BIN_DIR/MroxyApp" "$APP/Contents/MacOS/$EXECUTABLE"
 for bundle in "$BIN_DIR"/*.bundle; do
     [ -e "$bundle" ] && cp -R "$bundle" "$APP/Contents/Resources/"
 done
@@ -36,17 +36,17 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleDevelopmentRegion</key>
     <string>vi</string>
     <key>CFBundleDisplayName</key>
-    <string>proxy_woman</string>
+    <string>Mroxy</string>
     <key>CFBundleExecutable</key>
     <string>$EXECUTABLE</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
-    <string>dev.proxywoman.app</string>
+    <string>dev.mroxy.app</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>ProxyWoman</string>
+    <string>Mroxy</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

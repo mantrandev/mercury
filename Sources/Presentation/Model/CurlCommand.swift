@@ -31,7 +31,7 @@ public enum CurlBuilder {
             if let text = String(data: body, encoding: .utf8), !body.contains(0) {
                 parts.append("--data-binary " + quote(text))
             } else if let bodyDirectory {
-                let file = bodyDirectory.appending(path: "proxy_woman-body-" + flow.id.uuidString.prefix(8).lowercased() + ".bin")
+                let file = bodyDirectory.appending(path: "mroxy-body-" + flow.id.uuidString.prefix(8).lowercased() + ".bin")
                 do {
                     try FileManager.default.createDirectory(at: bodyDirectory, withIntermediateDirectories: true)
                     try body.write(to: file, options: .atomic)

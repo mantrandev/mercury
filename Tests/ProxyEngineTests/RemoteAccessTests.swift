@@ -144,7 +144,7 @@ struct CertificatePageTests {
         let proxy = NIOProxyServer(sslProxying: SSLProxyingConfiguration(hostPatterns: [], certificates: authority))
         let proxyPort = try await proxy.start(host: "127.0.0.1", port: 0)
 
-        let page = try await sendRaw("GET http://pw.cert/ HTTP/1.1\r\nHost: pw.cert\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
+        let page = try await sendRaw("GET http://mroxy.cert/ HTTP/1.1\r\nHost: mroxy.cert\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
         #expect(page.hasPrefix("HTTP/1.1 200 OK\r\n"))
         #expect(page.contains("text/html; charset=utf-8"))
         #expect(page.contains("href=\"/ca.crt\"") && page.contains("href=\"/ca.pem\"") && page.contains("href=\"/ca.mobileconfig\""))
@@ -153,19 +153,19 @@ struct CertificatePageTests {
         #expect(flow.appliedRules.map(\.ruleName) == ["Trang cert nội bộ"])
         #expect(flow.failure == nil)
 
-        let crt = try await sendRaw("GET http://pw.cert/ca.crt HTTP/1.1\r\nHost: pw.cert\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
+        let crt = try await sendRaw("GET http://mroxy.cert/ca.crt HTTP/1.1\r\nHost: mroxy.cert\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
         #expect(crt.lowercased().contains("content-type: application/x-x509-ca-cert"))
         let der = try authority.certificateDER
         #expect(crt.utf8.count > der.count)
 
-        let pem = try await sendRaw("GET http://127.0.0.1:\(proxyPort)/pw-cert/ca.pem HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
+        let pem = try await sendRaw("GET http://127.0.0.1:\(proxyPort)/mroxy-cert/ca.pem HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
         #expect(pem.filter { !$0.isWhitespace }.hasSuffix(try authority.certificatePEM.filter { !$0.isWhitespace }))
 
-        let direct = try await sendRaw("GET /pw-cert HTTP/1.1\r\nHost: 192.168.1.5:\(proxyPort)\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
+        let direct = try await sendRaw("GET /mroxy-cert HTTP/1.1\r\nHost: 192.168.1.5:\(proxyPort)\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
         #expect(direct.hasPrefix("HTTP/1.1 200 OK\r\n"))
-        #expect(direct.contains("href=\"/pw-cert/ca.crt\""))
+        #expect(direct.contains("href=\"/mroxy-cert/ca.crt\""))
 
-        let profile = try await sendRaw("GET /pw-cert/ca.mobileconfig HTTP/1.1\r\nHost: 192.168.1.5\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
+        let profile = try await sendRaw("GET /mroxy-cert/ca.mobileconfig HTTP/1.1\r\nHost: 192.168.1.5\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
         let plistStart = try #require(profile.range(of: "<?xml"))
         let plist = try PropertyListSerialization.propertyList(from: Data(profile[plistStart.lowerBound...].utf8), format: nil) as? [String: Any]
         let content = try #require((plist?["PayloadContent"] as? [[String: Any]])?.first)
@@ -180,9 +180,9 @@ struct CertificatePageTests {
         let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
         let proxy = NIOProxyServer()
         let proxyPort = try await proxy.start(host: "127.0.0.1", port: 0)
-        let page = try await sendRaw("GET http://pw.cert/ HTTP/1.1\r\nHost: pw.cert\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
+        let page = try await sendRaw("GET http://mroxy.cert/ HTTP/1.1\r\nHost: mroxy.cert\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
         #expect(page.contains("Proxy chưa có CA"))
-        let crt = try await sendRaw("GET http://pw.cert/ca.crt HTTP/1.1\r\nHost: pw.cert\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
+        let crt = try await sendRaw("GET http://mroxy.cert/ca.crt HTTP/1.1\r\nHost: mroxy.cert\r\nConnection: close\r\n\r\n", toPort: proxyPort, group: group)
         #expect(crt.hasPrefix("HTTP/1.1 404 Not Found\r\n"))
         try await proxy.stop()
         try await group.shutdownGracefully()

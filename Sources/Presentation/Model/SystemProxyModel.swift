@@ -12,7 +12,7 @@ public struct PreviousProxyStore: Sendable {
 
     public static var defaultURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appending(path: "Library/Application Support/proxy_woman/previous-proxy.json")
+            .appending(path: "Library/Application Support/Mroxy/previous-proxy.json")
     }
 
     public func load() -> SystemProxyState? {
@@ -62,8 +62,8 @@ public enum CATrustStatus: Equatable, Sendable {
 @Observable
 @MainActor
 public final class SystemProxyModel {
-    private static let logger = Logger(subsystem: "proxy_woman", category: "SystemProxy")
-    public static let bypassDefaultsKey = "pw.bypassDomains"
+    private static let logger = Logger(subsystem: "mroxy", category: "SystemProxy")
+    public static let bypassDefaultsKey = "mroxy.bypassDomains"
     public static let defaultBypass = ["*.local", "169.254/16", "localhost", "127.0.0.1"]
 
     public private(set) var status: SystemProxyStatus = .unknown

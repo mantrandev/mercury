@@ -196,7 +196,7 @@ extension HTTPProxyHandler {
 
     private func respondAborted(_ exchange: Exchange, context: ChannelHandlerContext) {
         let message = FailureMessage.abortedByBreakpoint
-        let body = ByteBuffer(string: "proxy_woman: \(message)\n")
+        let body = ByteBuffer(string: "Mroxy: \(message)\n")
         let head = NIOHTTP1.HTTPResponseHead(
             version: .http1_1,
             status: .badGateway,

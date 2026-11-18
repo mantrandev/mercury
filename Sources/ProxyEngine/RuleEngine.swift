@@ -64,7 +64,7 @@ final class RuleEngine: Sendable {
         }
     }
 
-    private static let logger = Logger(subsystem: "proxy_woman", category: "RuleEngine")
+    private static let logger = Logger(subsystem: "mroxy", category: "RuleEngine")
     private let current: OSAllocatedUnfairLock<Snapshot>
 
     init(_ ruleSet: RuleSet = RuleSet()) {

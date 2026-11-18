@@ -11,7 +11,7 @@ final class ThrottleHandler: ChannelDuplexHandler, RemovableChannelHandler {
     static let sliceBytes = 4096
     static let maxQueuedBytes = 256 * 1024
 
-    private static let logger = Logger(subsystem: "proxy_woman", category: "ThrottleHandler")
+    private static let logger = Logger(subsystem: "mroxy", category: "ThrottleHandler")
 
     let profileName: String
     private let bucket: BandwidthBucket?

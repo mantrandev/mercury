@@ -123,7 +123,7 @@ struct RulesTests {
 
         let blocked = try await plain.send("POST", "\(base)/users/5", body: "x")
         #expect(blocked.hasPrefix("HTTP/1.1 451 "))
-        #expect(blocked.contains("proxy_woman: bị chặn bởi rule no-post (blocked_by_rule)"))
+        #expect(blocked.contains("Mroxy: bị chặn bởi rule no-post (blocked_by_rule)"))
         let blockedFlow = try #require(await nextFlow(of: plain.proxy.events).completed)
         #expect(blockedFlow.failureCode == "blocked_by_rule")
         #expect(blockedFlow.reason == .badRequest)

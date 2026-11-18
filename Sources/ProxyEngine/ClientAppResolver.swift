@@ -32,7 +32,7 @@ final class ClientAppResolver: Sendable {
         state.withLock { ($0.fullScans, $0.processInspections) }
     }
 
-    private static let logger = Logger(subsystem: "proxy_woman", category: "ClientAppResolver")
+    private static let logger = Logger(subsystem: "mroxy", category: "ClientAppResolver")
     private let state = OSAllocatedUnfairLock(initialState: State())
 
     func resolve(clientPort: Int, proxyPort: Int, on eventLoop: EventLoop) -> EventLoopFuture<ClientApp?> {

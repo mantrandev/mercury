@@ -188,7 +188,7 @@ enum PWSemantic {
         case .plainHTTP: "HTTP thường, không mã hoá."
         case .decrypted: "Đã giải mã HTTPS bằng leaf giả."
         case .tunneledNotInSSLList: "Chưa giải mã vì domain ngoài SSL list. Dữ liệu đi qua tunnel thô, proxy không thấy nội dung."
-        case .clientRejectedCertificate: "Client từ chối chứng chỉ do proxy_woman ký. Thường do chưa tin Root CA hoặc app pin chứng chỉ."
+        case .clientRejectedCertificate: "Client từ chối chứng chỉ do Mroxy ký. Thường do chưa tin Root CA hoặc app pin chứng chỉ."
         case .upstreamTLSFailed: "Bắt tay TLS với server thật thất bại."
         case .upstreamUnreachable: "Không kết nối được tới server."
         case .upstreamTimeout: "Server không trả lời trong thời gian chờ."

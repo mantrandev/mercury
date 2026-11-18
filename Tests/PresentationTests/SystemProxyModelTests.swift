@@ -66,7 +66,7 @@ struct SystemProxyModelTests {
         #expect(store.load() == nil)
     }
 
-    @Test func previousStatePointingToProxyWomanIsTurnedOff() async {
+    @Test func previousStatePointingToMroxyIsTurnedOff() async {
         let pointing = SystemProxyState(services: [
             ServiceProxyState(service: "Wi-Fi", http: ProxyEndpoint(enabled: true, host: "localhost", port: 9091), https: ProxyEndpoint(enabled: true, host: "127.0.0.1", port: 9091), bypass: []),
         ])

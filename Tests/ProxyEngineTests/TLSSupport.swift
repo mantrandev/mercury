@@ -12,7 +12,7 @@ struct TestPKI {
     let caCertificate: Certificate
     let caKey: P256.Signing.PrivateKey
 
-    init(name commonName: String = "proxy_woman test upstream CA") throws {
+    init(name commonName: String = "Mroxy test upstream CA") throws {
         let key = P256.Signing.PrivateKey()
         let certificateKey = Certificate.PrivateKey(key)
         let name = try DistinguishedName { CommonName(commonName) }

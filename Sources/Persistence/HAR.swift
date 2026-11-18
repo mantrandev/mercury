@@ -25,7 +25,7 @@ public enum HARCodec {
     public static func encode(_ items: [HARItem], creatorVersion: String = "0.5") throws -> Data {
         let log = HARFile(log: HARLog(
             version: "1.2",
-            creator: HARCreator(name: "proxy_woman", version: creatorVersion),
+            creator: HARCreator(name: "Mroxy", version: creatorVersion),
             entries: items.map(entry)
         ))
         let encoder = JSONEncoder()

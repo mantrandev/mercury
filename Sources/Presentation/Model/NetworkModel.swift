@@ -51,7 +51,7 @@ public struct NetworkBadge: Identifiable, Equatable, Sendable {
 @Observable
 @MainActor
 public final class NetworkModel {
-    private static let logger = Logger(subsystem: "proxy_woman", category: "Network")
+    private static let logger = Logger(subsystem: "mroxy", category: "Network")
 
     public private(set) var settings: NetworkSettings
     public var tab = NetworkTab.conditions

@@ -1,4 +1,4 @@
-# proxy_woman: thiết kế UI/UX
+# Mroxy: thiết kế UI/UX
 
 Bản sắc Iris + Rail: mỗi dòng flow tự trả lời "vì sao", Pipeline Inspector kể lại đường đi. Nền tảng macOS 14+, SwiftUI. Bản gốc: `~/.agent/artifacts/proxy-woman-ui-design.html`. Các mục từ "Premium pass" trở xuống thay cho chỗ tương ứng ở trên.
 
@@ -13,7 +13,7 @@ Bản sắc Iris + Rail: mỗi dòng flow tự trả lời "vì sao", Pipeline I
 
 ## Nguyên tắc thiết kế
 
-- **Hệ thống lo khung, proxy_woman lo dữ liệu.** Dùng toolbar, sidebar, inspector, menu chuẩn của macOS. Bản sắc chỉ nằm ở màu accent, badge, rail và cách kể pipeline.
+- **Hệ thống lo khung, Mroxy lo dữ liệu.** Dùng toolbar, sidebar, inspector, menu chuẩn của macOS. Bản sắc chỉ nằm ở màu accent, badge, rail và cách kể pipeline.
 - **"Cái gì" ở bảng, "vì sao" ở inspector, "chứa gì" ở pane dưới.** Ba vùng, ba câu hỏi.
 - **Nghĩa đi kèm hình và chữ.** Màu chỉ tăng tốc độ quét.
 - **Đứng yên khi traffic lớn.** Không tự nhảy dòng, không tự cuộn nếu người dùng chưa bật. Flow mới chỉ báo bằng một pill.
@@ -258,7 +258,7 @@ Tỉ lệ: 1 ký tự ngang ≈ 12pt, 1 dòng ≈ 20pt. Ký hiệu cột "ĐI" (
 **Sidebar**, 4 section:
 
 - `PHIÊN`: Tất cả, Đã ghim (F24), Đã lưu (F67).
-- `CẦN CHÚ Ý`: Lỗi, Tunnel (chưa giải mã), Bị rule sửa, Đang dừng (chỉ hiện khi > 0). Section này là của riêng proxy_woman. Nó đưa các flow "cần hỏi vì sao" lên đầu.
+- `CẦN CHÚ Ý`: Lỗi, Tunnel (chưa giải mã), Bị rule sửa, Đang dừng (chỉ hiện khi > 0). Section này là của riêng Mroxy. Nó đưa các flow "cần hỏi vì sao" lên đầu.
 - `ỨNG DỤNG` (F10, F66): icon app, tên, số đếm.
 - `DOMAIN` (F19): nhóm theo domain gốc, mở ra thấy host con.
 
@@ -602,7 +602,7 @@ Phần **Kết nối** thuộc về kết nối TCP. Nhiều flow dùng chung m�
 - Vùng bảng: thẻ hướng dẫn rộng 520pt, căn giữa, bo 10pt, có rail nối 3 bước (motif của app):
 
 ```
-  Bắt đầu với proxy_woman
+  Bắt đầu với Mroxy
 
   (v)  1. Proxy đang nghe 127.0.0.1:9090                     [Đổi cổng]
    |
@@ -641,7 +641,7 @@ Dùng `ContentUnavailableView`. Pane dưới và inspector hiện placeholder "C
 - Dòng: `[CONNECT]` `[bolt.slash TLS]`, icon TLS `lock.trianglebadge.exclamationmark`. Cột Path: "client từ chối CA".
 - Pane dưới, ngay dưới URL bar: banner `error.tint`:
 
-> **Bắt tay TLS với client thất bại.** Client gửi alert `unknown_ca` (48). Nó không tin chứng chỉ do proxy_woman ký. > [Hướng dẫn tin CA] [Tắt giải mã pay.bank.com] [Xem đường đi]
+> **Bắt tay TLS với client thất bại.** Client gửi alert `unknown_ca` (48). Nó không tin chứng chỉ do Mroxy ký. > [Hướng dẫn tin CA] [Tắt giải mã pay.bank.com] [Xem đường đi]
 
 - Request pane: thông tin ClientHello (SNI, ALPN, phiên bản TLS). Response pane: "Không có response".
 - Inspector tự mở bước lỗi, đánh dấu `error`. Các bước sau ghi "Không chạy".
@@ -967,8 +967,8 @@ Nguyên tắc: màu chỉ dành cho trạng thái bất thường và hành đ�
   - Map Remote: scheme, host, port, path, query (trống là giữ nguyên), giữ Host.
   - Chặn: trả status hoặc ngắt kết nối.
 - **Allow list:** toggle "Chỉ ghi các URL khớp. Phần còn lại vẫn đi qua proxy nhưng không được ghi." và danh sách pattern.
-- **Từ flow:** "Map Local từ flow này" (lưu body đã giải nén vào `~/Library/Application Support/proxy_woman/map-local/`), "Map Remote…", "Breakpoint cho URL này", "Chặn <host>", "Chỉ ghi <host>".
-- Lưu ở `~/Library/Application Support/proxy_woman/rules.json`. Mỗi lần đổi gọi `updateRules`.
+- **Từ flow:** "Map Local từ flow này" (lưu body đã giải nén vào `~/Library/Application Support/Mroxy/map-local/`), "Map Remote…", "Breakpoint cho URL này", "Chặn <host>", "Chỉ ghi <host>".
+- Lưu ở `~/Library/Application Support/Mroxy/rules.json`. Mỗi lần đổi gọi `updateRules`.
 - Chip lọc "Đã sửa" trong nhóm Pipeline. Inspector: bước Chuỗi interceptor có chip "Đã sửa" hoặc "Chặn" màu `warning`.
 
 ## Breakpoint (F30)
@@ -1028,11 +1028,11 @@ Nguyên tắc: màu chỉ dành cho trạng thái bất thường và hành đ�
 - Một cửa sổ "Mạng" có 4 tab. Menu Công cụ mở đúng tab.
 - **Network Conditions:** danh sách rule (toggle, tên, phạm vi, tóm tắt tốc độ, badge preset). Sheet: tên, preset (3G, Edge, LTE, 100% Loss hoặc Tuỳ chỉnh), download, upload (0 là không giới hạn), độ trễ, mất gói, áp dụng cho mọi request hoặc URL khớp pattern.
 - **DNS Spoofing:** bảng host → IP, có toggle từng dòng.
-- **External Proxy:** bật/tắt, HTTP hoặc SOCKS5, host, cổng, tài khoản, mật khẩu, danh sách bỏ qua. Mật khẩu lưu Keychain (generic password, service `proxy_woman.external-proxy`), không ghi vào JSON.
+- **External Proxy:** bật/tắt, HTTP hoặc SOCKS5, host, cổng, tài khoản, mật khẩu, danh sách bỏ qua. Mật khẩu lưu Keychain (generic password, service `dev.mroxy.app.external-proxy`), không ghi vào JSON.
 - **Reverse Proxy:** bảng cổng nghe → URL đích, tuỳ chọn giữ Host.
 - SOCKS5: toggle trong popover của capsule, hiện địa chỉ nghe. Không đặt cổng thì engine nghe ở cổng proxy + 1.
 - Badge cạnh capsule (`warning`): tên preset đang throttle ("3G", "3G +1"), "Qua proxy". Bấm badge mở đúng tab.
-- Lưu ở `~/Library/Application Support/proxy_woman/network.json`. Mỗi lần đổi gọi `updateNetworkSettings`. Nạp lại và áp khi khởi động.
+- Lưu ở `~/Library/Application Support/Mroxy/network.json`. Mỗi lần đổi gọi `updateNetworkSettings`. Nạp lại và áp khi khởi động.
 
 ## Body viewer (F26)
 
@@ -1047,9 +1047,9 @@ Nguyên tắc: màu chỉ dành cho trạng thái bất thường và hành đ�
 - Tab **iOS Simulator**: "Simulator dùng proxy của Mac, nên chỉ cần bật system proxy." Có thẻ trạng thái system proxy và nút bật. Danh sách simulator đang chạy lấy từ `xcrun simctl list devices booted -j`. Mỗi dòng có nút "Cài CA vào Simulator", chạy `xcrun simctl keychain <udid> add-root-cert <ca.pem>`, rồi hiện "Đã cài CA" hoặc "Lỗi".
 - Tab **iPhone / iPad** và **Android**:
   - Thẻ "Cho phép thiết bị ngoài": toggle, "Hỏi khi có thiết bị mới", danh sách IP/CIDR được phép.
-  - IP LAN của Mac, cổng, mã QR tới `http://pw.cert/`.
+  - IP LAN của Mac, cổng, mã QR tới `http://mroxy.cert/`.
   - Các bước đặt proxy rồi cài CA. Android ghi thêm phần `network_security_config`.
-- Thiết bị mới xin kết nối: banner `info` trên bảng "Thiết bị <ip> muốn kết nối" với nút Từ chối / Cho phép. Cho phép thì thêm IP vào danh sách. Lưu ở `~/Library/Application Support/proxy_woman/remote-access.json`.
+- Thiết bị mới xin kết nối: banner `info` trên bảng "Thiết bị <ip> muốn kết nối" với nút Từ chối / Cho phép. Cho phép thì thêm IP vào danh sách. Lưu ở `~/Library/Application Support/Mroxy/remote-access.json`.
 - Flow từ thiết bị ngoài: cột Client "Thiết bị <ip>" kèm icon `iphone`. Sidebar Ứng dụng gom theo IP. `remote_not_allowed` hiện badge `warning` "Chưa cho phép", không tính là lỗi.
 
 ## Script (F37)
@@ -1078,16 +1078,16 @@ Nguyên tắc: màu chỉ dành cho trạng thái bất thường và hành đ�
 
 ## Nạp lại cấu hình từ file
 
-- App theo dõi `rules.json` và `network.json` (DispatchSource trên thư mục và file, gộp sự kiện 150 ms). File đổi từ bên ngoài (ví dụ `pw-cli`) thì nạp lại, gọi `updateRules` / `updateNetworkSettings`, và báo "Đã nạp lại rules từ file" hoặc "Đã nạp lại cấu hình mạng từ file".
+- App theo dõi `rules.json` và `network.json` (DispatchSource trên thư mục và file, gộp sự kiện 150 ms). File đổi từ bên ngoài (ví dụ `mroxy`) thì nạp lại, gọi `updateRules` / `updateNetworkSettings`, và báo "Đã nạp lại rules từ file" hoặc "Đã nạp lại cấu hình mạng từ file".
 - Chống vòng lặp: chỉ nạp khi nội dung khác trạng thái đang có. File do chính app ghi luôn trùng trạng thái nên bị bỏ qua. Mật khẩu proxy ngoài giữ nguyên từ Keychain.
 - File hỏng thì báo "rules.json đổi nhưng không đọc được: …", giữ cấu hình cũ.
 
 ## Hướng dẫn lần đầu (thay cho 4.1)
 
-- Khi chưa có flow nào và chưa xong 3 bước, vùng bảng hiện thẻ "Bắt đầu với proxy_woman" có rail 3 bước và bộ đếm "n/3":
+- Khi chưa có flow nào và chưa xong 3 bước, vùng bảng hiện thẻ "Bắt đầu với Mroxy" có rail 3 bước và bộ đếm "n/3":
   1. Tạo và tin Root CA, nút "Tin Root CA…".
   2. Bật system proxy, nút "Bật system proxy" (bị ghi đè thì "Lấy lại").
-  3. Gửi request đầu tiên: nút "Mở http://pw.cert/" và lệnh curl có Copy.
+  3. Gửi request đầu tiên: nút "Mở http://mroxy.cert/" và lệnh curl có Copy.
 - Biểu tượng mỗi bước: xong là `checkmark.circle.fill` `success` + "Xong"; bước đang làm là `circle.circle` `accent`; chưa tới là `circle`; bị chặn là `exclamationmark.circle.fill` `warning`, kèm lý do.
 - Checkbox "Không hiện lại". Menu Help → "Hướng dẫn bắt đầu" mở lại thẻ dạng sheet.
 
@@ -1134,7 +1134,7 @@ Không có phím trùng. Test `menuShortcutsAreUnique` kiểm tra lại mỗi l�
 - p95 mỗi khung: lô 100 flow mới + bảng 8,4 ms; đổi chip lọc 13,6 ms; áp điều kiện tìm 10–15,8 ms; áp bộ lọc đã lưu 10,5 ms; chọn dòng mở chi tiết 6,7 ms; mở tab Body với JSON 1 MB 18 ms (parse 6 ms, cây JSON tạo con khi mở).
 - Bảng luôn được giữ lại khi không dòng nào khớp; empty state đè lên trên, không dựng lại NSTableView.
 - Bộ nhớ: giới hạn 512 MB tính trên ước lượng cả flow (body theo `malloc_good_size`, header, stages, chuỗi tìm kiếm, log script, message WS, 1 KB cho record).
-- Body trên 64 KB (request, response, payload WebSocket) được ghi ra `~/Library/Caches/proxy_woman/bodies/<phiên>/<flowID>-req|res|ws-<id>` trên luồng nền, rồi thay bằng `Data(contentsOf:options: .alwaysMapped)`, nằm ngoài heap. Trong lúc chờ ghi, record giữ bản trong RAM. Kết quả được gộp mỗi 50 ms trên main actor, nên UI luôn đọc một bản record nhất quán. Body đã spool chỉ tính 1/64 vào giới hạn 512 MB. Dung lượng spool trên đĩa có giới hạn riêng 2 GB, vượt thì xoá flow cũ nhất.
+- Body trên 64 KB (request, response, payload WebSocket) được ghi ra `~/Library/Caches/Mroxy/bodies/<phiên>/<flowID>-req|res|ws-<id>` trên luồng nền, rồi thay bằng `Data(contentsOf:options: .alwaysMapped)`, nằm ngoài heap. Trong lúc chờ ghi, record giữ bản trong RAM. Kết quả được gộp mỗi 50 ms trên main actor, nên UI luôn đọc một bản record nhất quán. Body đã spool chỉ tính 1/64 vào giới hạn 512 MB. Dung lượng spool trên đĩa có giới hạn riêng 2 GB, vượt thì xoá flow cũ nhất.
 - Xoá flow (giới hạn, xoá phiên, cập nhật flow) thì xoá file tương ứng. Lúc khởi động dọn sạch thư mục spool. Cửa sổ phiên chỉ đọc có thư mục riêng, đóng cửa sổ thì xoá. HAR, cURL, Compose, So sánh, Map Local đọc body qua `record.fullFlow` / `record.responseBody`.
 - Không còn bước xoá thêm flow theo footprint. Sau mỗi lần xoá trên 50 MB hoặc 5% số flow vẫn gọi `malloc_zone_pressure_relief`. Cache icon giới hạn 256 mục; message WS của flow đã xoá được dọn.
 - Chuỗi tìm kiếm của body lớn (tổng trên 8 KB) được tính trên luồng nền và gộp vào record mỗi 50 ms. Trong lúc chưa có, điều kiện `body:` tính tạm cho riêng flow đó, nên kết quả lọc không đổi khi chuỗi tới. Lô 100 flow body 100 KB: main p95 32–40 ms → 2,9 ms; bước gộp spool + chuỗi p95 5 ms.

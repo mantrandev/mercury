@@ -103,7 +103,7 @@ struct ConnectGuardTests {
 
         let tunnel = try await openConnectTunnel(proxyPort: proxyPort, target: "127.0.0.1:\(deadPort)", group: group)
         #expect(tunnel.reply.hasPrefix("HTTP/1.1 502 Bad Gateway\r\n"))
-        #expect(tunnel.reply.contains("proxy_woman: không kết nối được upstream (connection_refused)"))
+        #expect(tunnel.reply.contains("Mroxy: không kết nối được upstream (connection_refused)"))
 
         let flow = try #require(await nextFlow(of: proxy.events).completed)
         #expect(flow.reason == .upstreamUnreachable)

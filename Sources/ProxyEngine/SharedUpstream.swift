@@ -12,7 +12,7 @@ final class SharedUpstream {
     typealias HTTP2Connection = (channel: Channel, multiplexer: NIOHTTP2Handler.StreamMultiplexer, reaper: HTTP2ConnectionReaper)
     typealias Completion = (Result<(connection: HTTPProxyHandler.UpstreamConnection, reused: Bool), Error>) -> Void
 
-    private static let logger = Logger(subsystem: "proxy_woman", category: "SharedUpstream")
+    private static let logger = Logger(subsystem: "mroxy", category: "SharedUpstream")
 
     let host: String
     let port: Int

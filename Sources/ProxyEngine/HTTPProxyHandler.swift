@@ -162,7 +162,7 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         }
     }
 
-    static let logger = Logger(subsystem: "proxy_woman", category: "HTTPProxyHandler")
+    static let logger = Logger(subsystem: "mroxy", category: "HTTPProxyHandler")
     private static let hopByHopHeaders = [
         "connection", "proxy-connection", "keep-alive", "proxy-authorization", "proxy-authenticate",
         "te", "trailer", "transfer-encoding", "upgrade",
@@ -693,7 +693,7 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
             return
         }
         Self.logger.notice("\(exchange.request.head.method.rawValue, privacy: .public) \(exchange.rawURL, privacy: .public) \(status.code): \(message, privacy: .public)")
-        let body = exchange.request.head.method == .HEAD ? ByteBuffer() : ByteBuffer(string: "proxy_woman: \(message)\n")
+        let body = exchange.request.head.method == .HEAD ? ByteBuffer() : ByteBuffer(string: "Mroxy: \(message)\n")
         let head = NIOHTTP1.HTTPResponseHead(
             version: .http1_1,
             status: status,

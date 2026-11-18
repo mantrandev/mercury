@@ -23,11 +23,11 @@ public final class BodySpool: @unchecked Sendable {
     public static let defaultMaxDiskBytes = 2 * 1024 * 1024 * 1024
 
     public static var defaultRoot: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Caches/proxy_woman/bodies", directoryHint: .isDirectory)
+        FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Caches/Mroxy/bodies", directoryHint: .isDirectory)
     }
 
     public let directory: URL
-    private let queue = DispatchQueue(label: "proxy_woman.body-spool", qos: .utility)
+    private let queue = DispatchQueue(label: "mroxy.body-spool", qos: .utility)
     private var files: [UUID: [URL]] = [:]
 
     public init(directory: URL) {

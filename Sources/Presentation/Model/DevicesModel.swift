@@ -81,7 +81,7 @@ public struct DeviceActions: Sendable {
 @Observable
 @MainActor
 public final class DevicesModel {
-    public static let certificateURL = "http://pw.cert/"
+    public static let certificateURL = "http://mroxy.cert/"
 
     public var tab = DeviceTab.simulator
     public private(set) var simulators: [SimulatorInfo] = []
@@ -151,7 +151,7 @@ public final class DevicesModel {
     }
 
     public var androidPushCommand: String {
-        "adb push " + CurlBuilder.quote(caFile()?.path ?? "ca.pem") + " /sdcard/Download/proxy_woman-ca.pem"
+        "adb push " + CurlBuilder.quote(caFile()?.path ?? "ca.pem") + " /sdcard/Download/mroxy-ca.pem"
     }
 
     public func installCertificate(on udid: String) async {

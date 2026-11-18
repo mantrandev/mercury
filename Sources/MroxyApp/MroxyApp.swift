@@ -8,9 +8,9 @@ import SwiftUI
 import SystemProxy
 
 @main
-struct ProxyWomanApp: App {
-    static let patternsKey = "pw.sslHostPatterns"
-    static let savedFiltersKey = "pw.savedFilters"
+struct MroxyApp: App {
+    static let patternsKey = "mroxy.sslHostPatterns"
+    static let savedFiltersKey = "mroxy.savedFilters"
 
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model: WorkspaceModel
@@ -140,7 +140,7 @@ struct ProxyWomanApp: App {
         if let index = arguments.firstIndex(of: "--port"), arguments.indices.contains(index + 1), let port = Int(arguments[index + 1]), (1...65_535).contains(port) {
             return port
         }
-        if let value = environment["PW_PORT"], let port = Int(value), (1...65_535).contains(port) {
+        if let value = environment["MROXY_PORT"], let port = Int(value), (1...65_535).contains(port) {
             return port
         }
         return 9091

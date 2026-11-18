@@ -10,12 +10,12 @@ public struct RuleSetStore: Sendable {
 
     public static var defaultURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appending(path: "Library/Application Support/proxy_woman/rules.json")
+            .appending(path: "Library/Application Support/Mroxy/rules.json")
     }
 
     public static var mapLocalDirectory: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appending(path: "Library/Application Support/proxy_woman/map-local", directoryHint: .isDirectory)
+            .appending(path: "Library/Application Support/Mroxy/map-local", directoryHint: .isDirectory)
     }
 
     public func load() throws -> RuleSet {

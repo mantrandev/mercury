@@ -35,7 +35,7 @@ final class GlueHandler: ChannelDuplexHandler, RemovableChannelHandler {
     typealias OutboundIn = ByteBuffer
     typealias OutboundOut = ByteBuffer
 
-    private static let logger = Logger(subsystem: "proxy_woman", category: "GlueHandler")
+    private static let logger = Logger(subsystem: "mroxy", category: "GlueHandler")
 
     private var partner: GlueHandler?
     private var context: ChannelHandlerContext?

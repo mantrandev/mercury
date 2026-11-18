@@ -166,13 +166,13 @@ enum SampleFlows {
                 PipelineStage(kind: .readSNI, outcome: .failed, detail: "quá hạn chờ ClientHello (client_hello_timeout)", duration: .seconds(10)),
                 PipelineStage(kind: .record, outcome: .passed),
             ]),
-            flow(42, "CONNECT", "https://dead.acme.dev:443", status: 502, reason: .upstreamUnreachable, ms: 12, responseHeaders: [HTTPHeader(name: "Content-Type", value: "text/plain")], responseBody: json("proxy_woman: không kết nối được tới dead.acme.dev:443 (connection refused)"), failure: "không kết nối được upstream (connection_refused)", failureCode: "connection_refused", rawURL: "dead.acme.dev:443", customStages: [
+            flow(42, "CONNECT", "https://dead.acme.dev:443", status: 502, reason: .upstreamUnreachable, ms: 12, responseHeaders: [HTTPHeader(name: "Content-Type", value: "text/plain")], responseBody: json("Mroxy: không kết nối được tới dead.acme.dev:443 (connection refused)"), failure: "không kết nối được upstream (connection_refused)", failureCode: "connection_refused", rawURL: "dead.acme.dev:443", customStages: [
                 PipelineStage(kind: .accept, outcome: .passed, detail: "127.0.0.1:52192"),
                 PipelineStage(kind: .detectProtocol, outcome: .passed, detail: "CONNECT"),
                 PipelineStage(kind: .connect, outcome: .failed, detail: "connection refused", duration: .milliseconds(12)),
                 PipelineStage(kind: .record, outcome: .passed),
             ]),
-            flow(43, "GET", "http://localhost:4000/api", status: 502, reason: .upstreamUnreachable, ms: 3, responseHeaders: [HTTPHeader(name: "Content-Type", value: "text/plain")], responseBody: json("proxy_woman: không kết nối được tới localhost:4000 (connection refused)"), failure: "không kết nối được upstream (connection_refused)", failureCode: "connection_refused"),
+            flow(43, "GET", "http://localhost:4000/api", status: 502, reason: .upstreamUnreachable, ms: 3, responseHeaders: [HTTPHeader(name: "Content-Type", value: "text/plain")], responseBody: json("Mroxy: không kết nối được tới localhost:4000 (connection refused)"), failure: "không kết nối được upstream (connection_refused)", failureCode: "connection_refused"),
             flow(5, "GET", "https://cdn.acme.dev/img/logo.png", status: 304, reason: .decrypted, ms: 12),
             flow(6, "DELETE", "https://api.acme.dev/v1/cart/9", status: 404, reason: .decrypted, ms: 88, responseHeaders: [jsonType], responseBody: json("{\"error\":\"not_found\"}")),
             flow(7, "GET", "https://api.acme.dev/v1/health", status: 503, reason: .decrypted, ms: 1240, responseHeaders: [jsonType], responseBody: json("{\"ok\":false,\"db\":\"down\"}")),

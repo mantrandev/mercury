@@ -236,7 +236,7 @@ struct AndroidEmulatorPane: View {
                 DeviceStep(number: 2, text: "Chép CA vào máy ảo:")
                 CommandLine(text: devices.androidPushCommand)
                     .padding(.leading, 26)
-                DeviceStep(number: 3, text: "Trong emulator: Cài đặt → Bảo mật → Mã hoá và thông tin xác thực → Cài chứng chỉ → Chứng chỉ CA → chọn proxy_woman-ca.pem trong Download.")
+                DeviceStep(number: 3, text: "Trong emulator: Cài đặt → Bảo mật → Mã hoá và thông tin xác thực → Cài chứng chỉ → Chứng chỉ CA → chọn mroxy-ca.pem trong Download.")
                 DeviceStep(number: 4, text: "Từ Android 7, app chỉ tin CA người dùng khi khai báo network_security_config. Thêm vào bản debug của app:")
                 CommandLine(text: Self.securityConfig)
                     .padding(.leading, 26)
@@ -321,8 +321,8 @@ struct PhysicalDevicePane: View {
                 "Nối iPhone và Mac vào cùng một mạng Wi-Fi.",
                 "Cài đặt → Wi-Fi → (i) cạnh mạng đang dùng → Định cấu hình proxy → Thủ công. Máy chủ và cổng: " + address + ".",
                 "Mở Safari, quét mã QR hoặc gõ " + DevicesModel.certificateURL + " để tải Root CA. Trang này chỉ mở được khi đã đặt proxy.",
-                "Cài đặt → Cài đặt chung → VPN & Quản lý thiết bị → cài hồ sơ proxy_woman.",
-                "Cài đặt → Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận → bật proxy_woman Root CA.",
+                "Cài đặt → Cài đặt chung → VPN & Quản lý thiết bị → cài hồ sơ Mroxy.",
+                "Cài đặt → Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận → bật Mroxy Root CA.",
             ]
         case .android:
             return [

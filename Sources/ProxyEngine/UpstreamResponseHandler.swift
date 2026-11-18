@@ -12,7 +12,7 @@ final class UpstreamResponseHandler: ChannelDuplexHandler, RemovableChannelHandl
     struct ClosedBeforeResponse: Error {}
     struct ReadTimeout: Error {}
 
-    private static let logger = Logger(subsystem: "proxy_woman", category: "UpstreamResponseHandler")
+    private static let logger = Logger(subsystem: "mroxy", category: "UpstreamResponseHandler")
 
     private var relay: ResponseRelay?
     private var terminalError: Error?

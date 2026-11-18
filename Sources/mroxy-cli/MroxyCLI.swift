@@ -5,7 +5,7 @@ import Foundation
 import ProxyEngine
 
 @main
-struct PWCLI {
+struct MroxyCLI {
     struct StartOptions {
         var port: Int
         var sslHosts: [String]
@@ -15,23 +15,23 @@ struct PWCLI {
     }
 
     static let usage = """
-    usage: pw-cli start --port <n> [--ssl-host <pattern>]... [--ssl-all] [--rules <file.json>]
+    usage: mroxy start --port <n> [--ssl-host <pattern>]... [--ssl-all] [--rules <file.json>]
                         [--throttle <3g|edge|lte|loss|down:up:latency:loss>[@<url-pattern>]]...
                         [--dns <host-pattern>=<ip>]... [--upstream-proxy <http|socks5>://[user:pass@]host:port]
                         [--bypass <host-pattern>]... [--socks] [--socks-port <n>] [--reverse <port>=<http(s)://target>]...
                         [--reverse-keep-host] [--remote] [--allow <ip|cidr>]...
-           Mật khẩu proxy ngoài có thể đặt qua biến môi trường PW_UPSTREAM_PROXY_PASSWORD để không lộ trên dòng lệnh.
-           pw-cli ca export <path>
-           pw-cli ca install-instructions
-           pw-cli rules list
-           pw-cli rules toggle <id|name>
-           pw-cli rules export|import <file.json>
-           pw-cli network export|import <file.json>
-           pw-cli proxy-host [--port <n>]
+           Mật khẩu proxy ngoài có thể đặt qua biến môi trường MROXY_UPSTREAM_PROXY_PASSWORD để không lộ trên dòng lệnh.
+           mroxy ca export <path>
+           mroxy ca install-instructions
+           mroxy rules list
+           mroxy rules toggle <id|name>
+           mroxy rules export|import <file.json>
+           mroxy network export|import <file.json>
+           mroxy proxy-host [--port <n>]
 
-    rules/network đọc và ghi trong ~/Library/Application Support/proxy_woman (đổi thư mục bằng PW_CONFIG_DIR).
-    App proxy_woman đang chạy theo dõi rules.json và network.json, nên tự nạp lại khi file đổi.
-    Một tiến trình "pw-cli start" đang chạy thì KHÔNG tự nạp lại, phải khởi động lại.
+    rules/network đọc và ghi trong ~/Library/Application Support/Mroxy (đổi thư mục bằng MROXY_CONFIG_DIR).
+    App Mroxy đang chạy theo dõi rules.json và network.json, nên tự nạp lại khi file đổi.
+    Một tiến trình "mroxy start" đang chạy thì KHÔNG tự nạp lại, phải khởi động lại.
     """
 
     static func main() async {
@@ -102,7 +102,7 @@ struct PWCLI {
         }
         if options.remote.isEnabled {
             let allowed = options.remote.allowedClients.isEmpty ? "chưa có" : options.remote.allowedClients.joined(separator: ", ")
-            writeLine("remote: nghe 0.0.0.0:\(boundPort), thiết bị được phép: \(allowed), trang cert: http://pw.cert/", to: .standardOutput)
+            writeLine("remote: nghe 0.0.0.0:\(boundPort), thiết bị được phép: \(allowed), trang cert: http://mroxy.cert/", to: .standardOutput)
             Task {
                 for await request in server.remoteAccessRequests {
                     writeLine("remote: thiết bị \(request.ip) xin dùng proxy, đã từ chối (thêm --allow \(request.ip) để cho phép)", to: .standardError)
@@ -207,7 +207,7 @@ struct PWCLI {
         default:
             return nil
         }
-        let password = components.password ?? (components.user == nil ? nil : ProcessInfo.processInfo.environment["PW_UPSTREAM_PROXY_PASSWORD"])
+        let password = components.password ?? (components.user == nil ? nil : ProcessInfo.processInfo.environment["MROXY_UPSTREAM_PROXY_PASSWORD"])
         return ExternalProxy(kind: kind, host: host, port: port, username: components.user, password: password)
     }
 

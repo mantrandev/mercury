@@ -7,7 +7,7 @@ import Testing
 
 @MainActor
 struct SnapshotTests {
-    nonisolated private static let outputDirectory = ProcessInfo.processInfo.environment["PW_UI_SHOTS"]
+    nonisolated private static let outputDirectory = ProcessInfo.processInfo.environment["MROXY_UI_SHOTS"]
 
     private func spin(_ seconds: TimeInterval) {
         let end = Date().addingTimeInterval(seconds)
@@ -86,7 +86,7 @@ struct SnapshotTests {
     private func sampleRules() -> RulesModel {
         let rules = RulesModel(ruleSet: RuleSet(
             rules: [
-                Rule(name: "profile mock", matcher: RuleMatcher(pattern: "https://api.acme.dev/v1/profile", methods: ["PUT"], includeSubpaths: false), action: .mapLocal(MapLocalResponse(statusCode: 200, filePath: "/Users/me/Library/Application Support/proxy_woman/map-local/profile.json"))),
+                Rule(name: "profile mock", matcher: RuleMatcher(pattern: "https://api.acme.dev/v1/profile", methods: ["PUT"], includeSubpaths: false), action: .mapLocal(MapLocalResponse(statusCode: 200, filePath: "/Users/me/Library/Application Support/Mroxy/map-local/profile.json"))),
                 Rule(name: "orders rỗng", isEnabled: false, matcher: RuleMatcher(pattern: "https://api.acme.dev/v1/orders*", methods: ["GET"]), action: .mapLocal(MapLocalResponse(statusCode: 200, body: Data("{\"orders\":[]}".utf8)))),
                 Rule(name: "API sang staging", matcher: RuleMatcher(mode: .regex, pattern: "^https://api\\.acme\\.dev/v2/.*"), action: .mapRemote(MapRemoteTarget(host: "staging.acme.dev", preserveHostHeader: true))),
                 Rule(name: "Chặn quảng cáo", matcher: RuleMatcher(pattern: "*://ads.example.com/*"), action: .block(.default)),

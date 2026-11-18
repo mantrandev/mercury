@@ -1,7 +1,7 @@
 import Foundation
 
 extension WorkspaceModel {
-    static let bodyTextQueue = DispatchQueue(label: "proxy_woman.body-text", qos: .utility, attributes: .concurrent)
+    static let bodyTextQueue = DispatchQueue(label: "mroxy.body-text", qos: .utility, attributes: .concurrent)
 
     func scheduleBodyTexts(_ changes: [FlowStore.Change]) {
         var jobs: [BodyTextJob] = []

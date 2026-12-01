@@ -8,7 +8,7 @@ final class SOCKS5ServerHandler: ChannelInboundHandler, RemovableChannelHandler 
     typealias InboundIn = ByteBuffer
     typealias OutboundOut = ByteBuffer
 
-    private static let logger = Logger(subsystem: "mroxy", category: "SOCKS5ServerHandler")
+    private static let logger = Logger(subsystem: "mercury", category: "SOCKS5ServerHandler")
 
     private enum Stage {
         case greeting

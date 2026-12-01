@@ -11,7 +11,7 @@ public final class CertificateAuthority: LeafCertificateProvider, Sendable {
     public static let leafCacheCapacity = 512
     public static var defaultDirectory: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appending(path: "Library/Application Support/Mroxy", directoryHint: .isDirectory)
+            .appending(path: "Library/Application Support/Mercury", directoryHint: .isDirectory)
     }
 
     static let certificateFileName = "ca.pem"
@@ -42,8 +42,8 @@ public final class CertificateAuthority: LeafCertificateProvider, Sendable {
         let key = P256.Signing.PrivateKey()
         let certificateKey = Certificate.PrivateKey(key)
         let name = try DistinguishedName {
-            CommonName("Mroxy Root CA")
-            OrganizationName("Mroxy")
+            CommonName("Mercury Root CA")
+            OrganizationName("Mercury")
         }
         let now = Date()
         let certificate = try Certificate(

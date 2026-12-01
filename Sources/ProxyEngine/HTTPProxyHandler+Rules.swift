@@ -6,7 +6,7 @@ import NIOPosix
 import os
 
 extension HTTPProxyHandler {
-    private static let rulesLogger = Logger(subsystem: "mroxy", category: "RulesInterceptor")
+    private static let rulesLogger = Logger(subsystem: "mercury", category: "RulesInterceptor")
 
     func runInterceptors(
         _ exchange: Exchange,
@@ -184,7 +184,7 @@ extension HTTPProxyHandler {
         failure: (reason: FlowReason, message: String),
         context: ChannelHandlerContext
     ) {
-        let body = exchange.request.head.method == .HEAD ? ByteBuffer() : ByteBuffer(string: "Mroxy: \(failure.message)\n")
+        let body = exchange.request.head.method == .HEAD ? ByteBuffer() : ByteBuffer(string: "Mercury: \(failure.message)\n")
         let head = NIOHTTP1.HTTPResponseHead(
             version: .http1_1,
             status: status,

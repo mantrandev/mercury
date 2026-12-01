@@ -158,13 +158,13 @@ struct ControllerTests {
     @Test func trustCommandsUseLoginKeychainWithoutSudo() async throws {
         let fake = FakeRunner(outputs: [:])
         let tool = CertificateTrustTool(runner: fake, loginKeychain: URL(fileURLWithPath: "/Users/x/Library/Keychains/login.keychain-db"))
-        let ca = URL(fileURLWithPath: "/Users/x/Library/Application Support/Mroxy/ca.pem")
+        let ca = URL(fileURLWithPath: "/Users/x/Library/Application Support/Mercury/ca.pem")
         try await tool.trust(caFile: ca)
         try await tool.untrust(caFile: ca)
         let calls = await fake.plain
         #expect(calls == [
-            ["/usr/bin/security", "add-trusted-cert", "-r", "trustRoot", "-k", "/Users/x/Library/Keychains/login.keychain-db", "/Users/x/Library/Application Support/Mroxy/ca.pem"],
-            ["/usr/bin/security", "remove-trusted-cert", "/Users/x/Library/Application Support/Mroxy/ca.pem"],
+            ["/usr/bin/security", "add-trusted-cert", "-r", "trustRoot", "-k", "/Users/x/Library/Keychains/login.keychain-db", "/Users/x/Library/Application Support/Mercury/ca.pem"],
+            ["/usr/bin/security", "remove-trusted-cert", "/Users/x/Library/Application Support/Mercury/ca.pem"],
         ])
         #expect(await fake.privileged.isEmpty)
     }

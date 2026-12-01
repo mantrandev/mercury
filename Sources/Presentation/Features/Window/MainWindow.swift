@@ -132,7 +132,7 @@ public struct MainWindow: View {
             model.network?.openWindow = { open(id: NetworkWindow.windowID) }
             model.devices?.openWindow = { open(id: DevicesWindow.windowID) }
         }
-        .navigationTitle(model.documentName ?? "Mroxy")
+        .navigationTitle(model.documentName ?? "Mercury")
         .background(WindowTitleHider())
         .confirmationDialog(Text(verbatim: "Xoá \(CountFormat.string(clearCount)) flow trong phiên?"), isPresented: $confirmClear) {
             Button("Xoá phiên", role: .destructive) { model.clearSession() }

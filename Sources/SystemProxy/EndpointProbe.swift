@@ -7,7 +7,7 @@ public enum EndpointProbe {
         guard let nwPort = NWEndpoint.Port(rawValue: UInt16(clamping: port)), port > 0 else { return false }
         let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
         let resumed = OSAllocatedUnfairLock(initialState: false)
-        let queue = DispatchQueue(label: "mroxy.endpoint-probe")
+        let queue = DispatchQueue(label: "mercury.endpoint-probe")
         return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
             @Sendable func finish(_ value: Bool) {
                 let first = resumed.withLock { done -> Bool in

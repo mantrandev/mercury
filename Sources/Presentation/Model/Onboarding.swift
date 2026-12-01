@@ -22,7 +22,7 @@ public struct OnboardingStep: Identifiable, Equatable, Sendable {
 }
 
 public struct OnboardingProgress: Equatable, Sendable {
-    public static let hiddenKey = "mroxy.onboarding.hidden"
+    public static let hiddenKey = "mercury.onboarding.hidden"
 
     public var steps: [OnboardingStep]
 
@@ -41,7 +41,7 @@ public struct OnboardingProgress: Equatable, Sendable {
             }
             if case .overridden(let other) = systemProxy, kind == .systemProxy {
                 foundCurrent = true
-                return OnboardingStep(kind: kind, state: .blocked("System proxy đang trỏ về " + other + ". Bấm Lấy lại để trỏ về Mroxy."))
+                return OnboardingStep(kind: kind, state: .blocked("System proxy đang trỏ về " + other + ". Bấm Lấy lại để trỏ về Mercury."))
             }
             if !foundCurrent {
                 foundCurrent = true

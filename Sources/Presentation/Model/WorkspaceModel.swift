@@ -57,7 +57,7 @@ public struct CertificateInfo: Equatable, Sendable {
 @Observable
 @MainActor
 public final class WorkspaceModel {
-    private static let logger = Logger(subsystem: "mroxy", category: "Workspace")
+    private static let logger = Logger(subsystem: "mercury", category: "Workspace")
 
     public internal(set) var store: FlowStore
     public private(set) var visible: [FlowRecord] = []

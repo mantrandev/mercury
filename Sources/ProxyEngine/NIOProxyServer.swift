@@ -8,7 +8,7 @@ import os
 import Scripting
 
 public actor NIOProxyServer: ProxyServer {
-    private static let logger = Logger(subsystem: "mroxy", category: "NIOProxyServer")
+    private static let logger = Logger(subsystem: "mercury", category: "NIOProxyServer")
     private static let maxBodyBytes = 64 * 1024 * 1024
     static let eventBufferLimit = 4096
     static let webSocketBufferLimit = 128

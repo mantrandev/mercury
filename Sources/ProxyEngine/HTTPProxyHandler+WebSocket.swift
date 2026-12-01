@@ -5,7 +5,7 @@ import NIOHTTP1
 import os
 
 extension HTTPProxyHandler {
-    private static let webSocketLogger = Logger(subsystem: "mroxy", category: "WebSocketRelay")
+    private static let webSocketLogger = Logger(subsystem: "mercury", category: "WebSocketRelay")
 
     func upgradeWebSocket(_ response: NIOHTTPClientResponseFull, exchange: Exchange, upstream: Channel, context: ChannelHandlerContext) {
         var headers = response.head.headers

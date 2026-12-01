@@ -185,7 +185,7 @@ struct FlowTableView: NSViewRepresentable {
             tableColumn.isHidden = column == .comment
             table.addTableColumn(tableColumn)
         }
-        table.autosaveName = "mroxy.flowTable.columns"
+        table.autosaveName = "mercury.flowTable.columns"
         table.autosaveTableColumns = true
         if let header = table.headerView {
             header.frame = NSRect(x: 0, y: 0, width: header.frame.width, height: 24)

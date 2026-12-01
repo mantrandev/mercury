@@ -81,7 +81,7 @@ public enum NetworkSetupCommands {
 }
 
 public struct NetworkSetupController: SystemProxyController {
-    public static let prompt = "Mroxy cần quyền admin để đổi system proxy."
+    public static let prompt = "Mercury cần quyền admin để đổi system proxy."
     private let runner: any CommandRunner
 
     public init(runner: any CommandRunner = SystemCommandRunner()) {

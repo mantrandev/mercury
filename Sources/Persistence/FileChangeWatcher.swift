@@ -6,7 +6,7 @@ public final class FileChangeWatcher: @unchecked Sendable {
     public let url: URL
     private let debounce: DispatchTimeInterval
     private let handler: @Sendable () -> Void
-    private let queue = DispatchQueue(label: "mroxy.file-watcher")
+    private let queue = DispatchQueue(label: "mercury.file-watcher")
     private var directorySource: DispatchSourceFileSystemObject?
     private var fileSource: DispatchSourceFileSystemObject?
     private var pending: DispatchWorkItem?

@@ -1,10 +1,10 @@
 # Known issues
 
-## 1. TSan báo data race ở `UnsafeContinuation.resume` (Swift runtime). Đã tránh được trong code của Mroxy
+## 1. TSan báo data race ở `UnsafeContinuation.resume` (Swift runtime). Đã tránh được trong code của Mercury
 
 **Kết luận:** cảnh báo đến từ `withUnsafeContinuation` của Swift runtime khi chạy với TSan. Tái hiện được bằng Swift thuần (xem bên dưới). Đã tránh bằng cách không await qua continuation unsafe:
 
-- Code của Mroxy không gọi trực tiếp `withUnsafeContinuation` hay `withUnsafeThrowingContinuation`.
+- Code của Mercury không gọi trực tiếp `withUnsafeContinuation` hay `withUnsafeThrowingContinuation`.
 - Các API async của SwiftNIO (`EventLoopFuture.get()`, `Channel.close()`, `Channel.writeAndFlush(_:)` bản async) dùng continuation unsafe bên trong. Engine và test của engine không gọi chúng nữa. Thay vào đó gọi bản trả về future, rồi await qua `checkedValue()` (engine) hoặc `checkedGet()` (test). Hai hàm này dùng `withCheckedThrowingContinuation`, nên còn bắt được lỗi resume hai lần.
 - Sau khi đổi: `swift test --sanitize=thread` cho toàn repo, chạy 3 lần, ra **0 cảnh báo**.
 - Quy tắc cho code mới: không dùng `.get()` hay các bản async của `close`, `writeAndFlush`, `bind`, `connect` trên `Channel` / `EventLoopFuture`. Dùng `future.checkedValue()`.
@@ -15,7 +15,7 @@ Phần dưới ghi lại phân tích gốc. Đọc khi TSan lại báo cảnh b�
 
 - Phía đọc: `UnsafeContinuation.resume(returning:)`, chạy trên luồng của event loop NIO (gọi từ `EventLoopFuture.get()`, `AsyncAwaitSupport.swift:97`).
 - Phía ghi: một hàm async bất kỳ chạy tiếp sau `await` trên cùng task. Đã gặp ở `NIOProxyServer.reconcileListeners()`, `openRaw(...)` trong test, `ChannelOutboundInvoker.close(mode:)` của NIO, và `withUnsafeThrowingContinuation`.
-- Vùng nhớ: một heap block 1016 hoặc 3120 byte do `swift::runJobInEstablishedExecutorContext` cấp phát. Đây là slab chứa async frame của task, không phải biến hay state nào của Mroxy.
+- Vùng nhớ: một heap block 1016 hoặc 3120 byte do `swift::runJobInEstablishedExecutorContext` cấp phát. Đây là slab chứa async frame của task, không phải biến hay state nào của Mercury.
 
 ```
 NIO thread                         task (GCD thread)
@@ -108,7 +108,7 @@ TSAN_OPTIONS=halt_on_error=0 /tmp/tsan-repro2-build/debug/Repro2 --checked   # k
 
 ## 2. Mô phỏng mất gói chỉ là trễ, không làm mất gói TCP thật
 
-**Kết luận:** Mroxy chạy ở tầng ứng dụng, phía trên socket TCP. Ở tầng này chỉ có thể làm dữ liệu đến muộn hoặc ngắt kết nối. Không thể làm mất gói TCP thật. Vì vậy `packetLossPercent` không làm giảm throughput như mất gói thật trên mạng.
+**Kết luận:** Mercury chạy ở tầng ứng dụng, phía trên socket TCP. Ở tầng này chỉ có thể làm dữ liệu đến muộn hoặc ngắt kết nối. Không thể làm mất gói TCP thật. Vì vậy `packetLossPercent` không làm giảm throughput như mất gói thật trên mạng.
 
 **Hành vi hiện tại** (`ThrottleHandler` cho tunnel và WebSocket, `BodyPacer` cho HTTP và HTTPS đã giải mã):
 

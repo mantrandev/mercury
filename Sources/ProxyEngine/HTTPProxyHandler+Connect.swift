@@ -9,7 +9,7 @@ import NIOTLS
 import os
 
 extension HTTPProxyHandler {
-    private static let connectLogger = Logger(subsystem: "mroxy", category: "ConnectHandler")
+    private static let connectLogger = Logger(subsystem: "mercury", category: "ConnectHandler")
     static let connectEstablished = NIOHTTP1.HTTPResponseHead(
         version: .http1_1,
         status: .custom(code: 200, reasonPhrase: "Connection Established"),

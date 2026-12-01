@@ -225,7 +225,7 @@ struct SystemProxyBanners: View {
         if systemProxy.leftover != nil {
             InlineBanner(
                 symbol: "exclamationmark.triangle.fill",
-                text: Text("Lần trước Mroxy thoát khi đang giữ system proxy. Các app có thể đang trỏ vào proxy cũ."),
+                text: Text("Lần trước Mercury thoát khi đang giữ system proxy. Các app có thể đang trỏ vào proxy cũ."),
                 foreground: PWColor.warning,
                 background: PWColor.warningTint
             ) {

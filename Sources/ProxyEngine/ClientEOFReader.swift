@@ -6,7 +6,7 @@ final class ClientEOFReader: ChannelInboundHandler, RemovableChannelHandler {
 
     static let maxBytesReadWhileWaiting = 64 * 1024
 
-    private static let logger = Logger(subsystem: "mroxy", category: "ClientEOFReader")
+    private static let logger = Logger(subsystem: "mercury", category: "ClientEOFReader")
 
     private var waiting = false
     private var bytesReadWhileWaiting = 0

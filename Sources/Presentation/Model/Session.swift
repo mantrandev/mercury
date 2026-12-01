@@ -30,7 +30,7 @@ public enum ExportScope: Sendable {
 }
 
 public enum RecentSessions {
-    public static let key = "mroxy.recentSessions"
+    public static let key = "mercury.recentSessions"
     public static let limit = 8
 
     public static func parse(_ text: String) -> [URL] {

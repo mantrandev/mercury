@@ -6,8 +6,8 @@ import NIOHTTP1
 struct CertificatePage: Sendable {
     static let ruleID = UUID(uuidString: "5C3B7E2A-0C1D-4F57-9A51-70C3E2D1A001")!
     static let ruleName = "Trang cert nội bộ"
-    static let host = "mroxy.cert"
-    static let pathPrefix = "/mroxy-cert"
+    static let host = "mercury.cert"
+    static let pathPrefix = "/mercury-cert"
 
     let der: Data?
     let pem: String?
@@ -33,13 +33,13 @@ struct CertificatePage: Sendable {
             return Response(status: .ok, contentType: "text/html; charset=utf-8", fileName: nil, body: Data(html(base: base).utf8))
         case "/ca.pem":
             guard let pem else { return missing }
-            return Response(status: .ok, contentType: "application/x-pem-file", fileName: "mroxy-ca.pem", body: Data(pem.utf8))
+            return Response(status: .ok, contentType: "application/x-pem-file", fileName: "mercury-ca.pem", body: Data(pem.utf8))
         case "/ca.crt":
             guard let der else { return missing }
-            return Response(status: .ok, contentType: "application/x-x509-ca-cert", fileName: "mroxy-ca.crt", body: der)
+            return Response(status: .ok, contentType: "application/x-x509-ca-cert", fileName: "mercury-ca.crt", body: der)
         case "/ca.mobileconfig":
             guard let mobileConfig else { return missing }
-            return Response(status: .ok, contentType: "application/x-apple-aspen-config", fileName: "mroxy-ca.mobileconfig", body: mobileConfig)
+            return Response(status: .ok, contentType: "application/x-apple-aspen-config", fileName: "mercury-ca.mobileconfig", body: mobileConfig)
         default:
             return Response(status: .notFound, contentType: "text/plain; charset=utf-8", fileName: nil, body: Data("Không có trang này. Mở \(base.isEmpty ? "/" : base) để tải chứng chỉ.\n".utf8))
         }
@@ -59,7 +59,7 @@ struct CertificatePage: Sendable {
 
     private func html(base: String) -> String {
         let downloads = der == nil
-            ? "<p class=\"warn\">Proxy chưa có CA. Bật SSL Proxying trong Mroxy rồi tải lại trang này.</p>"
+            ? "<p class=\"warn\">Proxy chưa có CA. Bật SSL Proxying trong Mercury rồi tải lại trang này.</p>"
             : """
             <ul class="links">
               <li><a href="\(base)/ca.crt">ca.crt</a> (DER, dùng cho iOS và Android)</li>
@@ -73,7 +73,7 @@ struct CertificatePage: Sendable {
         <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Mroxy: tải chứng chỉ CA</title>
+        <title>Mercury: tải chứng chỉ CA</title>
         <style>
         body { font-family: -apple-system, system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; line-height: 1.5; color: #1d1d1f; }
         h1 { font-size: 22px; }
@@ -84,14 +84,14 @@ struct CertificatePage: Sendable {
         </style>
         </head>
         <body>
-        <h1>Tải chứng chỉ CA của Mroxy</h1>
-        <p>Cài chứng chỉ này để Mroxy giải mã được HTTPS của thiết bị. Chỉ cài trên thiết bị bạn dùng để debug.</p>
+        <h1>Tải chứng chỉ CA của Mercury</h1>
+        <p>Cài chứng chỉ này để Mercury giải mã được HTTPS của thiết bị. Chỉ cài trên thiết bị bạn dùng để debug.</p>
         \(downloads)
         <h2>iOS / iPadOS</h2>
         <ol>
           <li>Mở trang này bằng Safari, chạm <b>ca.mobileconfig</b> hoặc <b>ca.crt</b>, chọn Cho phép.</li>
-          <li>Vào Settings &gt; General &gt; VPN &amp; Device Management, chọn hồ sơ Mroxy và chạm Install.</li>
-          <li>Vào Settings &gt; General &gt; About &gt; Certificate Trust Settings, bật tin cậy hoàn toàn cho Mroxy CA.</li>
+          <li>Vào Settings &gt; General &gt; VPN &amp; Device Management, chọn hồ sơ Mercury và chạm Install.</li>
+          <li>Vào Settings &gt; General &gt; About &gt; Certificate Trust Settings, bật tin cậy hoàn toàn cho Mercury CA.</li>
         </ol>
         <h2>Android</h2>
         <ol>
@@ -100,7 +100,7 @@ struct CertificatePage: Sendable {
           <li>Từ Android 7, app chỉ tin CA người dùng khi app khai báo trong <code>network_security_config</code>.</li>
         </ol>
         <h2>Gỡ chứng chỉ</h2>
-        <p>Xoá hồ sơ hoặc chứng chỉ Mroxy trong Settings khi không debug nữa.</p>
+        <p>Xoá hồ sơ hoặc chứng chỉ Mercury trong Settings khi không debug nữa.</p>
         </body>
         </html>
         """
@@ -120,20 +120,20 @@ struct CertificatePage: Sendable {
 
     static func mobileConfig(for der: Data) -> Data? {
         let certificatePayload: [String: Any] = [
-            "PayloadCertificateFileName": "mroxy-ca.cer",
+            "PayloadCertificateFileName": "mercury-ca.cer",
             "PayloadContent": der,
-            "PayloadDescription": "Chứng chỉ gốc để Mroxy giải mã HTTPS",
-            "PayloadDisplayName": "Mroxy CA",
-            "PayloadIdentifier": "app.mroxy.ca.certificate",
+            "PayloadDescription": "Chứng chỉ gốc để Mercury giải mã HTTPS",
+            "PayloadDisplayName": "Mercury CA",
+            "PayloadIdentifier": "app.mercury.ca.certificate",
             "PayloadType": "com.apple.security.root",
             "PayloadUUID": UUID().uuidString,
             "PayloadVersion": 1,
         ]
         let profile: [String: Any] = [
             "PayloadContent": [certificatePayload],
-            "PayloadDescription": "Cài CA của Mroxy để debug HTTPS",
-            "PayloadDisplayName": "Mroxy CA",
-            "PayloadIdentifier": "app.mroxy.ca",
+            "PayloadDescription": "Cài CA của Mercury để debug HTTPS",
+            "PayloadDisplayName": "Mercury CA",
+            "PayloadIdentifier": "app.mercury.ca",
             "PayloadRemovalDisallowed": false,
             "PayloadType": "Configuration",
             "PayloadUUID": UUID().uuidString,

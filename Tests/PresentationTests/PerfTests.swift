@@ -8,7 +8,7 @@ import Testing
 
 @MainActor
 struct PerfTests {
-    nonisolated private static let enabled = ProcessInfo.processInfo.environment["MROXY_PERF"] != nil
+    nonisolated private static let enabled = ProcessInfo.processInfo.environment["MERCURY_PERF"] != nil
 
     private func percentile(_ values: [Double], _ p: Double) -> Double {
         let sorted = values.sorted()
@@ -299,7 +299,7 @@ struct PerfTests {
         print("PERF memory released=\(released / 1048576)MB")
         let mb = { (value: Int) in Double(value) / 1024 / 1024 }
         print(String(format: "PERF memory flows=%d evicted=%d storeBytes=%.1fMB spool=%.1fMB footprintBefore=%.1fMB after=%.1fMB peak=%.1fMB growth=%.1fMB", model.store.count, model.store.evictedCount, mb(model.store.totalBytes), mb(model.store.spoolBytes), mb(before), mb(after), mb(peak), mb(after - before)))
-        if ProcessInfo.processInfo.environment["MROXY_VMMAP"] != nil {
+        if ProcessInfo.processInfo.environment["MERCURY_VMMAP"] != nil {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/vmmap")
             process.arguments = ["--summary", String(getpid())]

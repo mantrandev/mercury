@@ -103,7 +103,7 @@ public struct CertificateSettingsView: View {
 
     private func export(_ url: URL) {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "mroxy-ca.pem"
+        panel.nameFieldStringValue = "mercury-ca.pem"
         panel.allowedContentTypes = [UTType(filenameExtension: "pem") ?? .data]
         guard panel.runModal() == .OK, let destination = panel.url else { return }
         do {

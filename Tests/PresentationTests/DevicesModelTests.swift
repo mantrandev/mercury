@@ -33,7 +33,7 @@ struct DevicesModelTests {
         devices.proxyPort = { 9091 }
         await devices.refresh()
         #expect(devices.simulators.map(\.name) == ["iPhone 18 Pro"])
-        #expect(devices.certificateURL == "http://mroxy.cert/")
+        #expect(devices.certificateURL == "http://mercury.cert/")
         #expect(devices.proxyAddress == "192.168.1.23:9091")
         await devices.installCertificate(on: "U1")
         #expect(devices.installs["U1"] == .installed)
@@ -87,7 +87,7 @@ struct AndroidDevicesTests {
         await devices.setAndroidProxy("emulator-5554", enabled: true)
         #expect(devices.androidProxy["emulator-5554"] == .failed("Proxy chưa chạy"))
         devices.proxyPort = { 9091 }
-        devices.caFile = { URL(fileURLWithPath: "/Users/me/Library/Application Support/Mroxy/ca.pem") }
+        devices.caFile = { URL(fileURLWithPath: "/Users/me/Library/Application Support/Mercury/ca.pem") }
         await devices.refresh()
         #expect(devices.androidDevices.map(\.serial) == ["emulator-5554"])
         await devices.setAndroidProxy("emulator-5554", enabled: true)
@@ -96,7 +96,7 @@ struct AndroidDevicesTests {
         #expect(devices.androidProxy["emulator-5554"] == .cleared)
         #expect(log.all.map(\.0) == ["emulator-5554", "emulator-5554"])
         #expect(log.all.map(\.1) == [9091, nil])
-        #expect(devices.androidPushCommand == "adb push '/Users/me/Library/Application Support/Mroxy/ca.pem' /sdcard/Download/mroxy-ca.pem")
+        #expect(devices.androidPushCommand == "adb push '/Users/me/Library/Application Support/Mercury/ca.pem' /sdcard/Download/mercury-ca.pem")
     }
 
     @Test func missingAdbIsReported() async {

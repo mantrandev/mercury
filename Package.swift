@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "Mroxy",
+    name: "Mercury",
     platforms: [.macOS(.v14)],
     dependencies: [
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.104.0"),
@@ -40,11 +40,11 @@ let package = Package(
                 .product(name: "SwiftASN1", package: "swift-asn1"),
             ]
         ),
-        .executableTarget(name: "mroxy", dependencies: ["Domain", "ProxyEngine", "Certificates", "Persistence"], path: "Sources/mroxy-cli"),
+        .executableTarget(name: "mercury", dependencies: ["Domain", "ProxyEngine", "Certificates", "Persistence"], path: "Sources/mercury-cli"),
         .target(name: "Presentation", dependencies: ["Domain"]),
         .target(name: "SystemProxy", dependencies: ["Domain"]),
         .target(name: "Persistence", dependencies: ["Domain"]),
-        .executableTarget(name: "MroxyApp", dependencies: ["Domain", "ProxyEngine", "Certificates", "Presentation", "SystemProxy", "Persistence"]),
+        .executableTarget(name: "MercuryApp", dependencies: ["Domain", "ProxyEngine", "Certificates", "Presentation", "SystemProxy", "Persistence"]),
         .testTarget(name: "DomainTests", dependencies: ["Domain"]),
         .testTarget(name: "SystemProxyTests", dependencies: ["Domain", "SystemProxy"]),
         .testTarget(name: "PersistenceTests", dependencies: ["Domain", "Persistence"]),

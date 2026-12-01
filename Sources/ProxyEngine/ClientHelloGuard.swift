@@ -10,7 +10,7 @@ final class ClientHelloGuard: ChannelInboundHandler, RemovableChannelHandler {
         case handshaking
     }
 
-    private static let logger = Logger(subsystem: "mroxy", category: "ClientHelloGuard")
+    private static let logger = Logger(subsystem: "mercury", category: "ClientHelloGuard")
 
     var phase = Phase.awaitingHello
     private(set) var settled = false

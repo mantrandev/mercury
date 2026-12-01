@@ -10,7 +10,7 @@ final class BreakpointCenter: Sendable {
         case cancelled
     }
 
-    private static let logger = Logger(subsystem: "mroxy", category: "BreakpointCenter")
+    private static let logger = Logger(subsystem: "mercury", category: "BreakpointCenter")
 
     let hits: AsyncStream<BreakpointHit>
     private let continuation: AsyncStream<BreakpointHit>.Continuation

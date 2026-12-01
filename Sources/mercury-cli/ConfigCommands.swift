@@ -3,9 +3,9 @@ import Domain
 import Foundation
 import Persistence
 
-extension MroxyCLI {
+extension MercuryCLI {
     static var configDirectory: URL? {
-        ProcessInfo.processInfo.environment["MROXY_CONFIG_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
+        ProcessInfo.processInfo.environment["MERCURY_CONFIG_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
     }
 
     static var ruleStore: RuleSetStore {
@@ -75,7 +75,7 @@ extension MroxyCLI {
             port = value
         }
         let environment = ProcessInfo.processInfo.environment
-        let resolved = port ?? environment["MROXY_PORT"].flatMap(Int.init).flatMap { (1...65535).contains($0) ? $0 : nil } ?? 9091
+        let resolved = port ?? environment["MERCURY_PORT"].flatMap(Int.init).flatMap { (1...65535).contains($0) ? $0 : nil } ?? 9091
         let socks = load { try networkStore.load() }.socks
         let socksPort: Int? = socks.isEnabled ? (socks.port.flatMap { $0 == 0 ? nil : $0 } ?? resolved + 1) : nil
         let object: [String: Any] = ["host": "127.0.0.1", "port": resolved, "socksPort": socksPort as Any? ?? NSNull()]
@@ -89,28 +89,28 @@ extension MroxyCLI {
 
     static func printInstallInstructions() {
         let text = """
-        Các lệnh dưới đây chỉ để bạn tự chạy. mroxy không chạy lệnh nào.
+        Các lệnh dưới đây chỉ để bạn tự chạy. mercury không chạy lệnh nào.
 
         1. Xuất CA:
-           mroxy ca export ~/mroxy-ca.pem
+           mercury ca export ~/mercury-ca.pem
 
         2. Tin cậy CA trên macOS (cần quyền admin, sửa System keychain):
-           sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ~/mroxy-ca.pem
+           sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ~/mercury-ca.pem
 
            Gỡ khi không dùng nữa:
-           sudo security remove-trusted-cert -d ~/mroxy-ca.pem
+           sudo security remove-trusted-cert -d ~/mercury-ca.pem
 
         3. iOS Simulator đang chạy:
-           xcrun simctl keychain booted add-root-cert ~/mroxy-ca.pem
+           xcrun simctl keychain booted add-root-cert ~/mercury-ca.pem
 
         4. Công cụ không dùng keychain:
-           export NODE_EXTRA_CA_CERTS=~/mroxy-ca.pem
-           export SSL_CERT_FILE=~/mroxy-ca.pem
-           export REQUESTS_CA_BUNDLE=~/mroxy-ca.pem
-           curl --cacert ~/mroxy-ca.pem -x http://127.0.0.1:9091 https://example.com
+           export NODE_EXTRA_CA_CERTS=~/mercury-ca.pem
+           export SSL_CERT_FILE=~/mercury-ca.pem
+           export REQUESTS_CA_BUNDLE=~/mercury-ca.pem
+           curl --cacert ~/mercury-ca.pem -x http://127.0.0.1:9091 https://example.com
 
         5. Thiết bị thật: bật Remote access trong app, đặt proxy của thiết bị trỏ về máy này,
-           rồi mở http://mroxy.cert/ để tải chứng chỉ và xem hướng dẫn.
+           rồi mở http://mercury.cert/ để tải chứng chỉ và xem hướng dẫn.
         """
         writeLine(text, to: .standardOutput)
     }

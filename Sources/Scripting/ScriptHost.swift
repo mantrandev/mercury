@@ -91,7 +91,7 @@ public final class ScriptHost: @unchecked Sendable {
             if let existing = workers[rule.id], existing.source == rule.source {
                 return existing
             }
-            let created = Worker(source: rule.source, label: "mroxy.scripting.\(rule.id.uuidString)")
+            let created = Worker(source: rule.source, label: "mercury.scripting.\(rule.id.uuidString)")
             workers[rule.id] = created
             return created
         }

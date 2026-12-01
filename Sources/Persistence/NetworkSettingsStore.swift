@@ -11,7 +11,7 @@ public struct NetworkSettingsStore: Sendable {
 
     public static var defaultURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appending(path: "Library/Application Support/Mroxy/network.json")
+            .appending(path: "Library/Application Support/Mercury/network.json")
     }
 
     public static func withoutSecrets(_ settings: NetworkSettings) -> NetworkSettings {
@@ -46,7 +46,7 @@ public struct KeychainPasswordStore: Sendable {
         self.account = account
     }
 
-    public static let externalProxy = KeychainPasswordStore(service: "dev.mroxy.app.external-proxy", account: "default")
+    public static let externalProxy = KeychainPasswordStore(service: "dev.mercury.app.external-proxy", account: "default")
 
     private var query: [String: Any] {
         [
@@ -77,7 +77,7 @@ public struct KeychainPasswordStore: Sendable {
         guard update == errSecItemNotFound else { throw KeychainError.status(update) }
         var item = query
         item[kSecValueData as String] = data
-        item[kSecAttrLabel as String] = "Mroxy external proxy"
+        item[kSecAttrLabel as String] = "Mercury external proxy"
         let status = SecItemAdd(item as CFDictionary, nil)
         guard status == errSecSuccess else { throw KeychainError.status(status) }
     }

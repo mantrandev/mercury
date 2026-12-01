@@ -185,9 +185,9 @@ enum SystemProxyText {
     static func status(_ status: SystemProxyStatus) -> String {
         switch status {
         case .unknown: "Đang kiểm tra…"
-        case .off: "Tắt. Các app khác không đi qua Mroxy."
+        case .off: "Tắt. Các app khác không đi qua Mercury."
         case .working: "Đang đổi, chờ xác nhận mật khẩu…"
-        case .on: "Bật. HTTP và HTTPS của mọi network service trỏ về Mroxy."
+        case .on: "Bật. HTTP và HTTPS của mọi network service trỏ về Mercury."
         case .overridden(let other): "Bị ghi đè: system proxy đang trỏ về " + other + "."
         }
     }
@@ -241,7 +241,7 @@ struct SystemProxySegment: View {
                 Text("System").font(.system(size: 11))
             }
             .foregroundStyle(PWColor.textSecondary)
-            .help("System proxy đang trỏ về Mroxy")
+            .help("System proxy đang trỏ về Mercury")
         case .overridden:
             Rectangle().fill(PWColor.borderSubtle).frame(width: 1, height: 12)
             Label("Bị ghi đè", systemImage: "exclamationmark.triangle.fill")

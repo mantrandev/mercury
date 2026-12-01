@@ -50,7 +50,7 @@ public enum SessionFiles {
     public static func defaultName() -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd-HHmm"
-        return "mroxy-" + formatter.string(from: Date()) + ".har"
+        return "mercury-" + formatter.string(from: Date()) + ".har"
     }
 
     static func markColor(_ mark: FlowMark) -> NSColor {

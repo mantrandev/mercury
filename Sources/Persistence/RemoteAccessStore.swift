@@ -10,7 +10,7 @@ public struct RemoteAccessStore: Sendable {
 
     public static var defaultURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appending(path: "Library/Application Support/Mroxy/remote-access.json")
+            .appending(path: "Library/Application Support/Mercury/remote-access.json")
     }
 
     public func load() throws -> RemoteAccessSettings {

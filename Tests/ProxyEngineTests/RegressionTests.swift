@@ -243,7 +243,7 @@ struct RegressionTests {
         let store = try OSLogStore(scope: .currentProcessIdentifier)
         let entries = try store.getEntries(at: store.position(date: since.addingTimeInterval(-1)))
             .compactMap { $0 as? OSLogEntryLog }
-            .filter { $0.subsystem == "mroxy" && $0.category == "HTTPProxyHandler" && $0.composedMessage.contains(marker) }
+            .filter { $0.subsystem == "mercury" && $0.category == "HTTPProxyHandler" && $0.composedMessage.contains(marker) }
         #expect(entries.contains { $0.level == .notice && $0.composedMessage.contains("201") })
 
         try await proxy.stop()

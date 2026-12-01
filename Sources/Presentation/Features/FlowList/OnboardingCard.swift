@@ -21,7 +21,7 @@ struct OnboardingCard: View {
         let progress = progress
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Bắt đầu với Mroxy").font(.system(size: 17, weight: .semibold))
+                Text("Bắt đầu với Mercury").font(.system(size: 17, weight: .semibold))
                 Spacer()
                 Text(verbatim: String(progress.doneCount) + "/3").font(.system(size: 12).monospacedDigit()).foregroundStyle(PWColor.textTertiary)
                 if let onClose {

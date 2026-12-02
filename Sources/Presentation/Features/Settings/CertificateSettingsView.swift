@@ -72,7 +72,6 @@ public struct CertificateSettingsView: View {
                             .font(PWFont.capsuleAddress)
                             .frame(minHeight: 90)
                         Button("Về mặc định") { bypassText = SystemProxyModel.defaultBypass.joined(separator: "\n") }
-                            .controlSize(.small)
                     }
                 }
             }

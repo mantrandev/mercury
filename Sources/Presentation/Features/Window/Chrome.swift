@@ -101,7 +101,6 @@ struct ProxyStatusCapsule: View {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(address, forType: .string)
                             }
-                            .controlSize(.small)
                         }
                     }
                 }
@@ -120,7 +119,6 @@ struct ProxyStatusCapsule: View {
                 HStack {
                     SystemProxyMenuItems(systemProxy: systemProxy)
                 }
-                .controlSize(.small)
                 Divider()
                 Text("Chứng chỉ").font(.headline)
                 Text(verbatim: CATrustText.status(systemProxy.trustStatus))
@@ -129,7 +127,6 @@ struct ProxyStatusCapsule: View {
                 HStack {
                     CATrustMenuItems(systemProxy: systemProxy)
                 }
-                .controlSize(.small)
             }
             if let network = model.network, !model.isReadOnly {
                 Divider()
@@ -176,7 +173,6 @@ struct NetworkCapsuleSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Button("Mạng…") { network.open(network.tab) }
-                .controlSize(.small)
         }
     }
 }

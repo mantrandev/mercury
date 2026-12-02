@@ -126,10 +126,10 @@ struct InlineBanner<Actions: View>: View {
             Image(systemName: symbol).foregroundStyle(foreground)
             text.font(.system(size: 12)).foregroundStyle(PWColor.textPrimary).lineLimit(2)
             Spacer(minLength: PWSpace.s2)
-            actions.controlSize(.small)
+            actions
         }
         .padding(.horizontal, PWSpace.s3)
-        .frame(minHeight: 32)
+        .frame(minHeight: 36)
         .background(background)
     }
 }

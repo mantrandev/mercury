@@ -189,7 +189,6 @@ struct ComposeBodyEditor: View {
                             self.error = error.localizedDescription
                         }
                     }
-                    .controlSize(.small)
                 }
             }
             .padding(.horizontal, PWSpace.s3)

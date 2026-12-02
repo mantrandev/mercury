@@ -95,7 +95,7 @@ struct NetworkRow<Trailing: View>: View {
             }
             Spacer()
             trailing
-            Button("Sửa", action: onEdit).controlSize(.small)
+            Button("Sửa", action: onEdit)
             IconButton(symbol: "trash", label: "Xoá", role: .destructive, action: onDelete)
         }
         .padding(.vertical, PWSpace.half)

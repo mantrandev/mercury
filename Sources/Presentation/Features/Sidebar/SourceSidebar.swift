@@ -208,18 +208,38 @@ struct SourceSidebar: View {
         }
         .ignoresSafeArea(.container, edges: .top)
         .background(PWColor.bgSidebar)
-        .alert(naming == .new ? "Lưu bộ lọc" : "Đổi tên bộ lọc", isPresented: Binding { naming != nil } set: { if !$0 { naming = nil } }) {
-            TextField("Tên", text: $nameDraft)
-            Button("Huỷ", role: .cancel) { naming = nil }
-            Button("Lưu") {
-                switch naming {
-                case .new: model.saveCurrentFilter(name: nameDraft)
-                case .rename(let id): model.renameSavedFilter(id, to: nameDraft)
-                case nil: break
+        .sheet(isPresented: Binding { naming != nil } set: { if !$0 { naming = nil } }) {
+            VStack(alignment: .leading, spacing: PWSpace.s3) {
+                Text(naming == .new ? "Lưu bộ lọc" : "Đổi tên bộ lọc")
+                    .font(.headline)
+                TextField("Tên", text: $nameDraft)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(commitName)
+                HStack(spacing: PWSpace.s2) {
+                    Spacer()
+                    Button("Huỷ", role: .cancel) { naming = nil }
+                        .keyboardShortcut(.cancelAction)
+                    Button("Lưu", action: commitName)
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(nameDraft.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                naming = nil
+                .padding(.top, PWSpace.s1)
             }
+            .padding(PWSpace.s4)
+            .frame(width: 320)
+            .tint(PWColor.accent)
         }
+    }
+
+    private func commitName() {
+        guard !nameDraft.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        switch naming {
+        case .new: model.saveCurrentFilter(name: nameDraft)
+        case .rename(let id): model.renameSavedFilter(id, to: nameDraft)
+        case nil: break
+        }
+        naming = nil
     }
 
     private func toggle(_ set: inout Set<String>, _ key: String) {

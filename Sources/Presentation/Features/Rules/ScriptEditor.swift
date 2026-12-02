@@ -161,7 +161,6 @@ struct ScriptRuleEditor: View {
                 Text("JavaScript").font(PWFont.sectionHeader).foregroundStyle(PWColor.textSecondary)
                 Spacer()
                 Button("Dùng mẫu") { draft.source = ScriptDraft.template }
-                    .controlSize(.small)
             }
             .padding(.horizontal, PWSpace.s4)
             .padding(.vertical, PWSpace.s2)

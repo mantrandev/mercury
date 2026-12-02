@@ -25,7 +25,7 @@ struct OnboardingCard: View {
                 Spacer()
                 Text(verbatim: String(progress.doneCount) + "/3").font(.system(size: 12).monospacedDigit()).foregroundStyle(PWColor.textTertiary)
                 if let onClose {
-                    Button("Đóng", action: onClose).controlSize(.small)
+                    Button("Đóng", action: onClose)
                 }
             }
             .padding(.bottom, PWSpace.s4)
@@ -94,7 +94,7 @@ struct OnboardingStepRow<Action: View>: View {
                         Text("Xong").font(.system(size: 11, weight: .medium)).foregroundStyle(PWColor.success)
                     }
                     Spacer()
-                    action.controlSize(.small)
+                    action
                 }
                 if case .blocked(let message) = state {
                     Text(verbatim: message).font(.system(size: 12)).foregroundStyle(PWColor.warning).fixedSize(horizontal: false, vertical: true)

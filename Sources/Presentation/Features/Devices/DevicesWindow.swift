@@ -91,7 +91,6 @@ struct SimulatorPane: View {
                         .foregroundStyle(PWColor.textPrimary)
                     Spacer()
                     SystemProxyMenuItems(systemProxy: systemProxy)
-                        .controlSize(.small)
                 }
                 .padding(PWSpace.s3)
                 .background(RoundedRectangle(cornerRadius: PWRadius.card).fill(PWColor.bgSurfaceAlt))
@@ -101,7 +100,6 @@ struct SimulatorPane: View {
                 Spacer()
                 if devices.isLoading { ProgressView().controlSize(.small) }
                 Button("Làm mới") { Task { await devices.refresh() } }
-                    .controlSize(.small)
             }
             if let error = devices.listError {
                 InlineBanner(symbol: "exclamationmark.triangle.fill", text: Text(verbatim: error), foreground: PWColor.warning, background: PWColor.warningTint) { EmptyView() }
@@ -211,7 +209,6 @@ struct AndroidEmulatorPane: View {
                     SectionLabel(text: "Thiết bị adb")
                     Spacer()
                     Button("Làm mới") { Task { await devices.refreshAndroid() } }
-                        .controlSize(.small)
                 }
                 if let error = devices.androidError {
                     InlineBanner(symbol: "exclamationmark.triangle.fill", text: Text(verbatim: error), foreground: PWColor.warning, background: PWColor.warningTint) { EmptyView() }
@@ -297,7 +294,6 @@ struct CommandLine: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(text, forType: .string)
             }
-            .controlSize(.small)
         }
         .padding(PWSpace.s2)
         .background(RoundedRectangle(cornerRadius: PWRadius.control).fill(PWColor.bgSurfaceAlt))
@@ -359,7 +355,6 @@ struct PhysicalDevicePane: View {
                                     NSPasteboard.general.clearContents()
                                     NSPasteboard.general.setString(devices.certificateURL, forType: .string)
                                 }
-                                .controlSize(.small)
                             }
                         }
                     }

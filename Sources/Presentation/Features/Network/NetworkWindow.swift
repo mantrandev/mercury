@@ -1,5 +1,7 @@
+import AppKit
 import Domain
 import SwiftUI
+import UniformTypeIdentifiers
 
 public struct NetworkWindow: View {
     public static let windowID = "network"
@@ -34,6 +36,7 @@ public struct NetworkWindow: View {
             case .dns: DNSSpoofingPane(network: network)
             case .externalProxy: ExternalProxyPane(network: network)
             case .reverseProxy: ReverseProxyPane(network: network)
+            case .clientCertificate: ClientCertificatePane(network: network)
             }
         }
         .frame(minWidth: 720, minHeight: 460)
@@ -456,5 +459,116 @@ struct NetworkBadges: View {
                 .accessibilityLabel(Text(verbatim: badge.detail))
             }
         }
+    }
+}
+
+struct ClientCertificatePane: View {
+    let network: NetworkModel
+    @State private var editing: ClientCertificate?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            NetworkPaneHeader(title: "Client Certificate", detail: "Gửi chứng chỉ phía client (mTLS) tới host khớp. Chỉ áp dụng cho host đang bật giải mã.", addTitle: "Thêm") {
+                editing = ClientCertificate(hostPattern: "", certificatePath: "")
+            }
+            List {
+                if network.settings.clientCertificates.isEmpty {
+                    NetworkEmptyText(text: "Chưa có chứng chỉ nào. Ví dụ: api.example.com dùng client.p12")
+                }
+                ForEach(network.settings.clientCertificates) { entry in
+                    NetworkRow(
+                        isEnabled: entry.isEnabled,
+                        title: entry.hostPattern,
+                        subtitle: URL(fileURLWithPath: entry.certificatePath).lastPathComponent,
+                        onToggle: { network.setClientCertificateEnabled(entry.id, $0) },
+                        onEdit: { editing = entry },
+                        onDelete: { network.deleteClientCertificate(entry.id) }
+                    ) {
+                        if let issue = network.clientCertificateIssue(entry) {
+                            Label(issue, systemImage: "exclamationmark.triangle.fill")
+                                .font(.system(size: 11))
+                                .foregroundStyle(PWColor.warning)
+                        }
+                    }
+                }
+            }
+            .listStyle(.inset)
+        }
+        .sheet(item: $editing) { entry in
+            ClientCertificateEditor(entry: entry, issue: network.clientCertificateIssue) { saved in
+                network.saveClientCertificate(saved)
+                editing = nil
+            } onCancel: {
+                editing = nil
+            }
+        }
+    }
+}
+
+struct ClientCertificateEditor: View {
+    @State var entry: ClientCertificate
+    let issue: (ClientCertificate) -> String?
+    let onSave: (ClientCertificate) -> Void
+    let onCancel: () -> Void
+
+    private var password: Binding<String> {
+        Binding { entry.password ?? "" } set: { entry.password = $0.isEmpty ? nil : $0 }
+    }
+
+    private var normalized: ClientCertificate {
+        var saved = entry
+        saved.hostPattern = entry.hostPattern.trimmingCharacters(in: .whitespaces).lowercased()
+        if saved.isPKCS12 { saved.keyPath = nil }
+        return saved
+    }
+
+    private func choose(_ types: [String]) -> String? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = types.compactMap { UTType(filenameExtension: $0) }
+        panel.allowsOtherFileTypes = true
+        panel.canChooseDirectories = false
+        return panel.runModal() == .OK ? panel.url?.path : nil
+    }
+
+    private func fileRow(_ title: String, path: String, types: [String], onPick: @escaping (String) -> Void) -> some View {
+        LabeledContent(title) {
+            HStack {
+                Text(verbatim: path.isEmpty ? "Chưa chọn" : URL(fileURLWithPath: path).lastPathComponent)
+                    .foregroundStyle(path.isEmpty ? PWColor.textTertiary : PWColor.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(path)
+                Spacer()
+                Button("Chọn file…") {
+                    if let picked = choose(types) { onPick(picked) }
+                }
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PWSpace.s3) {
+            Text("Client Certificate").font(.headline)
+            Form {
+                TextField("Host", text: $entry.hostPattern, prompt: Text("api.example.com hoặc *.example.com"))
+                fileRow("Chứng chỉ", path: entry.certificatePath, types: ["p12", "pfx", "pem", "crt", "cer"]) { entry.certificatePath = $0 }
+                if !entry.certificatePath.isEmpty, !entry.isPKCS12 {
+                    fileRow("Private key", path: entry.keyPath ?? "", types: ["pem", "key"]) { entry.keyPath = $0 }
+                }
+                SecureField("Mật khẩu", text: password, prompt: Text("Để trống nếu file không có mật khẩu"))
+            }
+            if !entry.certificatePath.isEmpty, let issue = issue(normalized) {
+                Label(issue, systemImage: "exclamationmark.circle").font(.system(size: 12)).foregroundStyle(PWColor.warning)
+            }
+            HStack {
+                Spacer()
+                Button("Huỷ", action: onCancel).keyboardShortcut(.cancelAction)
+                Button("Lưu") { onSave(normalized) }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(issue(normalized) != nil)
+            }
+        }
+        .padding(PWSpace.s4)
+        .frame(width: 460)
     }
 }

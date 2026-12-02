@@ -163,29 +163,73 @@ public struct ReverseProxyRule: Identifiable, Sendable, Equatable, Codable {
     }
 }
 
+public struct ClientCertificate: Identifiable, Sendable, Equatable, Codable {
+    public var id: UUID
+    public var isEnabled: Bool
+    public var hostPattern: String
+    public var certificatePath: String
+    public var keyPath: String?
+    public var password: String?
+
+    public init(id: UUID = UUID(), isEnabled: Bool = true, hostPattern: String, certificatePath: String, keyPath: String? = nil, password: String? = nil) {
+        self.id = id
+        self.isEnabled = isEnabled
+        self.hostPattern = hostPattern
+        self.certificatePath = certificatePath
+        self.keyPath = keyPath
+        self.password = password
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
+        hostPattern = try container.decode(String.self, forKey: .hostPattern)
+        certificatePath = try container.decode(String.self, forKey: .certificatePath)
+        keyPath = try container.decodeIfPresent(String.self, forKey: .keyPath)
+        password = try container.decodeIfPresent(String.self, forKey: .password)
+    }
+
+    public var isPKCS12: Bool {
+        let lower = certificatePath.lowercased()
+        return lower.hasSuffix(".p12") || lower.hasSuffix(".pfx")
+    }
+
+    public var validationIssue: String? {
+        if hostPattern.trimmingCharacters(in: .whitespaces).isEmpty { return "Chưa nhập host" }
+        if certificatePath.isEmpty { return "Chưa chọn file chứng chỉ" }
+        if !isPKCS12, (keyPath ?? "").isEmpty { return "File PEM cần thêm file private key" }
+        return nil
+    }
+}
+
 public struct NetworkSettings: Sendable, Equatable, Codable {
     public var networkConditions: [NetworkConditionRule]
     public var dnsOverrides: [DNSOverride]
     public var externalProxy: ExternalProxy?
     public var socks: SOCKSSettings
     public var reverseProxies: [ReverseProxyRule]
+    public var clientCertificates: [ClientCertificate]
 
     public init(
         networkConditions: [NetworkConditionRule] = [],
         dnsOverrides: [DNSOverride] = [],
         externalProxy: ExternalProxy? = nil,
         socks: SOCKSSettings = SOCKSSettings(),
-        reverseProxies: [ReverseProxyRule] = []
+        reverseProxies: [ReverseProxyRule] = [],
+        clientCertificates: [ClientCertificate] = []
     ) {
         self.networkConditions = networkConditions
         self.dnsOverrides = dnsOverrides
         self.externalProxy = externalProxy
         self.socks = socks
         self.reverseProxies = reverseProxies
+        self.clientCertificates = clientCertificates
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        clientCertificates = try container.decodeIfPresent([ClientCertificate].self, forKey: .clientCertificates) ?? []
         networkConditions = try container.decodeIfPresent([NetworkConditionRule].self, forKey: .networkConditions) ?? []
         dnsOverrides = try container.decodeIfPresent([DNSOverride].self, forKey: .dnsOverrides) ?? []
         externalProxy = try container.decodeIfPresent(ExternalProxy.self, forKey: .externalProxy)

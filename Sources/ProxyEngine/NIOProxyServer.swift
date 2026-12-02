@@ -99,7 +99,7 @@ public actor NIOProxyServer: ProxyServer {
         remoteGate = gate
         remoteAccessRequests = gate.requests
         ruleEngine = RuleEngine(rules)
-        networkPolicy = NetworkPolicy(network)
+        networkPolicy = NetworkPolicy(network, trustRootsDER: sslProxying?.upstreamTrustRootsDER)
         let center = BreakpointCenter()
         breakpointCenter = center
         breakpointHits = center.hits
@@ -180,6 +180,9 @@ public actor NIOProxyServer: ProxyServer {
 
     public func updateNetworkSettings(_ settings: NetworkSettings) async {
         networkPolicy.update(settings)
+        for issue in networkPolicy.clientCertificateIssues {
+            Self.logger.error("client certificate skipped: \(issue, privacy: .public)")
+        }
         await reconcileListeners()
         Self.logger.notice("network settings updated")
     }

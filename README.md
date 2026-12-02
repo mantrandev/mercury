@@ -11,12 +11,13 @@ A small, fast proxy for macOS that shows you the HTTP and HTTPS traffic of your 
 - Change traffic with rules: Map Local, Map Remote, Block, Breakpoint and JavaScript scripts.
 - Compose a request, send it again, or compare two flows.
 - Slow the network down, spoof DNS, chain to another proxy, or run a reverse proxy.
+- Send a client certificate (mTLS) to the hosts that ask for one. Takes a `.p12` file or a PEM pair.
 - Capture from iOS Simulator, Android Emulator and real devices on the same network.
 - Read bodies as JSON, GraphQL, gRPC, Protobuf, MessagePack, images or hex.
 - Copy a request as cURL, Swift, Python, JavaScript, Kotlin, Go or HTTPie.
 - Save a session and open it later. Sessions are HAR files.
 - Run the same engine from the terminal with `mercury`.
-- Send one terminal window through the proxy with `eval "$(mercury env)"`. Works for curl, Node, Python and Ruby.
+- Send one terminal window through the proxy with `eval "$(mercury env)"`. Works for curl, Node and Python.
 
 ## Run
 
@@ -50,4 +51,4 @@ To see HTTPS, trust the Mercury Root CA once. The app asks on first launch.
 
 Everything is saved in `~/Library/Application Support/Mercury/`: the Root CA, `rules.json` and `network.json`. Nothing leaves your computer.
 
-Not supported yet: HTTP/3, client certificates, auto-update.
+Not supported yet: HTTP/3, auto-update.

@@ -217,7 +217,7 @@ extension HTTPProxyHandler {
         let authority = port == defaultPort ? hostForURL : "\(hostForURL):\(port)"
         var tls: UpstreamTLSParameters?
         if scheme == "https" {
-            guard let context = current.tls?.context ?? mapRemoteTLS else { return nil }
+            guard let context = network.snapshot.clientTLS(for: host, alpn: false) ?? current.tls?.context ?? mapRemoteTLS else { return nil }
             tls = UpstreamTLSParameters(context: context, serverName: host, customRoots: current.tls?.customRoots)
         }
         let target = ProxyTarget(host: host, port: port, authority: authority, originForm: ProxyTarget.originForm(Substring(originForm)) ?? originForm)

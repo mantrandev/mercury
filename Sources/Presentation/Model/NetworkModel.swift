@@ -18,6 +18,7 @@ public enum NetworkTab: String, CaseIterable, Identifiable, Sendable {
     case dns
     case externalProxy
     case reverseProxy
+    case clientCertificate
 
     public var id: String { rawValue }
 
@@ -27,6 +28,7 @@ public enum NetworkTab: String, CaseIterable, Identifiable, Sendable {
         case .dns: "DNS Spoofing"
         case .externalProxy: "External Proxy"
         case .reverseProxy: "Reverse Proxy"
+        case .clientCertificate: "Client Certificate"
         }
     }
 
@@ -36,6 +38,7 @@ public enum NetworkTab: String, CaseIterable, Identifiable, Sendable {
         case .dns: "signpost.right"
         case .externalProxy: "arrow.triangle.turn.up.right.circle"
         case .reverseProxy: "arrow.uturn.left.circle"
+        case .clientCertificate: "person.badge.key"
         }
     }
 }
@@ -59,17 +62,44 @@ public final class NetworkModel {
     public private(set) var liveSOCKSPort: Int?
     @ObservationIgnored public var resolveSOCKSPort: (@MainActor () async -> Int?)?
     @ObservationIgnored public var openWindow: (() -> Void)?
+    @ObservationIgnored public var validateClientCertificate: ((ClientCertificate) -> String?)?
     @ObservationIgnored private let persist: (NetworkSettings) throws -> Void
     @ObservationIgnored private let apply: (NetworkSettings) async -> Void
     @ObservationIgnored private let secrets: SecretStore
+    @ObservationIgnored private let certificateSecrets: @Sendable (UUID) -> SecretStore
 
-    public init(settings: NetworkSettings, persist: @escaping (NetworkSettings) throws -> Void, apply: @escaping (NetworkSettings) async -> Void, secrets: SecretStore) {
+    public init(
+        settings: NetworkSettings,
+        persist: @escaping (NetworkSettings) throws -> Void,
+        apply: @escaping (NetworkSettings) async -> Void,
+        secrets: SecretStore,
+        certificateSecrets: @escaping @Sendable (UUID) -> SecretStore = { _ in SecretStore(read: { nil }, write: { _ in }) }
+    ) {
         var loaded = settings
         if loaded.externalProxy != nil { loaded.externalProxy?.password = secrets.read() }
+        for index in loaded.clientCertificates.indices {
+            loaded.clientCertificates[index].password = certificateSecrets(loaded.clientCertificates[index].id).read()
+        }
         self.settings = loaded
         self.persist = persist
         self.apply = apply
         self.secrets = secrets
+        self.certificateSecrets = certificateSecrets
+    }
+
+    private func storeCertificatePasswords(previous: [ClientCertificate], next: [ClientCertificate]) {
+        let before = Dictionary(previous.map { ($0.id, $0.password) }, uniquingKeysWith: { first, _ in first })
+        let after = Dictionary(next.map { ($0.id, $0.password) }, uniquingKeysWith: { first, _ in first })
+        do {
+            for (id, password) in after where before[id] != .some(password) {
+                try certificateSecrets(id).write(password)
+            }
+            for id in before.keys where after[id] == nil {
+                try certificateSecrets(id).write(nil)
+            }
+        } catch {
+            lastError = "Không lưu được mật khẩu vào Keychain: " + error.localizedDescription
+        }
     }
 
     public func open(_ tab: NetworkTab) {
@@ -82,6 +112,7 @@ public final class NetworkModel {
         change(&next)
         guard next != settings else { return }
         let previousPassword = settings.externalProxy?.password
+        let previousCertificates = settings.clientCertificates
         settings = next
         lastError = nil
         do {
@@ -98,6 +129,7 @@ public final class NetworkModel {
                 lastError = "Không lưu được mật khẩu vào Keychain: " + error.localizedDescription
             }
         }
+        storeCertificatePasswords(previous: previousCertificates, next: next.clientCertificates)
         let apply = apply
         Task { [weak self] in
             await apply(next)
@@ -115,6 +147,10 @@ public final class NetworkModel {
         var merged = next
         if merged.externalProxy != nil {
             merged.externalProxy?.password = settings.externalProxy?.password ?? secrets.read()
+        }
+        for index in merged.clientCertificates.indices {
+            let id = merged.clientCertificates[index].id
+            merged.clientCertificates[index].password = settings.clientCertificates.first { $0.id == id }?.password ?? certificateSecrets(id).read()
         }
         guard merged != settings else { return false }
         settings = merged
@@ -205,6 +241,32 @@ public final class NetworkModel {
 
     public func deleteReverse(_ id: UUID) {
         commit { $0.reverseProxies.removeAll { $0.id == id } }
+    }
+
+    public func clientCertificateIssue(_ certificate: ClientCertificate) -> String? {
+        validateClientCertificate?(certificate) ?? certificate.validationIssue
+    }
+
+    public func saveClientCertificate(_ certificate: ClientCertificate) {
+        commit { settings in
+            if let index = settings.clientCertificates.firstIndex(where: { $0.id == certificate.id }) {
+                settings.clientCertificates[index] = certificate
+            } else {
+                settings.clientCertificates.append(certificate)
+            }
+        }
+    }
+
+    public func setClientCertificateEnabled(_ id: UUID, _ enabled: Bool) {
+        commit { settings in
+            for index in settings.clientCertificates.indices where settings.clientCertificates[index].id == id {
+                settings.clientCertificates[index].isEnabled = enabled
+            }
+        }
+    }
+
+    public func deleteClientCertificate(_ id: UUID) {
+        commit { $0.clientCertificates.removeAll { $0.id == id } }
     }
 
     public func setSOCKSEnabled(_ enabled: Bool) {

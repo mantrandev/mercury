@@ -44,7 +44,34 @@ struct TestPKI {
         get throws { Data(try Self.der(caCertificate)) }
     }
 
-    func serverContext(host: String, expired: Bool = false, alpn: [String] = ["http/1.1"]) throws -> NIOSSLContext {
+    func clientIdentityFiles(in directory: URL) throws -> (certificate: String, key: String) {
+        let key = P256.Signing.PrivateKey()
+        let now = Date()
+        let leaf = try Certificate(
+            version: .v3,
+            serialNumber: CertificateAuthority.randomSerialNumber(),
+            publicKey: Certificate.PublicKey(key.publicKey),
+            notValidBefore: now.addingTimeInterval(-3600),
+            notValidAfter: now.addingTimeInterval(86_400),
+            issuer: caCertificate.subject,
+            subject: try DistinguishedName { CommonName("mercury test client") },
+            signatureAlgorithm: .ecdsaWithSHA256,
+            extensions: try Certificate.Extensions {
+                Critical(BasicConstraints.notCertificateAuthority)
+                Critical(KeyUsage(digitalSignature: true))
+                try ExtendedKeyUsage([.clientAuth])
+            },
+            issuerPrivateKey: Certificate.PrivateKey(caKey)
+        )
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let certificateURL = directory.appending(path: "client.pem")
+        let keyURL = directory.appending(path: "client-key.pem")
+        try leaf.serializeAsPEM().pemString.write(to: certificateURL, atomically: true, encoding: .utf8)
+        try key.pemRepresentation.write(to: keyURL, atomically: true, encoding: .utf8)
+        return (certificateURL.path, keyURL.path)
+    }
+
+    func serverContext(host: String, expired: Bool = false, alpn: [String] = ["http/1.1"], clientCA: NIOSSLCertificate? = nil) throws -> NIOSSLContext {
         let key = P256.Signing.PrivateKey()
         let publicKey = Certificate.PublicKey(key.publicKey)
         let now = expired ? Date().addingTimeInterval(-7 * 86_400) : Date()
@@ -70,6 +97,10 @@ struct TestPKI {
             privateKey: .privateKey(try NIOSSLPrivateKey(bytes: Array(key.derRepresentation), format: .der))
         )
         configuration.applicationProtocols = alpn
+        if let clientCA {
+            configuration.certificateVerification = .noHostnameVerification
+            configuration.trustRoots = .certificates([clientCA])
+        }
         return try NIOSSLContext(configuration: configuration)
     }
 

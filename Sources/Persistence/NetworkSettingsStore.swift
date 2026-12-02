@@ -17,6 +17,9 @@ public struct NetworkSettingsStore: Sendable {
     public static func withoutSecrets(_ settings: NetworkSettings) -> NetworkSettings {
         var copy = settings
         copy.externalProxy?.password = nil
+        for index in copy.clientCertificates.indices {
+            copy.clientCertificates[index].password = nil
+        }
         return copy
     }
 
@@ -48,6 +51,10 @@ public struct KeychainPasswordStore: Sendable {
 
     public static let externalProxy = KeychainPasswordStore(service: "dev.mercury.app.external-proxy", account: "default")
 
+    public static func clientCertificate(_ id: UUID) -> KeychainPasswordStore {
+        KeychainPasswordStore(service: "dev.mercury.app.client-certificate", account: id.uuidString)
+    }
+
     private var query: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
@@ -77,7 +84,7 @@ public struct KeychainPasswordStore: Sendable {
         guard update == errSecItemNotFound else { throw KeychainError.status(update) }
         var item = query
         item[kSecValueData as String] = data
-        item[kSecAttrLabel as String] = "Mercury external proxy"
+        item[kSecAttrLabel as String] = service.hasSuffix("client-certificate") ? "Mercury client certificate" : "Mercury external proxy"
         let status = SecItemAdd(item as CFDictionary, nil)
         guard status == errSecSuccess else { throw KeychainError.status(status) }
     }

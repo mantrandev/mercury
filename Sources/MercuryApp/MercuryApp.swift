@@ -85,9 +85,14 @@ struct MercuryApp: App {
             settings: (try? networkStore.load()) ?? NetworkSettings(),
             persist: { try networkStore.save($0) },
             apply: { [weak model] settings in await model?.updateNetworkSettings(settings) },
-            secrets: SecretStore(read: { keychain.read() }, write: { try keychain.write($0) })
+            secrets: SecretStore(read: { keychain.read() }, write: { try keychain.write($0) }),
+            certificateSecrets: { id in
+                let store = KeychainPasswordStore.clientCertificate(id)
+                return SecretStore(read: { store.read() }, write: { try store.write($0) })
+            }
         )
         model.network = network
+        network.validateClientCertificate = { ClientCertificateValidator.issue($0) }
         network.resolveSOCKSPort = { await liveServer.server?.socksPort }
         Task { await network.applyCurrent() }
         _network = State(initialValue: network)

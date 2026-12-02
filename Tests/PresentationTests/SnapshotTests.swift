@@ -120,7 +120,8 @@ struct SnapshotTests {
                 dnsOverrides: [DNSOverride(hostPattern: "api.acme.dev", address: "10.0.0.12"), DNSOverride(isEnabled: false, hostPattern: "*.staging.acme.dev", address: "192.168.1.20")],
                 externalProxy: ExternalProxy(kind: .http, host: "proxy.corp.local", port: 3128, username: "lan", bypassHosts: ["*.local", "10.0.0.0/8"]),
                 socks: SOCKSSettings(isEnabled: true, port: 9093),
-                reverseProxies: [ReverseProxyRule(listenPort: 8081, target: "https://api.acme.dev", preserveHostHeader: true)]
+                reverseProxies: [ReverseProxyRule(listenPort: 8081, target: "https://api.acme.dev", preserveHostHeader: true)],
+                clientCertificates: [ClientCertificate(hostPattern: "api.acme.dev", certificatePath: "/Users/dev/certs/acme-client.p12")]
             ),
             persist: { _ in },
             apply: { _ in },
@@ -239,6 +240,8 @@ struct SnapshotTests {
                 try write(renderView(NetworkWindow(network: network), size: NSSize(width: 820, height: 520), appearance: appearance, title: "Mạng"), name: "network-\(tab.rawValue)-\(suffix).png", directory: directory)
             }
         }
+        network.tab = .clientCertificate
+        try write(renderView(NetworkWindow(network: network), size: NSSize(width: 900, height: 420), appearance: .darkAqua, title: "Mạng"), name: "network-clientCertificate-dark.png", directory: directory)
         network.tab = .dns
         try write(renderView(NetworkWindow(network: network), size: NSSize(width: 820, height: 420), appearance: .darkAqua, title: "Mạng"), name: "network-dns-dark.png", directory: directory)
         network.tab = .reverseProxy

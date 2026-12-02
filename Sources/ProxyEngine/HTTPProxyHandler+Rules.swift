@@ -228,7 +228,7 @@ extension HTTPProxyHandler {
         }
         var tls: UpstreamTLSParameters?
         if newScheme == "https" {
-            guard let context = route.tls?.context ?? mapRemoteTLS else {
+            guard let context = network.snapshot.clientTLS(for: newHost, alpn: false) ?? route.tls?.context ?? mapRemoteTLS else {
                 fail(exchange, status: .badGateway, reason: .upstreamTLSFailed, message: FailureMessage.noTLSContext, context: context)
                 return
             }

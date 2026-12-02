@@ -956,11 +956,11 @@ final class HTTPProxyHandler: ChannelDuplexHandler, RemovableChannelHandler {
         let authority = reverse.preserveHostHeader ? (request.head.headers.first(name: "host") ?? reverse.authority) : reverse.authority
         var tls: UpstreamTLSParameters?
         if reverse.scheme == "https" {
-            guard let mapRemoteTLS else {
+            guard let reverseTLS = network.snapshot.clientTLS(for: reverse.host, alpn: false) ?? mapRemoteTLS else {
                 fail(exchange, status: .badGateway, reason: .upstreamTLSFailed, message: FailureMessage.noTLSContext, context: context)
                 return
             }
-            tls = UpstreamTLSParameters(context: mapRemoteTLS, serverName: reverse.host, customRoots: nil)
+            tls = UpstreamTLSParameters(context: reverseTLS, serverName: reverse.host, customRoots: nil)
         }
         runInterceptors(
             exchange,

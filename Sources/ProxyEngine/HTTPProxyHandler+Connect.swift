@@ -361,7 +361,7 @@ extension HTTPProxyHandler {
                     host: host,
                     port: port,
                     serverName: serverName,
-                    tls: interceptor.upstreamContextALPN,
+                    tls: network.snapshot.clientTLS(for: serverName, alpn: true) ?? interceptor.upstreamContextALPN,
                     customRoots: interceptor.customRoots,
                     readTimeout: self.timeouts.read,
                     eventLoop: channel.eventLoop
@@ -398,7 +398,7 @@ extension HTTPProxyHandler {
                         port: port,
                         serverName: serverName,
                         stages: stagesBeforeTLS,
-                        upstreamTLS: interceptor.upstreamContext,
+                        upstreamTLS: network.snapshot.clientTLS(for: serverName, alpn: false) ?? interceptor.upstreamContext,
                         customRoots: interceptor.customRoots,
                         connectGuard: connectGuard,
                         helloTimer: timer,

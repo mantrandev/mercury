@@ -1,5 +1,6 @@
 import Domain
 import Foundation
+import os
 import Persistence
 import Testing
 @testable import Presentation
@@ -143,5 +144,31 @@ struct NetworkSettingsTests {
         #expect(await first.networkUpdates.last?.socks.isEnabled == true)
         #expect(model.currentNetwork.socks.isEnabled)
         await model.stop()
+    }
+
+    @Test func clientCertificatePasswordStaysOutOfFileAndComesBackFromSecrets() async throws {
+        let store = tempStore()
+        let boxes = OSAllocatedUnfairLock(initialState: [UUID: SecretBox]())
+        let secrets: @Sendable (UUID) -> SecretStore = { id in
+            boxes.withLock { all in
+                if all[id] == nil { all[id] = SecretBox() }
+                return all[id]!.store
+            }
+        }
+        let model = NetworkModel(settings: NetworkSettings(), persist: { try store.save($0) }, apply: { _ in }, secrets: SecretBox().store, certificateSecrets: secrets)
+        let certificate = ClientCertificate(hostPattern: "api.acme.dev", certificatePath: "/tmp/client.p12", password: "p12-PW")
+        model.saveClientCertificate(certificate)
+
+        let text = try String(contentsOf: store.url, encoding: .utf8)
+        #expect(!text.contains("p12-PW"))
+        #expect(text.contains("/tmp/client.p12"))
+        #expect(boxes.withLock { $0[certificate.id]?.current } == "p12-PW")
+
+        let reopened = NetworkModel(settings: try store.load(), persist: { try store.save($0) }, apply: { _ in }, secrets: SecretBox().store, certificateSecrets: secrets)
+        #expect(reopened.settings.clientCertificates == [certificate])
+
+        reopened.deleteClientCertificate(certificate.id)
+        #expect(boxes.withLock { $0[certificate.id]?.current } == nil)
+        #expect(try store.load().clientCertificates.isEmpty)
     }
 }

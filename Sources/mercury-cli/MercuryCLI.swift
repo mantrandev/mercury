@@ -20,7 +20,9 @@ struct MercuryCLI {
                         [--dns <host-pattern>=<ip>]... [--upstream-proxy <http|socks5>://[user:pass@]host:port]
                         [--bypass <host-pattern>]... [--socks] [--socks-port <n>] [--reverse <port>=<http(s)://target>]...
                         [--reverse-keep-host] [--remote] [--allow <ip|cidr>]...
+                        [--client-cert <host-pattern>=<file.p12>|<cert.pem>:<key.pem>]...
            Mật khẩu proxy ngoài có thể đặt qua biến môi trường MERCURY_UPSTREAM_PROXY_PASSWORD để không lộ trên dòng lệnh.
+           Mật khẩu của file client certificate đặt qua biến môi trường MERCURY_CLIENT_CERT_PASSWORD.
            mercury ca export <path>
            mercury ca install-instructions
            mercury rules list
@@ -257,6 +259,19 @@ struct MercuryCLI {
                 let pair = value.split(separator: "=", maxSplits: 1).map(String.init)
                 guard pair.count == 2, !pair[0].isEmpty, !pair[1].isEmpty else { return nil }
                 network.dnsOverrides.append(DNSOverride(hostPattern: pair[0], address: pair[1]))
+            case "--client-cert":
+                guard let value = remaining.popFirst() else { return nil }
+                let pair = value.split(separator: "=", maxSplits: 1).map(String.init)
+                guard pair.count == 2, !pair[0].isEmpty, !pair[1].isEmpty else { return nil }
+                let files = pair[1].split(separator: ":", maxSplits: 1).map(String.init)
+                let certificate = ClientCertificate(
+                    hostPattern: pair[0],
+                    certificatePath: files[0],
+                    keyPath: files.count == 2 ? files[1] : nil,
+                    password: ProcessInfo.processInfo.environment["MERCURY_CLIENT_CERT_PASSWORD"]
+                )
+                if let issue = ClientCertificateValidator.issue(certificate) { fail("client certificate \(pair[0]): \(issue)", code: 64) }
+                network.clientCertificates.append(certificate)
             case "--upstream-proxy":
                 guard let value = remaining.popFirst(), let proxy = parseUpstreamProxy(value) else { return nil }
                 network.externalProxy = proxy

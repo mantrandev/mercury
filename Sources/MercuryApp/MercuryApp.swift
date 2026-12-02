@@ -218,36 +218,42 @@ struct MercuryApp: App {
         Window("Breakpoint", id: BreakpointWindow.windowID) {
             BreakpointWindow(model: model)
                 .tint(PWColor.accent)
+                .controlSize(.large)
         }
         .defaultSize(width: 720, height: 640)
 
         Window("Rules", id: RulesWindow.windowID) {
             RulesWindow(rules: rules)
                 .tint(PWColor.accent)
+                .controlSize(.large)
         }
         .defaultSize(width: 760, height: 620)
 
         Window("Compose", id: ComposeWindow.windowID) {
             ComposeWindow(compose: compose)
                 .tint(PWColor.accent)
+                .controlSize(.large)
         }
         .defaultSize(width: 980, height: 640)
 
         Window("Thiết bị", id: DevicesWindow.windowID) {
             DevicesWindow(devices: devices, systemProxy: model.systemProxy)
                 .tint(PWColor.accent)
+                .controlSize(.large)
         }
         .defaultSize(width: 760, height: 560)
 
         Window("Mạng", id: NetworkWindow.windowID) {
             NetworkWindow(network: network)
                 .tint(PWColor.accent)
+                .controlSize(.large)
         }
         .defaultSize(width: 820, height: 560)
 
         Window("So sánh", id: CompareWindow.windowID) {
             CompareWindow(compare: compare)
                 .tint(PWColor.accent)
+                .controlSize(.large)
         }
         .defaultSize(width: 1200, height: 760)
 
@@ -262,6 +268,7 @@ struct MercuryApp: App {
         Settings {
             CertificateSettingsView(model: model)
                 .tint(PWColor.accent)
+                .controlSize(.large)
         }
 
         MenuBarExtra {

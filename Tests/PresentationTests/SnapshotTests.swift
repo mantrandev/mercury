@@ -34,7 +34,7 @@ struct SnapshotTests {
         ]
         model.network = sampleNetwork()
         model.selection = selection
-        let hosting = NSHostingView(rootView: MainWindow(model: model, inspectorPresented: true))
+        let hosting = NSHostingView(rootView: MainWindow(model: model, inspectorPresented: true).controlSize(.large))
         hosting.sceneBridgingOptions = [.toolbars, .title]
         let window = FocusedWindow(
             contentRect: NSRect(x: -20_000, y: -20_000, width: 1440, height: 900),
@@ -67,7 +67,7 @@ struct SnapshotTests {
 
     private func renderView<V: View>(_ view: V, size: NSSize, appearance: NSAppearance.Name, title: String = "Rules") -> NSBitmapImageRep {
         _ = NSApplication.shared
-        let hosting = NSHostingView(rootView: view)
+        let hosting = NSHostingView(rootView: view.controlSize(.large))
         let window = FocusedWindow(contentRect: NSRect(origin: NSPoint(x: -20_000, y: -20_000), size: size), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: appearance)

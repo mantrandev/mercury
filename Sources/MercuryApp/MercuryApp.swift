@@ -208,7 +208,7 @@ struct MercuryApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: MenuBarContent.mainWindowID) {
             MainWindow(model: model)
         }
         .defaultSize(width: 1440, height: 900)
@@ -262,6 +262,12 @@ struct MercuryApp: App {
         Settings {
             CertificateSettingsView(model: model)
                 .tint(PWColor.accent)
+        }
+
+        MenuBarExtra {
+            MenuBarContent(model: model, terminalExports: Self.terminalExports)
+        } label: {
+            Image(nsImage: MenuBarIcon.image)
         }
     }
 }

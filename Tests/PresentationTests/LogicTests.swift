@@ -252,3 +252,11 @@ struct IncrementalFilterTests {
         }
     }
 }
+
+struct MenuBarContentTests {
+    @Test func statusTextNamesTheAddressAndRecordingState() {
+        #expect(MenuBarContent.statusText(.running(host: "127.0.0.1", port: 9090), isRecording: true) == "Đang ghi · 127.0.0.1:9090")
+        #expect(MenuBarContent.statusText(.running(host: "127.0.0.1", port: 9090), isRecording: false) == "Tạm dừng ghi · 127.0.0.1:9090")
+        #expect(MenuBarContent.statusText(.stopped, isRecording: true) == "Proxy đã dừng")
+    }
+}

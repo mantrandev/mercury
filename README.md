@@ -18,6 +18,7 @@ A small, fast proxy for macOS that shows you the HTTP and HTTPS traffic of your 
 - Save a session and open it later. Sessions are HAR files.
 - Run the same engine from the terminal with `mercury`.
 - Send one terminal window through the proxy with `eval "$(mercury env)"`. Works for curl, Node and Python.
+- Pause recording or turn the system proxy on and off from the menu bar.
 
 ## Run
 

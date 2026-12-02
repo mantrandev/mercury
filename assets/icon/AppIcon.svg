@@ -15,7 +15,7 @@
     <path d="M203 100V924M306 100V924M409 100V924M512 100V924M615 100V924M718 100V924M821 100V924"/>
     <path d="M100 203H924M100 306H924M100 409H924M100 512H924M100 615H924M100 718H924M100 821H924"/>
   </g>
-  <rect x="112" y="112" width="800" height="800" rx="173" fill="none" stroke="#0B0F14" stroke-width="24"/>
+  <rect x="112" y="112" width="800" height="800" rx="173" fill="none" stroke="#3A4656" stroke-width="24"/>
   <g transform="rotate(-22 512 512)" fill="none">
     <ellipse cx="512" cy="512" rx="372" ry="112" stroke="#0B0F14" stroke-width="72"/>
     <ellipse cx="512" cy="512" rx="372" ry="112" stroke="#D6DDE7" stroke-width="28"/>

@@ -11,7 +11,7 @@
     </clipPath>
   </defs>
   <rect x="100" y="100" width="824" height="824" rx="185" fill="#1C232D"/>
-  <rect x="112" y="112" width="800" height="800" rx="173" fill="none" stroke="#0B0F14" stroke-width="24"/>
+  <rect x="112" y="112" width="800" height="800" rx="173" fill="none" stroke="#3A4656" stroke-width="24"/>
   <g transform="rotate(-22 512 512)" fill="none">
     <ellipse cx="512" cy="512" rx="348" ry="112" stroke="#0B0F14" stroke-width="96"/>
     <ellipse cx="512" cy="512" rx="348" ry="112" stroke="#D6DDE7" stroke-width="44"/>

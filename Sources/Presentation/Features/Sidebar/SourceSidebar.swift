@@ -9,6 +9,7 @@ struct SidebarRow<Icon: View>: View {
     var indent: CGFloat = 0
     var fontSize: CGFloat = 13
     var disclosure: Bool?
+    var reservesDisclosure = false
     var onDisclosure: () -> Void = {}
     var showsCount = true
     @ViewBuilder var icon: Icon
@@ -17,23 +18,8 @@ struct SidebarRow<Icon: View>: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: PWSpace.s2) {
-                Group {
-                    if let disclosure {
-                        Image(systemName: disclosure ? "chevron.down" : "chevron.right")
-                            .font(.system(size: 9, weight: .semibold))
-                            .contentShape(Rectangle())
-                            .onTapGesture(perform: onDisclosure)
-                            .accessibilityLabel(Text(disclosure ? "Thu gọn" : "Mở rộng"))
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityAction(.default, onDisclosure)
-                    } else {
-                        Color.clear
-                    }
-                }
-                .frame(width: 10)
-                .foregroundStyle(selected ? PWColor.textOnAccent : PWColor.textTertiary)
                 icon
-                    .frame(width: 18)
+                    .frame(width: 16)
                     .foregroundStyle(selected ? PWColor.textOnAccent : PWColor.textSecondary)
                 Text(verbatim: title)
                     .font(.system(size: fontSize))
@@ -54,8 +40,26 @@ struct SidebarRow<Icon: View>: View {
                         .font(.system(size: 11).monospacedDigit())
                         .foregroundStyle(selected ? PWColor.textOnAccent : PWColor.textTertiary)
                 }
+                if disclosure != nil || reservesDisclosure {
+                    Group {
+                        if let disclosure {
+                            Image(systemName: disclosure ? "chevron.down" : "chevron.right")
+                                .font(.system(size: 10, weight: .semibold))
+                                .frame(width: 16, height: 28)
+                                .contentShape(Rectangle())
+                                .onTapGesture(perform: onDisclosure)
+                                .accessibilityLabel(Text(disclosure ? "Thu gọn" : "Mở rộng"))
+                                .accessibilityAddTraits(.isButton)
+                                .accessibilityAction(.default, onDisclosure)
+                        } else {
+                            Color.clear
+                        }
+                    }
+                    .frame(width: 10)
+                    .foregroundStyle(selected ? PWColor.textOnAccent : PWColor.textTertiary)
+                }
             }
-            .padding(.leading, PWSpace.s1 + indent)
+            .padding(.leading, PWSpace.s2 + indent)
             .padding(.trailing, PWSpace.s2)
             .frame(height: 28)
             .background {
@@ -91,7 +95,7 @@ struct SourceSidebar: View {
             .font(PWFont.sectionHeader)
             .foregroundStyle(PWColor.textTertiary)
             .padding(.leading, PWSpace.s2)
-            .padding(.top, PWSpace.s3)
+            .padding(.top, PWSpace.s4)
             .padding(.bottom, PWSpace.s1)
     }
 
@@ -106,7 +110,7 @@ struct SourceSidebar: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: PWSpace.half) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 header("Phiên")
                 SidebarRow(title: "Tất cả", count: model.sidebarTotal, selected: model.currentScope == .all, icon: { symbol("tray.full") }) { select(.all) }
                 SidebarRow(title: "Đã ghim", count: model.pinnedCount, selected: model.currentScope == .pinned, icon: { symbol("pin") }) { select(.pinned) }
@@ -133,6 +137,7 @@ struct SourceSidebar: View {
                             errorCount: app.errorCount,
                             selected: model.currentScope == .app(app.key),
                             disclosure: app.domains.isEmpty ? nil : open,
+                            reservesDisclosure: true,
                             onDisclosure: { toggle(&expandedApps, app.key) },
                             icon: {
                                 if app.isRemoteDevice {
@@ -148,8 +153,9 @@ struct SourceSidebar: View {
                                     title: domain.host,
                                     count: domain.count,
                                     selected: model.currentScope == .appDomain(app.key, domain.host),
-                                    indent: 20,
+                                    indent: 24,
                                     fontSize: 12,
+                                    reservesDisclosure: true,
                                     icon: { symbol("globe", size: 12).foregroundStyle(PWColor.textTertiary) }
                                 ) { select(.appDomain(app.key, domain.host)) }
                             }
@@ -161,6 +167,7 @@ struct SourceSidebar: View {
                     title: "Tất cả domain",
                     count: model.domainGroups.count,
                     disclosure: model.domainGroups.isEmpty ? nil : domainsOpen,
+                    reservesDisclosure: true,
                     onDisclosure: { domainsOpen.toggle() },
                     icon: { symbol("globe") }
                 ) { domainsOpen.toggle() }
@@ -172,9 +179,10 @@ struct SourceSidebar: View {
                             count: group.count,
                             errorCount: group.errorCount,
                             selected: model.currentScope == .domain(group.domain),
-                            indent: 12,
+                            indent: 24,
                             fontSize: 12,
                             disclosure: group.hosts.count > 1 ? open : nil,
+                            reservesDisclosure: true,
                             onDisclosure: { toggle(&expandedDomains, group.domain) },
                             icon: { symbol("globe", size: 12).foregroundStyle(PWColor.textTertiary) }
                         ) { select(.domain(group.domain)) }
@@ -184,8 +192,9 @@ struct SourceSidebar: View {
                                     title: host.host,
                                     count: host.count,
                                     selected: model.currentScope == .host(host.host),
-                                    indent: 32,
+                                    indent: 48,
                                     fontSize: 12,
+                                    reservesDisclosure: true,
                                     icon: { symbol("network", size: 11).foregroundStyle(PWColor.textTertiary) }
                                 ) { select(.host(host.host)) }
                             }

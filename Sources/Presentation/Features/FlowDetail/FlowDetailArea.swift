@@ -90,15 +90,12 @@ struct TunnelEmptyState: View {
                 Button {
                     actions.enableHost(record.host)
                 } label: {
-                    HStack(spacing: PWSpace.s2) {
-                        Text("Bật giải mã cho domain này")
-                        Text(verbatim: "⌥↩").foregroundStyle(Color.white.opacity(0.7))
-                    }
+                    Text("Bật giải mã cho domain này")
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(PWColor.iris)
                 .controlSize(.large)
                 .keyboardShortcut(.return, modifiers: .option)
+                .help("Bật giải mã cho domain này (⌥↩)")
                 if let key = record.appKey, let name = record.appName {
                     Text("hoặc")
                         .font(.system(size: 11))
@@ -132,8 +129,8 @@ struct FlowURLBar: View {
                 Text(verbatim: record.httpProtocol.rawValue)
                     .font(PWFont.badge)
                     .foregroundStyle(PWColor.textSecondary)
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 1)
+                    .padding(.horizontal, PWSpace.s1)
+                    .padding(.vertical, PWSpace.half)
                     .overlay(RoundedRectangle(cornerRadius: PWRadius.badge).strokeBorder(PWColor.borderStrong, lineWidth: 1))
                     .help(record.flow.request.httpVersion)
             }
@@ -150,9 +147,8 @@ struct FlowURLBar: View {
                     Text(verbatim: PWSemantic.whyLabel(record.flow.reason)).font(.system(size: 12))
                 }
                 .foregroundStyle(PWColor.accentText)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.borderless)
             .keyboardShortcut("i", modifiers: .command)
             .help("Xem đường đi trong Pipeline Inspector (⌘I)")
         }
@@ -337,6 +333,7 @@ struct TabButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -376,7 +373,7 @@ struct HeaderGrid: View {
                                 .textSelection(.enabled)
                                 .help(row.value)
                         }
-                        .padding(.vertical, 4)
+                        .padding(.vertical, PWSpace.s1)
                     }
                 }
                 .padding(.horizontal, PWSpace.s4)

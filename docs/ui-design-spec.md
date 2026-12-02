@@ -1,10 +1,10 @@
 # Mercury: thiết kế UI/UX
 
-Bản sắc Iris + Rail: mỗi dòng flow tự trả lời "vì sao", Pipeline Inspector kể lại đường đi. Nền tảng macOS 14+, SwiftUI. Bản gốc: `~/.agent/artifacts/proxy-woman-ui-design.html`. Các mục từ "Premium pass" trở xuống thay cho chỗ tương ứng ở trên.
+Bản sắc Mint + Rail: mỗi dòng flow tự trả lời "vì sao", Pipeline Inspector kể lại đường đi. Nền tảng macOS 14+, SwiftUI. Bản gốc: `~/.agent/artifacts/proxy-woman-ui-design.html`. Các mục từ "Premium pass" trở xuống thay cho chỗ tương ứng ở trên.
 
 ## Kết luận
 
-- **Bản sắc: "Iris + Rail".** Accent là màu tím Iris `#5B3FD9`. Motif là một đường ray dọc nối các bước handler. Ray xuất hiện ở Pipeline Inspector, ở cột "Đường đi" của bảng, và ở màn hướng dẫn lần đầu. Proxyman không dùng hai thứ này.
+- **Bản sắc: "Mint + Rail".** Accent là màu xanh Mint của Mercury `#0E6B47` (chữ trên nền tối: `#6EE0A8`). Motif là một đường ray dọc nối các bước handler. Ray xuất hiện ở Pipeline Inspector, ở cột "Đường đi" của bảng, và ở màn hướng dẫn lần đầu. Proxyman không dùng hai thứ này.
 - **Mỗi dòng flow tự trả lời "vì sao".** Bảng có thêm cột "Đường đi" rộng 40pt, gồm 2 icon: TLS (giải mã, tunnel, lỗi) và Rule (sửa, chặn, dừng). Dòng CONNECT chưa giải mã ghi lý do ngay ở cột Path.
 - **Pipeline Inspector là cột phải, mở mặc định từ 1180pt trở lên.** Bước quyết định có node hình thoi. Bước hành động có node hình tròn. Nhánh không đi hiện mờ, rail nét đứt. Inspector tách phần **Kết nối** (dùng chung cho nhiều flow) và phần **Flow**.
 - **Một nguồn lọc.** Sidebar, chip và ô tìm đều ghi token vào một ô `.searchable` trên toolbar. Không có ô lọc thứ hai.
@@ -29,29 +29,29 @@ Token nằm trong asset catalog. Mỗi token có 4 biến thể: Light, Dark, Li
 
 | Token | Vai trò | Light | Dark | Ghi chú |
 | --- | --- | --- | --- | --- |
-| `bg.window` | Nền cửa sổ, thanh chip, status bar | `#F5F5F7` | `#17171B` |  |
-| `bg.sidebar` | Sidebar | material `.sidebar` | material `.sidebar` | Khi bật Reduce Transparency: `#ECECEF` / `#222227` |
-| `bg.surface` | Bảng flow, pane, inspector | `#FFFFFF` | `#1D1D22` |  |
-| `bg.surfaceAlt` | Dòng zebra | `#F8F8FA` | `#212127` |  |
-| `bg.selection` | Dòng chọn, cửa sổ đang focus | `#5B3FD9` | `#5B3FD9` | Cùng một giá trị cho cả hai chế độ |
-| `bg.selectionInactive` | Dòng chọn, cửa sổ không focus | `#DCDCE3` | `#34343C` |  |
-| `border.subtle` | Đường chia vùng, viền chip chưa chọn | `#E4E4E9` | `#2D2D34` | Chỉ để trang trí |
-| `border.strong` | Viền khi bật Increase Contrast, viền badge CONNECT | `#B8B8C2` | `#4A4A55` |  |
-| `text.primary` | Chữ chính | `#1C1C21` | `#ECECF1` |  |
-| `text.secondary` | Header cột, nhãn, số đếm | `#5C5C68` | `#A4A4B0` |  |
-| `text.tertiary` | Query, port, placeholder, bước bị bỏ qua | `#6B6B77` | `#8A8A96` | Không dùng trên `bg.sidebar` |
+| `bg.window` | Nền cửa sổ, thanh chip, status bar | `#F4F6F8` | `#14181D` |  |
+| `bg.sidebar` | Sidebar | material `.sidebar` | material `.sidebar` | Khi bật Reduce Transparency: `#E9EDF1` / `#1C232D` |
+| `bg.surface` | Bảng flow, pane, inspector | `#FFFFFF` | `#191E25` |  |
+| `bg.surfaceAlt` | Dòng zebra | `#F8FAFB` | `#1D232B` |  |
+| `bg.selection` | Dòng chọn, cửa sổ đang focus | `#0E6B47` | `#0E6B47` | Cùng một giá trị cho cả hai chế độ |
+| `bg.selectionInactive` | Dòng chọn, cửa sổ không focus | `#D9DFE6` | `#2F3843` |  |
+| `border.subtle` | Đường chia vùng, viền chip chưa chọn | `#E1E6EB` | `#28313D` | Chỉ để trang trí |
+| `border.strong` | Viền khi bật Increase Contrast, viền badge CONNECT | `#B4BDC8` | `#445060` |  |
+| `text.primary` | Chữ chính | `#171C22` | `#E9EDF2` |  |
+| `text.secondary` | Header cột, nhãn, số đếm | `#55606D` | `#9DA8B5` |  |
+| `text.tertiary` | Query, port, placeholder, bước bị bỏ qua | `#626D7A` | `#8792A0` | Không dùng trên `bg.sidebar` |
 | `text.onAccent` | Chữ trên nền accent | `#FFFFFF` | `#FFFFFF` |  |
-| `accent.text` | Link, icon "đã giải mã", node đang chọn | `#5B3FD9` | `#A596FF` |  |
-| `accent.fill` | Nút chính, chip đã chọn | `#5B3FD9` | `#5B3FD9` | Dark không dùng `#A596FF` làm nền, vì chữ trắng chỉ đạt 2,5:1 |
-| `accent.tint` | Nền badge "Mở", nền bước đang chọn | `#EBE8FA` | `#35334A` |  |
-| `success` / `success.tint` | Proxy đang chạy, 2xx | `#15703D` / `#E3EEE8` | `#45C982` / `#243C33` |  |
-| `warning` / `warning.tint` | 4xx, bị rule sửa, breakpoint, cảnh báo | `#9A5B00` / `#F3EBE0` | `#F0A83E` / `#433627` |  |
-| `error` / `error.tint` | 5xx, lỗi TLS, chặn, proxy lỗi | `#C8243A` / `#F8E5E7` | `#FF6B78` / `#462B31` |  |
-| `info` / `info.tint` | Banner thông tin, GET | `#1F64C2` / `#E4ECF8` | `#5EA8FF` / `#29364A` |  |
+| `accent.text` | Link, icon "đã giải mã", node đang chọn | `#0E6B47` | `#6EE0A8` |  |
+| `accent.fill` | Nút chính, chip đã chọn | `#0E6B47` | `#0E6B47` | Dark không dùng `#6EE0A8` làm nền, vì chữ trắng không đủ tương phản |
+| `accent.tint` | Nền badge "Mở", nền bước đang chọn | `#E2EDE9` | `#28413D` |  |
+| `success` / `success.tint` | Proxy đang chạy, 2xx | `#15703D` / `#E3EEE8` | `#45C982` / `#213D36` |  |
+| `warning` / `warning.tint` | 4xx, bị rule sửa, breakpoint, cảnh báo | `#9A5B00` / `#F3EBE0` | `#F0A83E` / `#40372A` |  |
+| `error` / `error.tint` | 5xx, lỗi TLS, chặn, proxy lỗi | `#C8243A` / `#F8E5E7` | `#FF6B78` / `#422C34` |  |
+| `info` / `info.tint` | Banner thông tin, GET | `#1F64C2` / `#E4ECF8` | `#5EA8FF` / `#25374C` |  |
 
 Quy tắc cho tint: nền badge và banner là màu chữ phủ 12% (Light) hoặc 18% (Dark) lên `bg.surface`. Giá trị hex ở trên là kết quả đã trộn.
 
-Accent và cài đặt hệ thống: nếu người dùng chọn accent "Nhiều màu" trong System Settings, app dùng Iris. Nếu họ chọn một màu khác, macOS dùng màu đó cho dòng chọn và focus ring. Xem mục "Chưa chắc chắn".
+Accent và cài đặt hệ thống: nếu người dùng chọn accent "Nhiều màu" trong System Settings, app dùng Mint. Nếu họ chọn một màu khác, dòng chọn dùng `selectedContentBackgroundColor`, nút chính và `accent.fill` dùng `controlAccentColor`. `accent.text` và `accent.tint` luôn là Mint.
 
 ### 1.2 Màu method
 
@@ -169,11 +169,11 @@ Bảng có zebra (`bg.surfaceAlt`). Không kẻ đường dọc. Không kẻ đ�
 | Badge method (chữ / nền tint), thấp nhất | 4,6 (PUT, DELETE) | 4,6 (DELETE) | Đạt, sát ngưỡng |
 | Badge status (chữ / nền tint), thấp nhất | 4,6 (4xx, 5xx) | 4,6 (5xx) | Đạt, sát ngưỡng |
 | Badge "Mở" | 5,5 | 4,9 | Đạt |
-| Badge trên dòng đang chọn (chữ trắng / trắng 16% trên Iris) | 4,7 | 4,7 | Đạt, sát ngưỡng |
+| Badge trên dòng đang chọn (chữ trắng / trắng 16% trên Mint) | 4,7 | 4,7 | Đạt, sát ngưỡng |
 | `text.tertiary` / `bg.sidebar` (fallback) | 4,5 | 4,6 | Sát ngưỡng. **Không dùng tertiary ở sidebar.** |
 | `border.strong` / `bg.surface` (thành phần không phải chữ, cần 3:1) | 2,0 | 1,9 | **Không đạt.** Vì vậy viền không bao giờ là tín hiệu duy nhất. |
 
-Trên dòng đang chọn, badge đổi sang kiểu "đảo": chữ trắng, nền trắng 16%, viền trắng 1pt. Nếu không đổi, chữ màu trên nền Iris không đọc được.
+Trên dòng đang chọn, badge đổi sang kiểu "đảo": chữ trắng, nền trắng 16%, viền trắng 1pt. Nếu không đổi, chữ màu trên nền Mint không đọc được.
 
 ## 2. Bố cục màn hình chính
 
@@ -912,7 +912,7 @@ Quy tắc:
 | Mục | Loại | Đề xuất |
 | --- | --- | --- |
 | Ngôn ngữ UI mặc định: tiếng Việt hay tiếng Anh | Cần chọn | Spec viết tiếng Việt. Dùng String Catalog để có cả hai |
-| Accent Iris hay theo accent hệ thống | Cần chọn | Iris khi người dùng chọn "Nhiều màu"; theo hệ thống khi họ chọn màu khác (đúng HIG). Badge kiểu đảo chưa kiểm với accent vàng và graphite |
+| Accent Mint hay theo accent hệ thống | Cần chọn | Mint khi người dùng chọn "Nhiều màu"; theo hệ thống khi họ chọn màu khác (đúng HIG). Badge kiểu đảo chưa kiểm với accent vàng và graphite |
 | Inspector mở mặc định | Cần chọn | Mở từ 1180pt trở lên. Ngược lại người dùng phải tự bật |
 | ⌘. cho tạm dừng ghi | Cần chọn | Trùng nghĩa "Hủy" của macOS. Phương án khác: ⌘⇧R |
 | Cột Time có thanh waterfall nhỏ hay không | Cần chọn | Spec chọn không, chỉ đổi màu + icon khi > 1 s. Waterfall nằm ở inspector |
@@ -930,7 +930,7 @@ Quy tắc:
 
 ## Premium pass (2026-11-01)
 
-Nguyên tắc: màu chỉ dành cho trạng thái bất thường và hành động chính. Iris dùng cho dòng chọn, nút chính, rail.
+Nguyên tắc: màu chỉ dành cho trạng thái bất thường và hành động chính. Mint dùng cho dòng chọn, nút chính, rail.
 
 | Mục cũ | Thay bằng |
 | --- | --- |
@@ -941,7 +941,7 @@ Nguyên tắc: màu chỉ dành cho trạng thái bất thường và hành đ�
 | 3.3 Cột Đường đi | Ô trái là TLS: `lock.open` / `lock.fill` `text.tertiary`, lỗi TLS `error`, HTTP để trống. Ô phải là rule: `pencil` (đã sửa), `nosign` (chặn), `pause.fill` (breakpoint), đều `warning`. Tooltip ghi tên rule. |
 | 3.3 Lý do "ngoài SSL list" ở cột Path | Chỉ ở tooltip và empty state. Lý do khác vẫn hiện sau `host:443`. Time, Size chưa có dữ liệu là `–`. |
 | 3.3 Dòng chọn tràn mép | Vùng chọn `insetBy(6, 1)`, bo 6pt. Badge trên dòng chọn: nền trắng 14%, không viền. |
-| 3.4 Chip có viền, chọn là Iris đặc | Chip không viền, chữ `text.secondary`. Chọn: nền `accent.tint`, chữ `accent.text`, có `checkmark`. Giao thức là chip: Tất cả, HTTP, HTTPS, WS. |
+| 3.4 Chip có viền, chọn là Mint đặc | Chip không viền, chữ `text.secondary`. Chọn: nền `accent.tint`, chữ `accent.text`, có `checkmark`. Giao thức là chip: Tất cả, HTTP, HTTPS, WS. |
 | 3.5 Capsule nhiều màu | Chỉ chấm 6pt `success`. Địa chỉ `text.tertiary`. "Bị ghi đè" dùng `warning`. Phiên chỉ đọc ghi "Chỉ đọc · tên file". |
 | 3.6 Sidebar | Header viết hoa chữ đầu, 11 Semibold `text.tertiary`. Phiên: Tất cả, Đã ghim. Cần chú ý: Lỗi, Tunnel. Ứng dụng: icon app thật, mở ra thấy domain. Domain: một dòng "Tất cả domain", mặc định thu gọn. |
 | 3.7 Header grid có kẻ dòng | Không kẻ dòng, padding dọc 4pt, key `text.tertiary` min 140pt. |
@@ -976,7 +976,7 @@ Nguyên tắc: màu chỉ dành cho trạng thái bất thường và hành đ�
 - Rule Breakpoint chọn pha request và/hoặc response.
 - Khi có hit: dòng hiện badge "Đang dừng" (`pause.circle.fill`, `warning`) và cửa sổ Breakpoint tự mở (Công cụ → Breakpoint đang dừng…, ⌥⌘B). Nhiều hit thì xếp hàng, đầu cửa sổ ghi "Còn N đang chờ".
 - Pha request sửa method, URL, header, body. Pha response sửa status, header, body. Body nhị phân giữ nguyên.
-- Nút: "Tiếp tục" (⌘↩, nút chính Iris), "Bỏ qua sửa", "Huỷ request". Đồng hồ đếm ngược 5 phút, dưới 30 giây đổi `warning`. Hết giờ thì đi tiếp không sửa.
+- Nút: "Tiếp tục" (⌘↩, nút chính Mint), "Bỏ qua sửa", "Huỷ request". Đồng hồ đếm ngược 5 phút, dưới 30 giây đổi `warning`. Hết giờ thì đi tiếp không sửa.
 
 ## WebSocket (F22)
 
@@ -1139,3 +1139,21 @@ Không có phím trùng. Test `menuShortcutsAreUnique` kiểm tra lại mỗi l�
 - Không còn bước xoá thêm flow theo footprint. Sau mỗi lần xoá trên 50 MB hoặc 5% số flow vẫn gọi `malloc_zone_pressure_relief`. Cache icon giới hạn 256 mục; message WS của flow đã xoá được dọn.
 - Chuỗi tìm kiếm của body lớn (tổng trên 8 KB) được tính trên luồng nền và gộp vào record mỗi 50 ms. Trong lúc chưa có, điều kiện `body:` tính tạm cho riêng flow đó, nên kết quả lọc không đổi khi chuỗi tới. Lô 100 flow body 100 KB: main p95 32–40 ms → 2,9 ms; bước gộp spool + chuỗi p95 5 ms.
 - Đo với 10.000 flow body 100 KB (5 lần): store giữ đủ 10.000 flow, spool 977 MB trên đĩa, ước lượng heap 224 MB, footprint 343–412 MB (trước: 680–860 MB và chỉ giữ 4.516 flow). Mở body 1 MB đã spool: p95 34 ms.
+
+## Mercury theme + HIG pass (2026-12-02)
+
+Thay cho các chỗ tương ứng ở trên.
+
+| Mục | Quy tắc |
+| --- | --- |
+| Màu | Nền và chữ ngả xám đá phiến theo icon Mercury. Accent là Mint. Giá trị ở bảng 1.1. Tint ở Dark tính lại theo `bg.surface` mới. |
+| Tương phản | Chữ trên nền đạt ít nhất 4,5:1. `text.onAccent` trên `accent.fill`: 6,5. Badge đảo trên dòng chọn: 4,8. |
+| Spacing | Chỉ dùng `PWSpace`: 2, 4, 8, 12, 16, 24. Không viết số lẻ 1, 3, 5, 6, 7 cho `padding` và `spacing`. Ngoại lệ: thụt lề canh theo icon (26, 34) và nét vẽ. |
+| Cỡ chữ | Chữ nhỏ nhất 10pt. Cỡ 8 và 9 chỉ dùng cho SF Symbol. |
+| Cỡ control | Mặc định `regular`. `small` cho banner, popover, dòng trong danh sách. `mini` chỉ cho `ProgressView` nằm trong badge hoặc capsule. Switch không dùng `mini`. |
+| Nút chính | Mỗi vùng một nút `borderedProminent`. Sheet dùng `keyboardShortcut(.defaultAction)`, nút Huỷ đứng trước. Không tự vẽ nền cho nút. |
+| Nút huỷ diệt | `role: .destructive`. Ở Breakpoint, "Huỷ request" đứng bên trái, tách khỏi "Bỏ qua sửa" và "Tiếp tục". |
+| Nút chỉ có icon | Dùng `IconButton`: `borderless`, vùng bấm 24×24, luôn có tooltip và nhãn accessibility. |
+| Nút dạng chữ | `borderless`, chữ `accent.text`. Phím tắt ghi ở tooltip, không ghi trong nhãn nút. |
+| "N flow mới" | `borderedProminent`, `buttonBorderShape(.capsule)`. |
+| Tint | Mọi cửa sổ đặt `.tint(PWColor.accent)` ở gốc. Không đặt tint riêng cho từng nút. |

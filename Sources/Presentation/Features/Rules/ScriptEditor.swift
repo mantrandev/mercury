@@ -83,9 +83,9 @@ struct ScriptRow: View {
         HStack(spacing: PWSpace.s3) {
             Toggle("", isOn: Binding { rule.isEnabled } set: { rules.setScriptEnabled(rule.id, $0) })
                 .toggleStyle(.switch)
-                .controlSize(.mini)
+                .controlSize(.small)
                 .labelsHidden()
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: PWSpace.half) {
                 Text(verbatim: rule.name)
                     .font(.system(size: 13))
                     .foregroundStyle(rule.isEnabled ? PWColor.textPrimary : PWColor.textTertiary)
@@ -100,7 +100,7 @@ struct ScriptRow: View {
                 .font(.system(size: 12))
                 .foregroundStyle(PWColor.textSecondary)
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, PWSpace.s1)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { rules.beginEditScript(rule.id) }
         .contextMenu {
@@ -139,7 +139,7 @@ struct ScriptRuleEditor: View {
                     .pickerStyle(.segmented)
                     TextField("Pattern", text: $draft.pattern).font(PWFont.headerValue)
                     LabeledContent("Method") {
-                        HStack(spacing: 2) {
+                        HStack(spacing: PWSpace.half) {
                             ForEach(RuleDraft.commonMethods, id: \.self) { method in
                                 Toggle(method, isOn: Binding { draft.methods.contains(method) } set: { on in
                                     if on { draft.methods.insert(method) } else { draft.methods.remove(method) }
@@ -248,7 +248,7 @@ struct ScriptDryRunPanel: View {
                                 .font(PWFont.sectionHeader)
                                 .foregroundStyle(PWColor.textSecondary)
                                 .padding(.horizontal, PWSpace.s2)
-                                .padding(.vertical, 4)
+                                .padding(.vertical, PWSpace.s1)
                                 .background(PWColor.bgSurfaceAlt)
                                 ForEach(section.rows) { row in
                                     CompareRowView(row: row, monospaced: true)
@@ -281,7 +281,7 @@ struct ScriptLogView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: PWSpace.half) {
                 if record.isScriptError {
                     Label(record.flow.failure ?? "Script lỗi", systemImage: "exclamationmark.triangle.fill")
                         .font(.system(size: 12))

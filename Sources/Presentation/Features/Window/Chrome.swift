@@ -160,7 +160,7 @@ struct NetworkCapsuleSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PWSpace.s2) {
             Toggle(isOn: Binding { network.settings.socks.isEnabled } set: { network.setSOCKSEnabled($0) }) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: PWSpace.half) {
                     Text("SOCKS5 proxy").font(.headline)
                     Text(verbatim: network.settings.socks.isEnabled ? "Đang nghe " + (socksAddress ?? "-") : "Tắt")
                         .font(PWFont.capsuleAddress)
@@ -236,7 +236,7 @@ struct SystemProxySegment: View {
         switch systemProxy.status {
         case .on:
             Rectangle().fill(PWColor.borderSubtle).frame(width: 1, height: 12)
-            HStack(spacing: 3) {
+            HStack(spacing: PWSpace.s1) {
                 Image(systemName: "network").font(.system(size: 10))
                 Text("System").font(.system(size: 11))
             }
@@ -282,7 +282,7 @@ struct StatusBar: View {
             Text(verbatim: summary)
             if model.filter.isActive {
                 Button("Xoá lọc") { model.filter.clear() }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.borderless)
                     .foregroundStyle(PWColor.accentText)
             }
             if store.evictedCount > 0 {

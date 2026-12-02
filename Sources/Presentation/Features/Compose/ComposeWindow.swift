@@ -137,19 +137,10 @@ struct ComposeHeaderEditor: View {
                         TextField("Giá trị", text: $header.value)
                             .textFieldStyle(.plain)
                             .font(PWFont.headerValue)
-                        Button {
-                            headers.removeAll { $0.id == header.id }
-                        } label: {
-                            Image(systemName: "minus.circle")
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(PWColor.textTertiary)
-                        .help("Xoá header")
-                        .accessibilityLabel(Text("Xoá header"))
-                        .frame(width: 18)
+                        IconButton(symbol: "minus.circle", label: "Xoá header", role: .destructive) { headers.removeAll { $0.id == header.id } }
                     }
                     .opacity(header.isEnabled ? 1 : 0.5)
-                    .padding(.vertical, 5)
+                    .padding(.vertical, PWSpace.s1)
                     Divider()
                 }
                 HStack {
@@ -158,7 +149,7 @@ struct ComposeHeaderEditor: View {
                     } label: {
                         Label("Thêm header", systemImage: "plus")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.borderless)
                     .foregroundStyle(PWColor.accentText)
                     Spacer()
                     Text("Host và Content-Length do hệ thống tự điền.")
@@ -308,15 +299,7 @@ struct ComposeHistoryList: View {
             HStack {
                 Text("Lịch sử phiên").font(PWFont.sectionHeader).foregroundStyle(PWColor.textTertiary)
                 Spacer()
-                Button {
-                    compose.newDraft()
-                } label: {
-                    Image(systemName: "square.and.pencil")
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(PWColor.accentText)
-                .help("Soạn mới ⌘N")
-                .accessibilityLabel(Text("Soạn request mới"))
+                IconButton(symbol: "square.and.pencil", label: "Soạn request mới (⌘N)", color: PWColor.accentText) { compose.newDraft() }
             }
             .padding(.horizontal, PWSpace.s3)
             .frame(height: PWMetrics.toolbarHeight)
@@ -328,7 +311,7 @@ struct ComposeHistoryList: View {
                 Spacer()
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 2) {
+                    LazyVStack(spacing: PWSpace.half) {
                         ForEach(compose.history) { entry in
                             ComposeHistoryRow(entry: entry, selected: compose.activeEntry == entry.id) {
                                 compose.restore(entry)
@@ -350,7 +333,7 @@ struct ComposeHistoryRow: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: PWSpace.s1) {
                 HStack(spacing: PWSpace.s1) {
                     MethodBadge(method: entry.draft.method)
                     Spacer(minLength: 0)
@@ -366,7 +349,7 @@ struct ComposeHistoryRow: View {
                     .foregroundStyle(PWColor.textTertiary)
             }
             .padding(.horizontal, PWSpace.s2)
-            .padding(.vertical, 6)
+            .padding(.vertical, PWSpace.s2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: PWRadius.control).fill(selected ? PWColor.accentTint : Color.clear))
             .contentShape(Rectangle())

@@ -637,12 +637,9 @@ struct NewFlowsPill: View {
                 Image(systemName: "arrow.down").font(.system(size: 10, weight: .bold))
                 Text(verbatim: "\(CountFormat.string(count)) flow mới").font(.system(size: 12, weight: .medium)).monospacedDigit()
             }
-            .foregroundStyle(PWColor.textOnAccent)
-            .padding(.horizontal, PWSpace.s3)
-            .frame(height: 24)
-            .background(Capsule().fill(PWColor.accentFill))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
         .keyboardShortcut("j", modifiers: .command)
         .help("Tới flow mới nhất (⌘J)")
     }

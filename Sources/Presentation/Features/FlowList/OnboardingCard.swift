@@ -85,7 +85,7 @@ struct OnboardingStepRow<Action: View>: View {
                     Rectangle().fill(state == .done ? PWColor.success.opacity(0.6) : PWColor.borderStrong).frame(width: 2).frame(minHeight: 20, maxHeight: .infinity)
                 }
             }
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: PWSpace.s1) {
                 HStack(spacing: PWSpace.s2) {
                     Text(verbatim: String(number) + ". " + title)
                         .font(.system(size: 13, weight: state == .current ? .semibold : .regular))

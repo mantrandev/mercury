@@ -43,7 +43,7 @@ struct BreakpointHitEditor: View {
         VStack(spacing: 0) {
             HStack(spacing: PWSpace.s3) {
                 Badge(text: hit.phase == .request ? "Request" : "Response", symbol: "pause.circle.fill", style: BadgeStyle(foreground: PWNSColor.warning, background: PWNSColor.warningTint), large: true)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: PWSpace.half) {
                     Text(verbatim: hit.ruleName).font(.system(size: 13, weight: .medium))
                     Text(verbatim: hit.request.method + " " + hit.request.url.absoluteString)
                         .font(.system(size: 11, design: .monospaced))
@@ -76,11 +76,11 @@ struct BreakpointHitEditor: View {
                 } else {
                     TextField("Status", text: $draft.statusCode).font(PWFont.headerValue)
                 }
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: PWSpace.s1) {
                     Text("Header, mỗi dòng một cặp Tên: Giá trị").font(.system(size: 12)).foregroundStyle(PWColor.textSecondary)
                     TextEditor(text: $draft.headersText).font(PWFont.headerValue).frame(minHeight: 100)
                 }
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: PWSpace.s1) {
                     Text("Body").font(.system(size: 12)).foregroundStyle(PWColor.textSecondary)
                     if draft.bodyIsBinary {
                         Text("Body nhị phân, giữ nguyên.").font(.system(size: 12)).foregroundStyle(PWColor.textTertiary)
@@ -95,13 +95,12 @@ struct BreakpointHitEditor: View {
                 if let error = draft.validationError {
                     Label(error, systemImage: "exclamationmark.circle").font(.system(size: 12)).foregroundStyle(PWColor.warning)
                 }
-                Spacer()
                 Button("Huỷ request", role: .destructive) { onDecision(.abort) }
+                Spacer()
                 Button("Bỏ qua sửa") { onDecision(.continueUnchanged) }
                 Button("Tiếp tục") { onDecision(.resume(draft.edit)) }
                     .keyboardShortcut(.return, modifiers: .command)
                     .buttonStyle(.borderedProminent)
-                    .tint(PWColor.iris)
                     .disabled(draft.validationError != nil)
             }
             .padding(PWSpace.s3)

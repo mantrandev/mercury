@@ -137,7 +137,7 @@ struct CompareFlowHeader: View {
     let record: FlowRecord
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: PWSpace.s1) {
             HStack(spacing: PWSpace.s2) {
                 Text(verbatim: "#" + String(record.number))
                     .font(.system(size: 11).monospacedDigit())
@@ -257,7 +257,7 @@ struct CompareRowView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, PWSpace.s2)
-        .padding(.vertical, 3)
+        .padding(.vertical, PWSpace.s1)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(background(isLeft: isLeft, present: text != nil))
     }

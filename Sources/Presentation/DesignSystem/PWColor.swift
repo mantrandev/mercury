@@ -25,43 +25,50 @@ extension NSColor {
             }
         }
     }
+
+    static func followingSystemAccent(brand: UInt32, system: NSColor) -> NSColor {
+        let brandColor = NSColor(hex: brand)
+        return NSColor(name: nil) { _ in
+            UserDefaults.standard.object(forKey: "AppleAccentColor") == nil ? brandColor : system
+        }
+    }
 }
 
 enum PWNSColor {
-    static let bgWindow = NSColor.pw(light: 0xF5F5F7, dark: 0x17171B)
-    static let bgSidebar = NSColor.pw(light: 0xECECEF, dark: 0x222227)
-    static let surface = NSColor.pw(light: 0xFFFFFF, dark: 0x1D1D22)
-    static let surfaceAlt = NSColor.pw(light: 0xFAFAFC, dark: 0x202025)
-    static let selection = NSColor.pw(light: 0x5B3FD9, dark: 0x5B3FD9)
-    static let selectionInactive = NSColor.pw(light: 0xDCDCE3, dark: 0x34343C)
-    static let borderSubtle = NSColor.pw(light: 0xE4E4E9, dark: 0x2D2D34, contrastLight: 0x8E8E99, contrastDark: 0x75757F)
-    static let borderStrong = NSColor.pw(light: 0xB8B8C2, dark: 0x4A4A55, contrastLight: 0x5C5C68, contrastDark: 0xA4A4B0)
+    static let bgWindow = NSColor.pw(light: 0xF4F6F8, dark: 0x14181D)
+    static let bgSidebar = NSColor.pw(light: 0xE9EDF1, dark: 0x1C232D)
+    static let surface = NSColor.pw(light: 0xFFFFFF, dark: 0x191E25)
+    static let surfaceAlt = NSColor.pw(light: 0xF8FAFB, dark: 0x1D232B)
+    static let selection = NSColor.followingSystemAccent(brand: 0x0E6B47, system: .selectedContentBackgroundColor)
+    static let selectionInactive = NSColor.pw(light: 0xD9DFE6, dark: 0x2F3843)
+    static let borderSubtle = NSColor.pw(light: 0xE1E6EB, dark: 0x28313D, contrastLight: 0x87919D, contrastDark: 0x6F7A87)
+    static let borderStrong = NSColor.pw(light: 0xB4BDC8, dark: 0x445060, contrastLight: 0x55606D, contrastDark: 0x9DA8B5)
 
-    static let textPrimary = NSColor.pw(light: 0x1C1C21, dark: 0xECECF1)
-    static let textSecondary = NSColor.pw(light: 0x5C5C68, dark: 0xA4A4B0, contrastLight: 0x2E2E36, contrastDark: 0xD4D4DC)
-    static let textTertiary = NSColor.pw(light: 0x6B6B77, dark: 0x8A8A96, contrastLight: 0x3F3F48, contrastDark: 0xC0C0CA)
+    static let textPrimary = NSColor.pw(light: 0x171C22, dark: 0xE9EDF2)
+    static let textSecondary = NSColor.pw(light: 0x55606D, dark: 0x9DA8B5, contrastLight: 0x2A323B, contrastDark: 0xD0D7DF)
+    static let textTertiary = NSColor.pw(light: 0x626D7A, dark: 0x8792A0, contrastLight: 0x3A434D, contrastDark: 0xBCC5CF)
 
-    static let accentText = NSColor.pw(light: 0x5B3FD9, dark: 0xA596FF, contrastLight: 0x3D22B5, contrastDark: 0xC4BAFF)
-    static let accentFill = NSColor.pw(light: 0x5B3FD9, dark: 0x5B3FD9)
-    static let accentTint = NSColor.pw(light: 0xEBE8FA, dark: 0x35334A)
+    static let accentText = NSColor.pw(light: 0x0E6B47, dark: 0x6EE0A8, contrastLight: 0x084D32, contrastDark: 0x9BEFC5)
+    static let accentFill = NSColor.followingSystemAccent(brand: 0x0E6B47, system: .controlAccentColor)
+    static let accentTint = NSColor.pw(light: 0xE2EDE9, dark: 0x28413D)
 
     static let success = NSColor.pw(light: 0x15703D, dark: 0x45C982, contrastLight: 0x0B5229, contrastDark: 0x7BE0A8)
-    static let successTint = NSColor.pw(light: 0xE3EEE8, dark: 0x243C33)
+    static let successTint = NSColor.pw(light: 0xE3EEE8, dark: 0x213D36)
     static let warning = NSColor.pw(light: 0x9A5B00, dark: 0xF0A83E, contrastLight: 0x6E4100, contrastDark: 0xFFC46E)
-    static let warningTint = NSColor.pw(light: 0xF3EBE0, dark: 0x433627)
+    static let warningTint = NSColor.pw(light: 0xF3EBE0, dark: 0x40372A)
     static let error = NSColor.pw(light: 0xC8243A, dark: 0xFF6B78, contrastLight: 0x9A1528, contrastDark: 0xFF9AA3)
-    static let errorTint = NSColor.pw(light: 0xF8E5E7, dark: 0x462B31)
+    static let errorTint = NSColor.pw(light: 0xF8E5E7, dark: 0x422C34)
     static let info = NSColor.pw(light: 0x1F64C2, dark: 0x5EA8FF, contrastLight: 0x124A96, contrastDark: 0x8EC2FF)
-    static let infoTint = NSColor.pw(light: 0xE4ECF8, dark: 0x29364A)
+    static let infoTint = NSColor.pw(light: 0xE4ECF8, dark: 0x25374C)
 
-    static let slate = NSColor.pw(light: 0x5C5C68, dark: 0xA4A4B0)
-    static let slateTint = NSColor.pw(light: 0xEBEBED, dark: 0x35353C)
+    static let slate = NSColor.pw(light: 0x55606D, dark: 0x9DA8B5)
+    static let slateTint = NSColor.pw(light: 0xEBECED, dark: 0x31373F)
     static let redirect = NSColor.pw(light: 0x0B6F8C, dark: 0x4DC4E8)
-    static let redirectTint = NSColor.pw(light: 0xE2EEF1, dark: 0x263B46)
+    static let redirectTint = NSColor.pw(light: 0xE2EEF1, dark: 0x223C48)
 }
 
 public enum PWColor {
-    public static let iris = Color(nsColor: PWNSColor.selection)
+    public static let accent = Color(nsColor: PWNSColor.accentFill)
 
     static let bgWindow = Color(nsColor: PWNSColor.bgWindow)
     static let bgSidebar = Color(nsColor: PWNSColor.bgSidebar)

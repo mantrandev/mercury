@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum PWSpace {
+    static let half: CGFloat = 2
     static let s1: CGFloat = 4
     static let s2: CGFloat = 8
     static let s3: CGFloat = 12

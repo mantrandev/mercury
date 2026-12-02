@@ -147,7 +147,7 @@ public struct MainWindow: View {
             }
         }
         .frame(minWidth: 900, minHeight: 600)
-        .tint(PWColor.iris)
+        .tint(PWColor.accent)
     }
 
     private var inspectorToggle: some View {

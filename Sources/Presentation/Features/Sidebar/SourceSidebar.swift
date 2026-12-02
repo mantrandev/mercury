@@ -42,7 +42,7 @@ struct SidebarRow<Icon: View>: View {
                     .truncationMode(.tail)
                 Spacer(minLength: PWSpace.s1)
                 if errorCount > 0 {
-                    HStack(spacing: 2) {
+                    HStack(spacing: PWSpace.half) {
                         Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 9))
                         Text(verbatim: String(errorCount)).font(.system(size: 11).monospacedDigit())
                     }
@@ -106,7 +106,7 @@ struct SourceSidebar: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 2) {
+            LazyVStack(alignment: .leading, spacing: PWSpace.half) {
                 header("Phiên")
                 SidebarRow(title: "Tất cả", count: model.sidebarTotal, selected: model.currentScope == .all, icon: { symbol("tray.full") }) { select(.all) }
                 SidebarRow(title: "Đã ghim", count: model.pinnedCount, selected: model.currentScope == .pinned, icon: { symbol("pin") }) { select(.pinned) }

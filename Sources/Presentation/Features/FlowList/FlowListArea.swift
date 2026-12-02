@@ -28,7 +28,7 @@ struct QuickFilterBar: View {
     private var protocolTokens: [FilterToken] { HTTPProtocol.allCases.map { .httpProtocol($0) } }
 
     private var schemeGroup: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: PWSpace.half) {
             schemeChip("Tất cả", nil)
             schemeChip("HTTP", .http)
             schemeChip("HTTPS", .https)
@@ -37,7 +37,7 @@ struct QuickFilterBar: View {
     }
 
     private func group(_ tokens: [FilterToken]) -> some View {
-        HStack(spacing: 2) {
+        HStack(spacing: PWSpace.half) {
             ForEach(tokens) { chip($0) }
         }
     }

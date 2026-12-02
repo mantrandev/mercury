@@ -49,7 +49,7 @@ struct NetworkPaneHeader: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: PWSpace.half) {
                 Text(verbatim: title).font(.system(size: 15, weight: .semibold))
                 Text(verbatim: detail).font(.system(size: 11)).foregroundStyle(PWColor.textTertiary)
             }
@@ -78,9 +78,9 @@ struct NetworkRow<Trailing: View>: View {
         HStack(spacing: PWSpace.s3) {
             Toggle("", isOn: Binding { isEnabled } set: { onToggle($0) })
                 .toggleStyle(.switch)
-                .controlSize(.mini)
+                .controlSize(.small)
                 .labelsHidden()
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: PWSpace.half) {
                 Text(verbatim: title)
                     .font(.system(size: 13))
                     .foregroundStyle(isEnabled ? PWColor.textPrimary : PWColor.textTertiary)
@@ -93,15 +93,9 @@ struct NetworkRow<Trailing: View>: View {
             Spacer()
             trailing
             Button("Sửa", action: onEdit).controlSize(.small)
-            Button(action: onDelete) {
-                Image(systemName: "trash")
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(PWColor.textTertiary)
-            .help("Xoá")
-            .accessibilityLabel(Text("Xoá"))
+            IconButton(symbol: "trash", label: "Xoá", role: .destructive, action: onDelete)
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, PWSpace.half)
         .contextMenu {
             Button("Sửa…", action: onEdit)
             Button("Xoá", action: onDelete)
@@ -448,12 +442,12 @@ struct NetworkBadges: View {
                 Button {
                     network.open(badge.tab)
                 } label: {
-                    HStack(spacing: 3) {
+                    HStack(spacing: PWSpace.s1) {
                         Image(systemName: badge.symbol).font(.system(size: 9))
                         Text(verbatim: badge.text).font(.system(size: 11, weight: .semibold))
                     }
                     .foregroundStyle(PWColor.warning)
-                    .padding(.horizontal, 7)
+                    .padding(.horizontal, PWSpace.s2)
                     .frame(height: 20)
                     .background(Capsule().fill(PWColor.warningTint))
                 }

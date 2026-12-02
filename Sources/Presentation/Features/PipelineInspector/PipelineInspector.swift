@@ -90,7 +90,7 @@ struct PipelineStepRow: View {
         let failed = layout.outcome == .failed
         HStack(alignment: .top, spacing: PWSpace.s2) {
             rail.frame(width: 24)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: PWSpace.half) {
                 HStack(spacing: PWSpace.s2) {
                     Text(verbatim: PWSemantic.stageName(stage.kind))
                         .font(PWFont.stepName)
@@ -99,7 +99,7 @@ struct PipelineStepRow: View {
                         Text(verbatim: chip.text)
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(chip.foreground)
-                            .padding(.horizontal, 6)
+                            .padding(.horizontal, PWSpace.s2)
                             .frame(height: 18)
                             .background(RoundedRectangle(cornerRadius: PWRadius.badge).fill(chip.background))
                     }
@@ -123,8 +123,8 @@ struct PipelineStepRow: View {
                         .help(stage.detail ?? detail)
                 }
             }
-            .padding(.vertical, 4)
-            .padding(.bottom, 4)
+            .padding(.vertical, PWSpace.s1)
+            .padding(.bottom, PWSpace.s1)
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
@@ -231,7 +231,7 @@ struct PipelineInspector: View {
                     Label("Đã ghim", systemImage: "pin.fill").foregroundStyle(PWColor.accentText)
                 }
                 if let mark = annotation.mark {
-                    HStack(spacing: 4) {
+                    HStack(spacing: PWSpace.s1) {
                         Circle().fill(Color(nsColor: SessionFiles.markColor(mark))).frame(width: 8, height: 8)
                         Text(verbatim: mark.title)
                     }

@@ -12,14 +12,14 @@ struct Badge: View {
     var body: some View {
         let inverted = prominence == .increased
         let foreground = inverted ? Color.white : Color(nsColor: style.foreground)
-        HStack(spacing: 3) {
+        HStack(spacing: PWSpace.s1) {
             if let symbol {
                 Image(systemName: symbol).font(.system(size: large ? 10 : 8, weight: .bold))
             }
             Text(verbatim: text).font(large ? PWFont.badgeLarge : PWFont.badge).lineLimit(1)
         }
         .foregroundStyle(foreground)
-        .padding(.horizontal, large ? 7 : 5)
+        .padding(.horizontal, large ? PWSpace.s2 : PWSpace.s1)
         .frame(height: large ? 20 : 16)
         .frame(minWidth: fixedWidth ?? minWidth, maxWidth: fixedWidth, alignment: .center)
         .background {
@@ -53,7 +53,7 @@ struct StatusBadge: View {
         let presentation = PWSemantic.status(record)
         Group {
             if presentation.isPending {
-                HStack(spacing: 4) {
+                HStack(spacing: PWSpace.s1) {
                     ProgressView().controlSize(.mini)
                     Text(verbatim: presentation.label).font(large ? PWFont.badgeLarge : PWFont.badge)
                 }
@@ -109,6 +109,7 @@ struct ChipToggleStyle: ToggleStyle {
             .buttonStyle(.plain)
             .opacity(isEnabled ? 1 : 0.4)
             .onHover { hovering = $0 }
+            .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
         }
     }
 }
@@ -140,5 +141,25 @@ struct SectionLabel: View {
         Text(verbatim: text.prefix(1).uppercased() + text.dropFirst())
             .font(PWFont.sectionHeader)
             .foregroundStyle(PWColor.textTertiary)
+    }
+}
+
+struct IconButton: View {
+    let symbol: String
+    let label: String
+    var color: Color = PWColor.textSecondary
+    var role: ButtonRole?
+    let action: () -> Void
+
+    var body: some View {
+        Button(role: role, action: action) {
+            Image(systemName: symbol)
+                .foregroundStyle(color)
+                .frame(width: 24, height: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .help(label)
+        .accessibilityLabel(Text(verbatim: label))
     }
 }

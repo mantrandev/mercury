@@ -155,7 +155,7 @@ struct BodyView: View {
         case .hex:
             let lines = BodyInspector.hexDump(decoded.data)
             ScrollView([.vertical, .horizontal]) {
-                LazyVStack(alignment: .leading, spacing: 1) {
+                LazyVStack(alignment: .leading, spacing: PWSpace.half) {
                     ForEach(lines.indices, id: \.self) { index in
                         Text(lines[index]).font(PWFont.body).foregroundStyle(PWColor.textPrimary)
                     }

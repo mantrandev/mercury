@@ -69,7 +69,7 @@ public struct RulesWindow: View {
     public var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: PWSpace.s3) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: PWSpace.half) {
                     Text("Rules").font(.system(size: 15, weight: .semibold))
                     Text(verbatim: String(rules.activeCount) + " rule đang bật · thứ tự trong nhóm là thứ tự ưu tiên")
                         .font(.system(size: 11))
@@ -140,7 +140,7 @@ public struct RulesWindow: View {
                 }
                 Section {
                     Toggle(isOn: Binding { rules.ruleSet.allowListEnabled } set: { rules.setAllowListEnabled($0) }) {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: PWSpace.half) {
                             Text("Chỉ ghi các URL khớp")
                             Text("Phần còn lại vẫn đi qua proxy nhưng không được ghi.")
                                 .font(.system(size: 11))
@@ -152,15 +152,7 @@ public struct RulesWindow: View {
                         HStack {
                             Text(verbatim: matcher.pattern).font(PWFont.headerValue)
                             Spacer()
-                            Button {
-                                rules.removeAllowPattern(at: index)
-                            } label: {
-                                Image(systemName: "minus.circle")
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(PWColor.textTertiary)
-                            .help("Xoá pattern")
-                            .accessibilityLabel(Text("Xoá pattern"))
+                            IconButton(symbol: "minus.circle", label: "Xoá pattern", role: .destructive) { rules.removeAllowPattern(at: index) }
                         }
                     }
                     HStack {
@@ -257,13 +249,7 @@ struct GroupHeaderRow: View {
                 MixedSwitch(state: GroupToggleState(states), action: onToggle)
                     .help(help)
             }
-            Button(action: onAdd) {
-                Image(systemName: "plus")
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(PWColor.accentText)
-            .help(addHelp)
-            .accessibilityLabel(Text(verbatim: addHelp))
+            IconButton(symbol: "plus", label: addHelp, color: PWColor.accentText, action: onAdd)
         }
         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         .moveDisabled(true)
@@ -279,15 +265,21 @@ struct MixedSwitch: View {
             Button {
                 action(true)
             } label: {
-                ZStack {
-                    Capsule().fill(PWColor.accentFill.opacity(0.35))
-                    Capsule().strokeBorder(PWColor.accentFill.opacity(0.6), lineWidth: 0.5)
-                    Capsule()
-                        .fill(Color.white)
-                        .frame(width: 12, height: 3)
-                }
-                .frame(width: 36, height: 16)
-                .contentShape(Capsule())
+                Toggle("", isOn: .constant(false))
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .labelsHidden()
+                    .hidden()
+                    .overlay {
+                        ZStack {
+                            Capsule().fill(PWColor.accentFill.opacity(0.35))
+                            Capsule().strokeBorder(PWColor.accentFill.opacity(0.6), lineWidth: 0.5)
+                            Capsule()
+                                .fill(Color.white)
+                                .frame(width: 12, height: 3)
+                        }
+                    }
+                    .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Bật cả nhóm"))
@@ -295,7 +287,7 @@ struct MixedSwitch: View {
         } else {
             Toggle("", isOn: Binding { state == .on } set: { action($0) })
                 .toggleStyle(.switch)
-                .controlSize(.mini)
+                .controlSize(.small)
                 .labelsHidden()
         }
     }
@@ -309,9 +301,9 @@ struct RuleRow: View {
         HStack(spacing: PWSpace.s3) {
             Toggle("", isOn: Binding { rule.isEnabled } set: { rules.setEnabled(rule.id, $0) })
                 .toggleStyle(.switch)
-                .controlSize(.mini)
+                .controlSize(.small)
                 .labelsHidden()
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: PWSpace.half) {
                 Text(verbatim: rule.name)
                     .font(.system(size: 13))
                     .foregroundStyle(rule.isEnabled ? PWColor.textPrimary : PWColor.textTertiary)
@@ -337,7 +329,7 @@ struct RuleRow: View {
                 .foregroundStyle(PWColor.textSecondary)
                 .lineLimit(1)
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, PWSpace.s1)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { rules.beginEdit(rule.id) }
         .contextMenu {
@@ -370,7 +362,7 @@ struct RuleEditor: View {
                         Toggle("Khớp cả path con và query", isOn: $draft.includeSubpaths)
                     }
                     LabeledContent("Method") {
-                        HStack(spacing: 2) {
+                        HStack(spacing: PWSpace.half) {
                             ForEach(RuleDraft.commonMethods, id: \.self) { method in
                                 Toggle(method, isOn: Binding { draft.methods.contains(method) } set: { on in
                                     if on { draft.methods.insert(method) } else { draft.methods.remove(method) }
@@ -414,7 +406,7 @@ struct RuleEditor: View {
     private var mapLocalSection: some View {
         Section {
             TextField("Status", text: $draft.statusCode)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: PWSpace.s1) {
                 Text("Header, mỗi dòng một cặp Tên: Giá trị").font(.system(size: 12)).foregroundStyle(PWColor.textSecondary)
                 TextEditor(text: $draft.headersText)
                     .font(PWFont.headerValue)
@@ -482,7 +474,7 @@ struct PatternTestField: View {
     let result: PatternTestResult
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: PWSpace.s1) {
             TextField("Thử URL", text: $text, prompt: Text(verbatim: "https://api.example.com/v1/orders").foregroundStyle(PWColor.textTertiary))
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
@@ -541,9 +533,9 @@ struct BreakpointRow: View {
         HStack(spacing: PWSpace.s3) {
             Toggle("", isOn: Binding { rule.isEnabled } set: { rules.setBreakpointEnabled(rule.id, $0) })
                 .toggleStyle(.switch)
-                .controlSize(.mini)
+                .controlSize(.small)
                 .labelsHidden()
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: PWSpace.half) {
                 Text(verbatim: rule.name)
                     .font(.system(size: 13))
                     .foregroundStyle(rule.isEnabled ? PWColor.textPrimary : PWColor.textTertiary)
@@ -558,7 +550,7 @@ struct BreakpointRow: View {
                 .font(.system(size: 12))
                 .foregroundStyle(PWColor.textSecondary)
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, PWSpace.s1)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { rules.beginEditBreakpoint(rule.id) }
         .contextMenu {
@@ -590,7 +582,7 @@ struct BreakpointRuleEditor: View {
                         Toggle("Khớp cả path con và query", isOn: $draft.includeSubpaths)
                     }
                     LabeledContent("Method") {
-                        HStack(spacing: 2) {
+                        HStack(spacing: PWSpace.half) {
                             ForEach(RuleDraft.commonMethods, id: \.self) { method in
                                 Toggle(method, isOn: Binding { draft.methods.contains(method) } set: { on in
                                     if on { draft.methods.insert(method) } else { draft.methods.remove(method) }

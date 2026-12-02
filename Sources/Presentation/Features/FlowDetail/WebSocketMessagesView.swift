@@ -82,7 +82,7 @@ struct WebSocketMessagesView: View {
                             Text(verbatim: "Chỉ hiện " + String(shown.count) + " message mới nhất")
                                 .font(.system(size: 11))
                                 .foregroundStyle(PWColor.textTertiary)
-                                .padding(4)
+                                .padding(PWSpace.s1)
                                 .background(PWColor.bgWindow)
                         }
                     }
@@ -145,7 +145,7 @@ struct WebSocketMessageDetail: View {
                 }
             } else {
                 ScrollView([.vertical, .horizontal]) {
-                    LazyVStack(alignment: .leading, spacing: 1) {
+                    LazyVStack(alignment: .leading, spacing: PWSpace.half) {
                         ForEach(Array(BodyInspector.hexDump(message.payload).enumerated()), id: \.offset) { _, line in
                             Text(verbatim: line).font(PWFont.body)
                         }

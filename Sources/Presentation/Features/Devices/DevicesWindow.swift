@@ -137,7 +137,7 @@ struct SimulatorRow: View {
             Image(systemName: simulator.name.localizedCaseInsensitiveContains("ipad") ? "ipad" : "iphone")
                 .font(.system(size: 18))
                 .foregroundStyle(PWColor.textSecondary)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: PWSpace.half) {
                 Text(verbatim: simulator.name).font(.system(size: 13, weight: .medium))
                 Text(verbatim: simulator.runtime + " · " + simulator.udid)
                     .font(PWFont.capsuleAddress)
@@ -255,7 +255,7 @@ struct AndroidDeviceRow: View {
             Image(systemName: device.isEmulator ? "rectangle.portrait.on.rectangle.portrait" : "candybarphone")
                 .font(.system(size: 16))
                 .foregroundStyle(PWColor.textSecondary)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: PWSpace.half) {
                 Text(verbatim: device.serial).font(.system(size: 13, weight: .medium))
                 Text(verbatim: device.isEmulator ? "Emulator · " + device.state : "Thiết bị thật · " + device.state + " · dùng hướng dẫn Wi-Fi bên dưới")
                     .font(.system(size: 11))
@@ -395,7 +395,7 @@ struct RemoteAccessCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PWSpace.s3) {
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: PWSpace.half) {
                     Text("Cho phép thiết bị ngoài").font(.system(size: 13, weight: .semibold))
                     Text(remote.settings.isEnabled ? "Proxy nghe trên mạng LAN. Chỉ IP trong danh sách được dùng." : "Tắt. Proxy chỉ nhận kết nối từ máy này.")
                         .font(.system(size: 11))
@@ -416,15 +416,7 @@ struct RemoteAccessCard: View {
                             Image(systemName: "iphone").foregroundStyle(PWColor.textTertiary)
                             Text(verbatim: entry).font(PWFont.capsuleAddress)
                             Spacer()
-                            Button {
-                                remote.removeClient(entry)
-                            } label: {
-                                Image(systemName: "minus.circle")
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(PWColor.textTertiary)
-                            .help("Bỏ khỏi danh sách")
-                            .accessibilityLabel(Text("Bỏ khỏi danh sách"))
+                            IconButton(symbol: "minus.circle", label: "Bỏ khỏi danh sách", role: .destructive) { remote.removeClient(entry) }
                         }
                     }
                     HStack {

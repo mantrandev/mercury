@@ -8,11 +8,13 @@ public struct WorkspaceCommands: Commands {
     private let compose: ComposeModel?
     private let network: NetworkModel?
     private let devices: DevicesModel?
+    private let terminalExports: (() -> String?)?
 
-    public init(compose: ComposeModel? = nil, network: NetworkModel? = nil, devices: DevicesModel? = nil) {
+    public init(compose: ComposeModel? = nil, network: NetworkModel? = nil, devices: DevicesModel? = nil, terminalExports: (() -> String?)? = nil) {
         self.compose = compose
         self.network = network
         self.devices = devices
+        self.terminalExports = terminalExports
     }
 
     private func open(_ url: URL) {
@@ -91,6 +93,12 @@ public struct WorkspaceCommands: Commands {
             Divider()
             Button("Thiết bị…") { openWindow(id: DevicesWindow.windowID) }
                 .disabled(devices == nil)
+            Button("Copy lệnh proxy cho Terminal") {
+                guard let text = terminalExports?() else { return }
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+            }
+            .disabled(terminalExports == nil)
             Divider()
             ForEach(NetworkTab.allCases) { tab in
                 Button(tab.title + "…") {

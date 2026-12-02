@@ -1,3 +1,4 @@
+import Certificates
 import Darwin
 import Domain
 import Foundation
@@ -66,7 +67,7 @@ extension MercuryCLI {
         }
     }
 
-    static func printProxyHost(_ arguments: [String]) {
+    static func resolvePort(_ arguments: [String]) -> Int {
         var port: Int?
         if !arguments.isEmpty {
             guard arguments.count == 2, arguments[0] == "--port", let value = Int(arguments[1]), (1...65535).contains(value) else {
@@ -75,7 +76,23 @@ extension MercuryCLI {
             port = value
         }
         let environment = ProcessInfo.processInfo.environment
-        let resolved = port ?? environment["MERCURY_PORT"].flatMap(Int.init).flatMap { (1...65535).contains($0) ? $0 : nil } ?? 9091
+        return port ?? environment["MERCURY_PORT"].flatMap(Int.init).flatMap { (1...65535).contains($0) ? $0 : nil } ?? 9091
+    }
+
+    static func printEnvironment(_ arguments: [String]) {
+        let port = resolvePort(arguments)
+        do {
+            let authority = try CertificateAuthority.loadOrCreate()
+            let bundle = try TrustBundle.write(authority: authority)
+            let ca = CertificateAuthority.defaultDirectory.appending(path: "ca.pem")
+            writeLine(TerminalEnvironment.exports(host: "127.0.0.1", port: port, caPath: ca.path, bundlePath: bundle.path), to: .standardOutput)
+        } catch {
+            fail("không tạo được CA bundle: \(error)", code: 1)
+        }
+    }
+
+    static func printProxyHost(_ arguments: [String]) {
+        let resolved = resolvePort(arguments)
         let socks = load { try networkStore.load() }.socks
         let socksPort: Int? = socks.isEnabled ? (socks.port.flatMap { $0 == 0 ? nil : $0 } ?? resolved + 1) : nil
         let object: [String: Any] = ["host": "127.0.0.1", "port": resolved, "socksPort": socksPort as Any? ?? NSNull()]

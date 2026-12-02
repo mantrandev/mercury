@@ -136,6 +136,12 @@ struct MercuryApp: App {
         _model = State(initialValue: model)
     }
 
+    static func terminalExports() -> String? {
+        guard let authority = try? CertificateAuthority.loadOrCreate(), let bundle = try? TrustBundle.write(authority: authority) else { return nil }
+        let ca = CertificateAuthority.defaultDirectory.appending(path: "ca.pem")
+        return TerminalEnvironment.exports(host: "127.0.0.1", port: listenPort(), caPath: ca.path, bundlePath: bundle.path)
+    }
+
     static func listenPort(arguments: [String] = CommandLine.arguments, environment: [String: String] = ProcessInfo.processInfo.environment) -> Int {
         if let index = arguments.firstIndex(of: "--port"), arguments.indices.contains(index + 1), let port = Int(arguments[index + 1]), (1...65_535).contains(port) {
             return port
@@ -202,7 +208,7 @@ struct MercuryApp: App {
         }
         .defaultSize(width: 1440, height: 900)
         .windowToolbarStyle(.unified)
-        .commands { WorkspaceCommands(compose: compose, network: network, devices: devices) }
+        .commands { WorkspaceCommands(compose: compose, network: network, devices: devices, terminalExports: Self.terminalExports) }
 
         Window("Breakpoint", id: BreakpointWindow.windowID) {
             BreakpointWindow(model: model)

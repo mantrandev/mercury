@@ -28,6 +28,9 @@ struct MercuryCLI {
            mercury rules export|import <file.json>
            mercury network export|import <file.json>
            mercury proxy-host [--port <n>]
+           mercury env [--port <n>]
+
+    "mercury env" in ra các lệnh export để một cửa sổ terminal đi qua proxy. Dùng: eval "$(mercury env)"
 
     rules/network đọc và ghi trong ~/Library/Application Support/Mercury (đổi thư mục bằng MERCURY_CONFIG_DIR).
     App Mercury đang chạy theo dõi rules.json và network.json, nên tự nạp lại khi file đổi.
@@ -53,6 +56,8 @@ struct MercuryCLI {
             runNetwork(Array(arguments.dropFirst()))
         case "proxy-host":
             printProxyHost(Array(arguments.dropFirst()))
+        case "env":
+            printEnvironment(Array(arguments.dropFirst()))
         default:
             fail(usage, code: 64)
         }

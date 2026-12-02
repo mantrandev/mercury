@@ -16,6 +16,7 @@ A small, fast proxy for macOS that shows you the HTTP and HTTPS traffic of your 
 - Copy a request as cURL, Swift, Python, JavaScript, Kotlin, Go or HTTPie.
 - Save a session and open it later. Sessions are HAR files.
 - Run the same engine from the terminal with `mercury`.
+- Send one terminal window through the proxy with `eval "$(mercury env)"`. Works for curl, Node, Python and Ruby.
 
 ## Run
 

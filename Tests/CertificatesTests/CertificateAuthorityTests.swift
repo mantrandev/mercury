@@ -78,4 +78,24 @@ struct CertificateAuthorityTests {
     @Test func defaultLeafCacheHolds512Hosts() {
         #expect(CertificateAuthority.leafCacheCapacity == 512)
     }
+
+    @Test func trustBundleKeepsSystemRootsAndAddsAuthority() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let authority = try CertificateAuthority.loadOrCreate(in: directory)
+        let other = try CertificateAuthority.makeInMemory()
+        let roots = TrustBundle.pem(der: try other.certificateDER)
+
+        let url = try TrustBundle.write(authority: authority, in: directory, systemRoots: roots)
+        let text = try String(contentsOf: url, encoding: .utf8)
+
+        #expect(text.components(separatedBy: "-----BEGIN CERTIFICATE-----").count == 3)
+        #expect(text.hasPrefix(roots))
+        #expect(text.hasSuffix(TrustBundle.pem(der: try authority.certificateDER)))
+        #expect(try Certificate(pemEncoded: TrustBundle.pem(der: try authority.certificateDER)) == authority.certificate)
+    }
+
+    @Test func systemRootsAreNotEmpty() {
+        #expect(TrustBundle.systemRootsPEM().contains("-----BEGIN CERTIFICATE-----"))
+    }
 }
